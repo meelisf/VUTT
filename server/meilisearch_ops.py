@@ -777,20 +777,26 @@ def generate_meili_token(user=None, ttl_seconds: int = 3600) -> str:
     if not MEILI_SEARCH_KEY or not MEILI_SEARCH_KEY_UID:
         raise RuntimeError("MEILI_SEARCH_KEY ja MEILI_SEARCH_KEY_UID peavad olema seadistatud")
 
+    expires_at = datetime.now(timezone.utc) + timedelta(seconds=ttl_seconds)
+    return sign_tenant_token(MEILI_SEARCH_KEY, MEILI_SEARCH_KEY_UID, user, expires_at)
+
+
+def sign_tenant_token(api_key: str, api_key_uid: str, user, expires_at: datetime) -> str:
+    """Allkirjastab tenant-tokeni antud Meili võtmega kasutaja ligipääsureegli järgi.
+
+    Eraldi funktsioon, sest ka väline MCP-token (`scripts/mcp_tenant_token.py`)
+    allkirjastatakse OMA võtmega, aga PEAB kandma sama reeglit kui saidi token.
+    """
     # ÜKS reegel kõigile otsitavatele indeksitele (#526, ADR 0065): kirjad pärivad
     # ligipääsu teoselt, sama filter kahes kohas ei tohi lahku minna. Indeks, mida
     # searchRules-is pole, on tokenile kättesaamatu.
     rule = _access_rule(user)
-    search_rules = {"teosed": rule, LETTERS_INDEX_NAME: rule}
-
-    expires_at = datetime.now(timezone.utc) + timedelta(seconds=ttl_seconds)
-
     payload = {
-        "searchRules": search_rules,
-        "apiKeyUid": MEILI_SEARCH_KEY_UID,
+        "searchRules": {"teosed": rule, LETTERS_INDEX_NAME: rule},
+        "apiKeyUid": api_key_uid,
         "exp": int(expires_at.timestamp()),
     }
-    token = jwt.encode(payload, MEILI_SEARCH_KEY, algorithm="HS256")
+    token = jwt.encode(payload, api_key, algorithm="HS256")
     return token if isinstance(token, str) else token.decode("utf-8")
 
 

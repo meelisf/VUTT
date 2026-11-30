@@ -1,8 +1,10 @@
 """MCP read-only töökollektsioonide teed: otsinguvõti = admini lugemisluba.
 
 Võti näeb Meilis niikuinii kõiki teoseid ja antakse ainult adminile (mcp/README.md),
-seega ei ole kogude piiramine võtme taga turvalisus. Valvatakse, et ilma õige
-võtmeta ei leki midagi ja et vastus ei kanna kasutajanimesid.
+seega ei ole kogude piiramine võtme taga turvalisus. Ilma õige võtmeta (ka avaliku
+tenant-tokeniga) on kutsuja anonüümne: näeb ainult avalikke kogusid ja neist avalikke
+teoseid — nagu sisselogimata veebikasutaja. Valvatakse, et mitte-avalik ei leki ja
+et vastus ei kanna kasutajanimesid.
 """
 import json
 import os
@@ -16,7 +18,7 @@ import server.work_sets_ops as ops
 VOTI = "otsinguvoti-test"
 
 TEOSED = {
-    "w1": {"id": "w1", "collections": ["kogu"]},
+    "w1": {"id": "w1", "collections": ["kogu"], "avalik": True},
     "w2": {"id": "w2", "collections": ["piiratud"]},
     # "kadunud" puudub — kustutatud teos
 }
@@ -35,7 +37,7 @@ def work_sets(tmp_path, monkeypatch, backend_env):
 
     monkeypatch.setattr(ops, "save_config_with_git", fake_save)
     monkeypatch.setattr(acc, "load_work_metadata_by_id", lambda wid: TEOSED.get(wid))
-    monkeypatch.setattr(acc, "is_work_public", lambda meta: False)
+    monkeypatch.setattr(acc, "is_work_public", lambda meta: bool(meta.get("avalik")))
     monkeypatch.setattr(config, "MEILI_SEARCH_KEY", VOTI)
     return kaust
 
@@ -55,25 +57,51 @@ def key(v=VOTI):
     return {"X-Vutt-Search-Key": v}
 
 
-def test_ilma_votmeta_401(client, kogud):
-    a, _ = kogud
-    for tee in ("/mcp/work-sets", f"/mcp/work-sets/{a}/works"):
-        r = client.get(tee)
-        assert r.status_code == 401
+@pytest.fixture
+def avalik_kogu(kogud):
+    c = ops.create_work_set({"et": "Doktorandi kogu", "en": ""}, {}, "admin")
+    ops.update_work_set(c["id"], {"visibility": "public"}, "admin", 1)
+    ops.mutate_members(c["id"], ["w1", "w2"], [], "admin")
+    return c["id"]
+
+
+@pytest.mark.parametrize("paised", [
+    {},                                   # võtmeta
+    key("vale"),                          # vale võti / tenant-token
+    key(""),                              # tühi päis
+])
+def test_ilma_oige_votmeta_ainult_avalik(client, avalik_kogu, kogud, paised):
+    a, b = kogud
+    r = client.get("/mcp/work-sets", headers=paised)
+    assert r.status_code == 200
+    assert [ws["id"] for ws in r.json()["work_sets"]] == [avalik_kogu]
+    assert "Fischeri" not in r.text and "Vana projekt" not in r.text
+    # Avalikust kogust ainult avalikud teosed: w2 on piiratud kogus.
+    r = client.get(f"/mcp/work-sets/{avalik_kogu}/works", headers=paised)
+    assert r.status_code == 200
+    assert r.json()["work_ids"] == ["w1"]
+    assert r.json()["count"] == 1
+    # Liikmete kogu: sama vastus nagu puuduval (olemasolu ei avaldata).
+    for sid in (a, b):
+        r = client.get(f"/mcp/work-sets/{sid}/works", headers=paised)
+        assert r.status_code == 404
         assert "Fischeri" not in r.text
 
 
-def test_vale_votmega_401(client, kogud):
-    a, _ = kogud
-    assert client.get("/mcp/work-sets", headers=key("vale")).status_code == 401
-    assert client.get(f"/mcp/work-sets/{a}/works", headers=key("vale")).status_code == 401
-
-
-def test_votme_puudumisel_serveris_503(client, kogud, monkeypatch):
+def test_serveri_votme_puudumisel_tuhi_pais_ei_ole_admin(client, avalik_kogu, monkeypatch):
     monkeypatch.setattr(config, "MEILI_SEARCH_KEY", "")
     # Tühi päis ei tohi tühja serverivõtmega kokku langeda.
-    assert client.get("/mcp/work-sets", headers=key("")).status_code == 503
-    assert client.get("/mcp/work-sets", headers=key("midagi")).status_code == 503
+    for paised in (key(""), key("midagi")):
+        r = client.get("/mcp/work-sets", headers=paised)
+        assert r.status_code == 200
+        assert [ws["id"] for ws in r.json()["work_sets"]] == [avalik_kogu]
+
+
+def test_votmega_admin_naeb_koiki(client, avalik_kogu, kogud):
+    r = client.get("/mcp/work-sets", headers=key())
+    assert {ws["id"] for ws in r.json()["work_sets"]} == {*kogud, avalik_kogu}
+    r = client.get(f"/mcp/work-sets/{avalik_kogu}/works", headers=key())
+    assert r.json()["work_ids"] == ["w1", "w2"]
 
 
 def test_loend_naitab_members_kogu_ja_arhiveeritut(client, kogud):
@@ -107,4 +135,5 @@ def test_tundmatu_kogu_404(client, kogud):
 def test_bearer_token_ei_asenda_votit(client, kogud, login):
     token = login("admin", "adminpass")
     r = client.get("/mcp/work-sets", headers={"Authorization": f"Bearer {token}"})
-    assert r.status_code == 401
+    assert r.status_code == 200
+    assert r.json()["work_sets"] == []
