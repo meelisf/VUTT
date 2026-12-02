@@ -81,6 +81,18 @@ def test_tundmatu_formaat_keeldutakse(tmp_path):
     assert not list(tmp_path.iterdir())
 
 
+def test_tihendamata_pooratud_tiff_keeldutakse(tmp_path):
+    """Pillow 13 dekodeeriks selle rikutuna (vt `image_modes.reject_broken_tiff_orientation`)."""
+    from PIL import TiffImagePlugin
+    ifd = TiffImagePlugin.ImageFileDirectory_v2()
+    ifd[0x0112] = 8
+    data = _bytes(Image.new("RGB", (40, 30)), "TIFF", tiffinfo=ifd)
+    with pytest.raises(eif.ImageFileError) as e:
+        eif.store_image(data, str(tmp_path), "x")
+    assert e.value.status == 400
+    assert not list(tmp_path.iterdir())
+
+
 def test_katkine_pilt_keeldutakse(tmp_path):
     with pytest.raises(eif.ImageFileError):
         eif.store_image(b"\x89PNG\r\n\x1a\n" + b"\x00" * 20, str(tmp_path), "x")
