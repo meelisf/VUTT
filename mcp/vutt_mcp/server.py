@@ -17,6 +17,7 @@ from . import parts as work_parts_mod
 from . import exemplars as exemplars_mod
 from . import persons
 from . import queries
+from .schemas import EnrichmentItem, ExemplarRow, PageTextEdit, ProposedPerson, WorkPart
 from . import work_sets as work_sets_mod
 from .client import VuttClient
 from .config import load_settings
@@ -536,8 +537,8 @@ def _register_person_tools(mcp: MCPServer, client, base_url: str) -> None:
 
     @mcp.tool(structured_output=False)
     async def submit_work_parts_proposal(
-        handoff_code: str, work_id: str, pages_version: str, parts: list[dict],
-        persons: list[dict] | None = None,
+        handoff_code: str, work_id: str, pages_version: str, parts: list[WorkPart],
+        persons: list[ProposedPerson] | None = None,
     ) -> str:
         """Esitab teose osade (sisukorra) ettepaneku toimetaja ülevaatuseks.
 
@@ -620,7 +621,7 @@ def _register_person_tools(mcp: MCPServer, client, base_url: str) -> None:
         return exemplars_mod.works_exemplars(client, work_ids)
 
     @mcp.tool(structured_output=False)
-    async def submit_exemplar_proposal(handoff_code: str, work_id: str, rows: list[dict],
+    async def submit_exemplar_proposal(handoff_code: str, work_id: str, rows: list[ExemplarRow],
                                        note: str | None = None) -> str:
         """Esitab teose eksemplaride ettepaneku (ESTERi põhjal) toimetaja ülevaatuseks.
 
@@ -685,7 +686,7 @@ def _register_person_tools(mcp: MCPServer, client, base_url: str) -> None:
         return page_text.page_source(client, handoff_code, work_id, page)
 
     @mcp.tool(structured_output=False)
-    async def submit_page_text_proposal(handoff_code: str, work_id: str, pages: list[dict],
+    async def submit_page_text_proposal(handoff_code: str, work_id: str, pages: list[PageTextEdit],
                                         note: str = "") -> str:
         """Esitab lehe teksti parandused OOTEL ettepanekuna; lehti ei muudeta.
 
@@ -738,7 +739,7 @@ def _register_person_tools(mcp: MCPServer, client, base_url: str) -> None:
     @mcp.tool(structured_output=False)
     async def submit_person_enrichment_proposal(
         handoff_code: str, person_id: str, base_updated_at: str,
-        items: list[dict],
+        items: list[EnrichmentItem],
     ) -> str:
         """Esitab ootel isikukaardi ettepaneku VUTT-i isikuvormis ülevaatuseks:
         amet, haridus, sünd, surm, päritolu, sugu, elulugu (vt LIIGID allpool).
