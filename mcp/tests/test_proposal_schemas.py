@@ -125,3 +125,48 @@ async def test_isikukaardi_kirjed_jouavad_muutmata():
     await server.call_tool("submit_person_enrichment_proposal", {
         "handoff_code": "c", "person_id": "vutt:Pabc", "base_updated_at": "t", "items": items})
     assert Client.posted["items"] == items
+
+
+# --- JSON-string varuvariant: Antigravity `call_mcp_tool` kaotab pesastatud objektid
+#     ka kirjeldatud skeemi korral; string jõuab kohale. Lahtiparsimise teeb SDK
+#     (`func_metadata.pre_parse_json`); tööriistakirjeldus juhatab agendi selleni.
+#     Need testid valvavad, et SDK uuendus seda vaikselt ära ei võtaks. ---
+
+async def test_json_stringina_massiiv_jouab_samal_kujul(capture):
+    import json
+    server = build_server(client=object(), base_url="http://x")
+    pages = [{"stem": "s1", "text_hash": "h", "edits": [{"old": "a", "new": "b"}]}]
+    rows = [{"op": "create", "fields": {"holder": "tyr"},
+             "source": {"kind": "ester", "ref": "b1", "quote": "q"}}]
+    parts = [{"kind": "letter", "pages": [1]}]
+    persons = [{"ref": "p1", "name": "N"}]
+    await _call(server, "submit_page_text_proposal",
+                {"handoff_code": "c", "work_id": "w", "pages": json.dumps(pages)})
+    await _call(server, "submit_exemplar_proposal",
+                {"handoff_code": "c", "work_id": "w", "rows": json.dumps(rows)})
+    await _call(server, "submit_work_parts_proposal",
+                {"handoff_code": "c", "work_id": "w", "pages_version": "v",
+                 "parts": json.dumps(parts), "persons": json.dumps(persons)})
+    assert capture["page_text"][3] == pages
+    assert capture["exemplars"][3] == rows
+    assert capture["parts"][4] == parts and capture["parts"][5] == persons
+
+
+async def test_isikukaardi_kirjed_json_stringina():
+    import json
+
+    class Client:
+        posted = None
+
+        def api_post_once(self, path, body):
+            Client.posted = body
+            return {"proposal_id": "p", "status": "pending"}
+
+    items = [{"kind": "gender", "value": "M",
+              "evidence": [{"source_kind": "vutt_page", "work_id": "w", "page": 1, "quote": "q"}]}]
+    server = build_server(client=Client(), base_url="http://x")
+    await server.call_tool("submit_person_enrichment_proposal", {
+        "handoff_code": "c", "person_id": "vutt:Pabc", "base_updated_at": "t",
+        "items": json.dumps(items)})
+    assert Client.posted["items"] == items
+
