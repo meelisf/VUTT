@@ -12,7 +12,9 @@ import io
 import os
 from typing import Optional
 
-from PIL import Image, ImageOps
+from PIL import Image
+
+from server.image_modes import normalize_image_mode, reject_broken_tiff_orientation
 
 MAX_UPLOAD_BYTES = 100 * 1024 * 1024
 MAX_SIDE = 12000
@@ -49,22 +51,7 @@ def _write_atomic(path: str, data: bytes) -> None:
 
 def _view_image(img: Image.Image) -> Image.Image:
     """Vaatamiskuju: EXIF-i pööre, režiim RGB või L, pikim külg ≤ VIEW_MAX_SIDE."""
-    img = ImageOps.exif_transpose(img)
-    mode = img.mode
-    if mode in ("I;16", "I;16B", "I;16L", "I;16N", "I"):
-        # 16-bit halltoon → 8-bit: lineaarne skaala, mitte kärpimine.
-        img = img.convert("I").point(lambda v: v * (1 / 256)).convert("L")
-    elif mode == "F":
-        img = img.convert("L")
-    elif mode in ("RGBA", "LA", "PA") or (mode == "P" and "transparency" in img.info):
-        rgba = img.convert("RGBA")
-        bg = Image.new("RGB", rgba.size, (255, 255, 255))
-        bg.paste(rgba, mask=rgba.getchannel("A"))
-        img = bg
-    elif mode == "1":
-        img = img.convert("L")
-    elif mode not in ("RGB", "L"):
-        img = img.convert("RGB")
+    img = normalize_image_mode(img)
     if max(img.size) > VIEW_MAX_SIDE:
         img.thumbnail((VIEW_MAX_SIDE, VIEW_MAX_SIDE), Image.LANCZOS)
     return img
@@ -83,6 +70,10 @@ def _prepare(content: bytes, encode: bool = True) -> tuple[str, Optional[bytes]]
         # Mõõt tuleb päisest; dekodeerimine alles pärast kontrolli (pildipommi kaitse).
         if max(img.size) > MAX_SIDE:
             raise ImageFileError(f"Pilt on liiga suur (pikim külg üle {MAX_SIDE} px)")
+        try:
+            reject_broken_tiff_orientation(img)
+        except ValueError as e:
+            raise ImageFileError(str(e))
         orientation = img.getexif().get(_ORIENTATION, 1) if kind == "jpeg" else 1
         if kind == "jpeg" and orientation in (1, None) and max(img.size) <= VIEW_MAX_SIDE:
             img.close()

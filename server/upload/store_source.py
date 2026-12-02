@@ -70,8 +70,15 @@ def write_source_image(dest_dir: str, tmp_path: str, page_number: int) -> str:
     dst = os.path.join(dest_dir, "pg_{:03d}.jpg".format(page_number))
     if file_type in ("png", "tiff"):
         from PIL import Image
+        from server.image_modes import normalize_image_mode, reject_broken_tiff_orientation
         with Image.open(tmp_path) as im:
-            im.convert("RGB").save(dst, "JPEG", quality=95)
+            try:
+                reject_broken_tiff_orientation(im)
+            except ValueError:
+                file_detection.safe_unlink(tmp_path)
+                raise
+            # Mitte paljas convert("RGB"): 16-bit TIFF läheks valgeks, läbipaistev mustaks
+            normalize_image_mode(im).convert("RGB").save(dst, "JPEG", quality=95)
         file_detection.safe_unlink(tmp_path)
     else:
         shutil.move(tmp_path, dst)
