@@ -111,6 +111,8 @@ export function useUploadWizard() {
   const [pendingMultiFiles, setPendingMultiFiles] = useState<File[]>([]); // valitud, aga veel mitte üles laaditud
   const [multiCurrentNum, setMultiCurrentNum] = useState(0);
   const [multiTotalNum, setMultiTotalNum] = useState(0);
+  // Mitme pildi järjestikune saatmine brauserist serverisse käib (lahkumine katkestaks)
+  const [multiSending, setMultiSending] = useState(false);
 
   // --- Samm 3 ---
   const [localDeleted, setLocalDeleted] = useState<Set<number>>(new Set());
@@ -218,6 +220,7 @@ export function useUploadWizard() {
     setPendingMultiFiles([]);
     setMultiCurrentNum(0);
     setMultiTotalNum(0);
+    setMultiSending(false);
     setReplaceWorkId(null);
     setReplaceWorkTitle(null);
   }
@@ -479,6 +482,7 @@ export function useUploadWizard() {
     setMultiTotalNum(files.length);
     setMultiCurrentNum(0);
     setPendingMultiFiles([]);
+    setMultiSending(true);
 
     for (let i = 0; i < files.length; i++) {
       setMultiCurrentNum(i + 1);
@@ -487,9 +491,11 @@ export function useUploadWizard() {
       } catch (e) {
         setUploadError(uploadErrorMessage(e));
         setFileUploading(false);
+        setMultiSending(false);
         return;
       }
     }
+    setMultiSending(false);
 
     // Kõik failid üles laaditud → alusta pollingut
     startPolling(uploadId, POLL_FAST_MS);
@@ -718,8 +724,8 @@ export function useUploadWizard() {
   // lehekülgede arvust, seega mõõdame selle ise. `sending` juhib ka seda, et
   // "võid lahkuda" / "Sulge" ei tohi selles faasis paista — lahkumine peatab
   // saatmise (serveris olevad tükid jäävad alles, aga jätkamiseks tuleb sama
-  // fail uuesti valida, #235).
-  const sending = sendProgress !== null;
+  // fail uuesti valida, #235). Mitme pildi saatmine on sama faas.
+  const sending = sendProgress !== null || multiSending;
   const sendEtaSeconds =
     sendProgress && sendStartedAtRef.current
       ? estimateRemainingSeconds(
