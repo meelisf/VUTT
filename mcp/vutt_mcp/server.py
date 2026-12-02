@@ -588,6 +588,7 @@ def _register_person_tools(mcp: MCPServer, client, base_url: str) -> None:
         olemasolevat osa. Kuni 50 osa ühes esituses; see talletab AINULT
         ettepaneku — teost ei muudeta, toimetaja otsustab osa kaupa.
         Võrguvea järel ära saada sama ettepanekut pimesi uuesti.
+        Kui sinu tööriistakiht kaotab objektide massiivi (saabub null), anna sama massiiv JSON-stringina.
         """
         return work_parts_mod.submit_parts(client, handoff_code, work_id, pages_version, parts, persons)
 
@@ -663,6 +664,7 @@ def _register_person_tools(mcp: MCPServer, client, base_url: str) -> None:
         teostega, poolitust ega teose ester_id-d. Kuni 30 rida; see talletab
         AINULT ettepaneku — teost ei muudeta, toimetaja kinnitab või lükkab read
         tagasi. Võrguvea järel ära saada sama ettepanekut pimesi uuesti.
+        Kui sinu tööriistakiht kaotab objektide massiivi (saabub null), anna sama massiiv JSON-stringina.
         """
         return exemplars_mod.submit_exemplars(client, handoff_code, work_id, rows, note)
 
@@ -702,6 +704,7 @@ def _register_person_tools(mcp: MCPServer, client, base_url: str) -> None:
         100 asendust lehel. Kui leht on vahepeal muutunud (stale_page) või old ei
         leidu, loe leht uuesti get_page_source'iga. Sama lehe uus esitus asendab sinu
         varasema ootel ettepaneku. Võrguvea järel ära saada pimesi uuesti.
+        Kui sinu tööriistakiht kaotab objektide massiivi (saabub null), anna sama massiiv JSON-stringina.
         """
         return page_text.submit(client, handoff_code, work_id, pages, note)
 
@@ -855,6 +858,7 @@ def _register_person_tools(mcp: MCPServer, client, base_url: str) -> None:
 
         Pärast võrguviga ära saada sama ettepanekut pimesi uuesti: server võis
         selle juba vastu võtta ja tekiks topelt ettepanek. Vaata tulemust vormis.
+        Kui sinu tööriistakiht kaotab objektide massiivi (saabub null), anna sama massiiv JSON-stringina.
         """
         if not isinstance(items, list) or not 1 <= len(items) <= 20:
             raise VuttError("Ettepanekus peab olema 1–20 kirjet.")
