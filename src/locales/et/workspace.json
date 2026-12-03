@@ -880,6 +880,9 @@
         "aborted": "Katkestatud",
         "error": "Viga"
       }
+    },
+    "manage": {
+      "addTitle": "Lisa pilte"
     }
   },
   "exemplars": {

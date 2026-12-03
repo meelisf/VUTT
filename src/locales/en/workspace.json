@@ -880,6 +880,9 @@
         "aborted": "Aborted",
         "error": "Error"
       }
+    },
+    "manage": {
+      "addTitle": "Add images"
     }
   },
   "exemplars": {
