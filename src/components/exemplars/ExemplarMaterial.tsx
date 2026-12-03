@@ -27,6 +27,9 @@ import type { WorkExemplarsResponse } from '../../services/workApi';
 import { withImageToken, type ImageToken } from '../../utils/imageTokenUrl';
 import { PAGES_KEY, imagesSequence, materialParts, withPageComments, type SeqItem, type Sequence } from './exemplarSequences';
 import { NoteDot } from './ItemNoteButton';
+import ExemplarPaperPanel from './ExemplarPaperPanel';
+import { decideMaterialTabs, type MaterialTab } from './materialTabs';
+import { WatermarkIcon } from '../icons';
 
 interface ExemplarMaterialProps {
   workId: string;
@@ -47,6 +50,11 @@ interface ExemplarMaterialProps {
   pageComments?: Record<string, unknown[]>;
   /** Järjekorra mustand lehe valvurile: salvestus „Salvesta ja jätka" jaoks; null = mustandit pole. */
   registerOrderDraft?: (save: (() => Promise<boolean>) | null) => void;
+  /** Vaatluste arv sellel eksemplaril (#696, `GET /exemplars` → `observations`). */
+  observationCount?: number;
+  /** URL-i `?tab` väärtus ja selle muutmine (null = eemalda). */
+  tabParam?: string | null;
+  onTab?: (tab: MaterialTab | null) => void;
 }
 
 /** Pikk võrk on vaikimisi piiratud — mitmesaja lehega käsikirjal on ainus eksemplar ühtlasi alus. */
@@ -58,6 +66,7 @@ const DEFAULT_COLS = 6;
 const ExemplarMaterial: React.FC<ExemplarMaterialProps> = ({
   workId, selected, data, manifest, canEdit, canCompare, imageToken, authToken,
   onOpen, onCompare, onManifest, onImported, pageComments, registerOrderDraft,
+  observationCount = 0, tabParam = null, onTab,
 }) => {
   const { t } = useTranslation(['workspace', 'common']);
   const [cols, setCols] = useState(DEFAULT_COLS);
@@ -182,8 +191,18 @@ const ExemplarMaterial: React.FC<ExemplarMaterialProps> = ({
     }
   };
 
+  // Vahekaardid „Pildid | Paber" (#696). Pildimaterjal = teose lehed + oma pildid; manifest võib
+  // veel laadida → arv eksemplarivaate eelvaatest.
+  const imageCount = images ? images.items.length : (isExemplar ? data.images?.[selected]?.count ?? 0 : 0);
+  const materialCount = pages.items.length + imageCount;
+  const tabsDecision = decideMaterialTabs({ tabParam, isExemplar, canEdit, materialCount, observationCount });
+  const activeTab = tabsDecision.active;
+  useEffect(() => {
+    if (tabsDecision.dropParam) onTab?.(null);
+  }, [tabsDecision.dropParam, onTab]);
+
   // Avalikule lugejale tühja kaarti ei ole; adminile on pildita eksemplaril üks rida.
-  if (!hasPages && !hasImages && !(canEdit && isExemplar)) return null;
+  if (!hasPages && !hasImages && !(canEdit && isExemplar) && observationCount === 0) return null;
 
   const grid = (seq: Sequence) => {
     // Valikurežiimis kõik pildid: muidu ei saa kaugemaid valida ega sihtnumbrit näha.
@@ -256,7 +275,25 @@ const ExemplarMaterial: React.FC<ExemplarMaterialProps> = ({
 
   return (
     <div className="bg-white rounded-xl border border-gray-200 shadow-sm" data-testid="exemplar-material">
-      {(hasPages || hasImages) && (
+      {tabsDecision.tabs.includes('paper') && (
+        <div role="tablist" className="flex gap-4 px-4 sm:px-5 border-b border-gray-200 text-sm">
+          {tabsDecision.tabs.map(tab => (
+            <button key={tab} type="button" role="tab" aria-selected={activeTab === tab}
+              onClick={() => onTab?.(tab === 'images' ? null : tab)}
+              className={`py-2 -mb-px inline-flex items-center gap-1 border-b-2 ${activeTab === tab
+                ? 'border-primary-600 font-semibold text-gray-900' : 'border-transparent text-gray-500 hover:text-gray-800'}`}>
+              {tab === 'paper' && <WatermarkIcon size={14} />}
+              {tab === 'images'
+                ? t('exemplarPaper.tabImages', { count: materialCount })
+                : t('exemplarPaper.tabPaper', { count: observationCount })}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {activeTab === 'paper' && <ExemplarPaperPanel workId={workId} exemplarId={selected} authToken={authToken} />}
+
+      {activeTab === 'images' && (hasPages || hasImages) && (
         <div className="flex flex-wrap items-center gap-2 px-4 sm:px-5 pt-3 text-sm text-gray-600">
           <button type="button" onClick={() => setCols(c => Math.min(c + 1, MAX_COLS))} disabled={cols >= MAX_COLS}
             className="px-2 py-0.5 border rounded disabled:opacity-40" title={t('thumbnails.smaller')}>−</button>
@@ -273,7 +310,7 @@ const ExemplarMaterial: React.FC<ExemplarMaterialProps> = ({
         </div>
       )}
 
-      {hasPages && (
+      {activeTab === 'images' && hasPages && (
         <section className="px-4 sm:px-5 py-3">
           <div className="flex flex-wrap items-center gap-2 mb-2">
             {both && <h3 className="text-sm font-semibold text-gray-800">{t('exemplarPage.ownPages')}</h3>}
@@ -288,7 +325,7 @@ const ExemplarMaterial: React.FC<ExemplarMaterialProps> = ({
         </section>
       )}
 
-      {isExemplar && (hasImages || canEdit) && (
+      {activeTab === 'images' && isExemplar && (hasImages || canEdit) && (
         <section className={`px-4 sm:px-5 py-3 ${hasPages ? 'border-t border-gray-100' : ''}`}>
           <div className="flex flex-wrap items-center gap-2 mb-2">
             {both && <h3 className="text-sm font-semibold text-gray-800">{t('exemplarPage.ownImages')}</h3>}
@@ -339,7 +376,7 @@ const ExemplarMaterial: React.FC<ExemplarMaterialProps> = ({
           onStarted={id => navigate(`/upload?resumeUpload=${encodeURIComponent(id)}`)} />
       )}
 
-      {canEdit && isExemplar && (
+      {canEdit && isExemplar && activeTab === 'images' && (
         <ExemplarImageActionBar
           selectedCount={selecting ? picked.size : 0}
           onClearSelection={() => { setPicked(new Set()); anchor.current = null; setDeleteConfirm(false); }}

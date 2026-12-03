@@ -406,6 +406,15 @@ const ExemplarPage: React.FC = () => {
   };
 
 
+  /** Vahekaart URL-is (#696); vahekaardi vahetus mustandeid ei kaota → valvurita. */
+  const setTab = useCallback((tab: 'images' | 'paper' | null) => {
+    setSearchParams(prev => {
+      const next = new URLSearchParams(prev);
+      if (tab && tab !== 'images') next.set('tab', tab); else next.delete('tab');
+      return next;
+    }, { replace: true });
+  }, [setSearchParams]);
+
   const select = (key: string) => navigate(`/work/${workId}/exemplar/${key}${pageQuery}`);
 
   // Suur pilt: võti otsitakse valitud võtme jadadest (oma pildid, siis teose lehed).
@@ -496,6 +505,8 @@ const ExemplarPage: React.FC = () => {
 
             {selected && !notFound && (
               <ExemplarMaterial key={selected} registerOrderDraft={registerOrderDraft}
+                observationCount={selected ? data.observations?.[selected] ?? 0 : 0}
+                tabParam={searchParams.get('tab')} onTab={setTab}
                 workId={workId} selected={selected} data={data} manifest={manifest}
                 canEdit={canEdit} canCompare={canCompare} imageToken={imageToken} authToken={authToken}
                 onOpen={openItem}

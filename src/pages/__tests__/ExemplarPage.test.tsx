@@ -410,4 +410,22 @@ describe('ExemplarPage', () => {
     expect(patchExemplarImages).toHaveBeenCalled();
     expect(patchExemplarImages.mock.calls[0][3].map((i: { id: string }) => i.id).slice(0, 3)).toEqual(['img002', 'img003', 'img001']);
   });
+
+  it('?tab=paper vaatlusteta eksemplaril lugejale → param eemaldatakse (#696)', async () => {
+    getWorkExemplars.mockResolvedValue(resp({
+      exemplars: [{ id: 'b2', holder: 'UUB' }], images: { b2: { count: 6, preview: [] } },
+    }));
+    fetchExemplarImages.mockResolvedValue(manifest);
+    renderAt('/work/w1/exemplar/b2?tab=paper');
+    await screen.findByTestId('exemplar-material');
+    await waitFor(() => expect(screen.getByTestId('loc').textContent).toBe('/work/w1/exemplar/b2'));
+  });
+
+  it('aluse eksemplar: „Pildid (N)" = teose lehed + pildid (#696)', async () => {
+    state.role = 'admin';
+    getWorkExemplars.mockResolvedValue(resp({ exemplars: [{ id: 'a1', holder: 'TÜR', text_witness: true }] }));
+    renderAt('/work/w1/exemplar/a1');
+    await screen.findByTestId('exemplar-material');
+    expect(await screen.findByText('exemplarPaper.tabImages:{"count":25}')).toBeTruthy();
+  });
 });
