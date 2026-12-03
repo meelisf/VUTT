@@ -310,7 +310,9 @@ vaatluse kaart) ja `korvutus-v3.html` (paberipaneel kõrvutuses).
 
 Punktid 1–3 on disainiotsused (uurija vastustest ei tulene); punkt 4 on lahendatud.
 
-1. **Kus elavad vesimärgifotod?**
+1. **Kus elavad vesimärgifotod?** — **Suund kokku lepitud 2026-12-03:** eksemplari piltide mehhanism,
+   aga eraldi `watermarks/` kogu vaatluse küljes (ei ilmu piltide ruudustikku ega paaridesse);
+   teostus etapi 3 2. sammus. Vt [vaatluse disain](2026-12-03-vesimargi-vaatlus-design.md), ADR 0091.
    - 09.11: fotod kuuluvad **vaatlusele**, eksemplari pildikogust (`images.json`) eraldi.
    - [ADR 0079](../../decisions/0079-eksemplari-pildid.md) (rida 111): vaatlused viitavad
      järgmises etapis eksemplari piltide **`image_id`-dele**; eksemplari lehe disain (10.11, „Koht
@@ -325,7 +327,8 @@ Punktid 1–3 on disainiotsused (uurija vastustest ei tulene); punkt 4 on lahend
    - Eksemplari lehe disain (10.11, Mitte-eesmärgid): „paberipaneel kõrvutuses" on mitte-eesmärk.
      See kehtib eksemplari lehe tööle; küsimus on, kas paberi töö PEAB selle tooma ja kas
      kõrvutuse teose-lehe poole eksemplar tuleb lehest (erandleht, `replace-image`).
-3. **Paberi üldandmete koht.**
+3. **Paberi üldandmete koht.** — **Lahendatud 2026-12-03:** paberiandmed on vaatluse juures
+   (eksemplar koosneb eri poognatest ja vahelehtedest); eksemplari-tasandit ei tehta. ADR 0091.
    - Siin (Andmemudel): „eksemplari tasemel, vaatlusel ainult erinevuse korral".
    - 09.11 ettepanek (kasutaja ei kinnitanud): tase on eksemplar, aga **fail** on paberifail
      (`_watermarks.json` või sarnane), mitte `exemplars[]` väljad — kogu paberiinfo elab koos,
