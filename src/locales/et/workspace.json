@@ -882,7 +882,19 @@
       }
     },
     "manage": {
-      "addTitle": "Lisa pilte"
+      "addTitle": "Lisa pilte",
+      "select": "Vali",
+      "selectDone": "Valmis",
+      "selected": "{{count}} valitud",
+      "clearSelection": "Tühista valik",
+      "moveLabel": "pildi järele",
+      "anchorInSelection": "Sihtpilt on valikus; ploki lõppu viimiseks kasuta {{end}}.",
+      "changedSummary": "{{count}} pildi asukoht erineb salvestatud järjekorrast",
+      "deleteConfirm": "Kustutada {{count}} pilti? Failid liiguvad prügikasti.",
+      "deleteDone": "Kustutatud {{count}} pilti",
+      "deletePartial": "Kustutati {{done}} pilti, {{left}} jäi kustutamata: {{error}}",
+      "orderSaved": "Järjekord salvestatud",
+      "orderConflict": "Piltide loendit muudeti vahepeal. Järjekorda kohandati — kontrolli ja salvesta uuesti."
     }
   },
   "exemplars": {

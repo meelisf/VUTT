@@ -882,7 +882,19 @@
       }
     },
     "manage": {
-      "addTitle": "Add images"
+      "addTitle": "Add images",
+      "select": "Select",
+      "selectDone": "Done",
+      "selected": "{{count}} selected",
+      "clearSelection": "Clear selection",
+      "moveLabel": "after image",
+      "anchorInSelection": "The target image is selected; use {{end}} to move the block to the end.",
+      "changedSummary": "{{count}} images differ from the saved order",
+      "deleteConfirm": "Delete {{count}} images? The files go to the trash.",
+      "deleteDone": "Deleted {{count}} images",
+      "deletePartial": "Deleted {{done}} images, {{left}} were not deleted: {{error}}",
+      "orderSaved": "Order saved",
+      "orderConflict": "The image list changed meanwhile. The order was adjusted — check it and save again."
     }
   },
   "exemplars": {
