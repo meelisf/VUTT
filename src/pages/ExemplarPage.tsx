@@ -112,6 +112,13 @@ const ExemplarPage: React.FC = () => {
     setNoteDraftCount(m.size);
   }, []);
   const noteDirty = noteDraftCount > 0;
+  // Piltide järjekorra mustand (#888, 2. osa): `ExemplarMaterial` registreerib salvestuse.
+  const orderSaveRef = useRef<(() => Promise<boolean>) | null>(null);
+  const [orderDirty, setOrderDirty] = useState(false);
+  const registerOrderDraft = useCallback((save: (() => Promise<boolean>) | null) => {
+    orderSaveRef.current = save;
+    setOrderDirty(!!save);
+  }, []);
   const [archives, setArchives] = useState<Archives>({});
   // Manifest koos eksemplari id-ga: teise eksemplari vana manifest ei tohi vilksatada.
   const [manifestState, setManifestState] = useState<{ eid: string; m: ExemplarManifest } | null>(null);
@@ -126,9 +133,10 @@ const ExemplarPage: React.FC = () => {
   // sama tee all — blocker seda ei püüa; seda valvatakse AINULT märke mustandi korral (#888),
   // kirje mustand jääb pildi vaatamise ajal puutumata.
   const { dialogProps, runGuarded } = useUnsavedChangesGuard({
-    isDirty: listDirty || noteDirty,
+    isDirty: listDirty || noteDirty || orderDirty,
     onSave: async () => {
       for (const save of [...noteDrafts.current.values()]) if (!(await save())) return false;
+      if (orderSaveRef.current && !(await orderSaveRef.current())) return false;
       return listDirty ? (listRef.current?.saveDraft() ?? Promise.resolve(true)) : true;
     },
   });
@@ -487,7 +495,8 @@ const ExemplarPage: React.FC = () => {
             {notFound && <p className="text-sm text-gray-600">{t('exemplarImages.notFound')}</p>}
 
             {selected && !notFound && (
-              <ExemplarMaterial workId={workId} selected={selected} data={data} manifest={manifest}
+              <ExemplarMaterial key={selected} registerOrderDraft={registerOrderDraft}
+                workId={workId} selected={selected} data={data} manifest={manifest}
                 canEdit={canEdit} canCompare={canCompare} imageToken={imageToken} authToken={authToken}
                 onOpen={openItem}
                 onCompare={(seqKey, i) => openCompare(seqKey, seqs.find(q => q.key === seqKey)?.items[i])}

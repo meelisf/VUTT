@@ -840,20 +840,9 @@
       "uploadRef": "Allikas (vabatekst või URL)",
       "dropHint": "Lohista JPEG-, PNG- või TIFF-failid siia (kuni 100 MB faili kohta).",
       "sourceKind": "Allika liik",
-      "sourceRef": "Allikas",
-      "license": "Litsents",
-      "label": "Silt",
-      "page": "Tunnistaja leht (tüvi)",
-      "moveUp": "Liiguta üles",
-      "moveDown": "Liiguta alla",
-      "delete": "Kustuta pilt",
-      "deleteConfirm": "Kas kustutada see pilt? Fail läheb prügikasti.",
-      "save": "Salvesta muudatused",
-      "saved": "Pildid salvestatud",
       "conflict": "Pildiloendit on vahepeal muudetud. Laadisin praeguse seisu; sinu muudatused on alles, kontrolli ja salvesta uuesti.",
       "notCommitted": "Salvestatud, aga versiooniajalukku kirjutamine ebaõnnestus.",
       "error": "Salvestamine ebaõnnestus.",
-      "importOnlyLicense": "ADA-st imporditud pildi allikat muuta ei saa, ainult litsentsi.",
       "kinds": {
         "photo": "Foto",
         "url": "Veebiallikas",
@@ -880,6 +869,21 @@
         "aborted": "Katkestatud",
         "error": "Viga"
       }
+    },
+    "manage": {
+      "addTitle": "Lisa pilte",
+      "select": "Vali",
+      "selectDone": "Valmis",
+      "selected": "{{count}} valitud",
+      "clearSelection": "Tühista valik",
+      "moveLabel": "pildi järele",
+      "anchorInSelection": "Sihtpilt on valikus; ploki lõppu viimiseks kasuta {{end}}.",
+      "changedSummary": "{{count}} pildi asukoht erineb salvestatud järjekorrast",
+      "deleteConfirm": "Kustutada {{count}} pilti? Failid liiguvad prügikasti.",
+      "deleteDone": "Kustutatud {{count}} pilti",
+      "deletePartial": "Kustutati {{done}} pilti, {{left}} jäi kustutamata: {{error}}",
+      "orderSaved": "Järjekord salvestatud",
+      "orderConflict": "Piltide loendit muudeti vahepeal. Järjekorda kohandati — kontrolli ja salvesta uuesti."
     }
   },
   "exemplars": {
@@ -970,7 +974,6 @@
     "showAll": "Näita kõiki",
     "more": "… {{count}} veel",
     "noImages": "Pilte ei ole.",
-    "editImages": "Muuda pilte",
     "ownPages": "Teose lehed",
     "ownImages": "Pildid",
     "pageLabel": "lk {{n}}",

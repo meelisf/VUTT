@@ -113,6 +113,19 @@ paaris piltide märkmed (paar kehtib ainult `enumerate_page_images` tüvele) ja 
 lehe kommentaarid — kettalt, mitte Meilist, ja EI `server/cache.py`-sse (sõltub
 lugemisõigusest). Märge ei lähe Meilisse.
 
+### Täiendus 2026-12-03 — piltide haldus ilma nimekirjata (#888, 2. osa)
+
+„Muuda pilte" nimekiri (`ExemplarImageEditor`) on eemaldatud. Järjestamine ja kustutamine
+käivad eksemplari lehe ruudustikus valikurežiimis (klõps, Shift-vahemik) ja hõljuval
+tegevusribal — SAMA mudel mis teose halduses (`computeBlockMoveOrder`, mustandjärjekord,
+„Salvesta järjekord" / „Tühista muudatused"); uut järjestamisvõtet ei tule. Mustand hoiab
+ainult pildi-ID-sid, salvestus koostab loendi VÄRSKEST manifestist (`exemplarImageOrder.ts`);
+kui pilte on vahepeal lisatud või kustutatud, ei kirjutata, vaid mustand ühtlustatakse.
+Kustutus käib olemasoleva `DELETE …/images/{id}` kaudu järjest revisjoniga, peatub esimesel
+tõrkel ja on salvestamata järjekorra ajal blokeeritud. Silt muutub ainult märke hüpikaknas,
+paar ainult kõrvutuses; litsentsi ja allika käsitsi muutmine on kasutajaliidesest kadunud
+(andmed jäävad). „Lisa pilte" on oma dialoog. Server ei muutunud.
+
 ## Tagajärjed
 
 - `data/.gitignore` peab ignoreerima `_imports/`, `_thumbs/`, `*.pdf`, `*.tif`, `*.tiff`,

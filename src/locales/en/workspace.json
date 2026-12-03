@@ -840,20 +840,9 @@
       "uploadRef": "Source (free text or URL)",
       "dropHint": "Drop JPEG, PNG or TIFF files here (up to 100 MB each).",
       "sourceKind": "Source type",
-      "sourceRef": "Source",
-      "license": "Licence",
-      "label": "Label",
-      "page": "Witness page (stem)",
-      "moveUp": "Move up",
-      "moveDown": "Move down",
-      "delete": "Delete image",
-      "deleteConfirm": "Delete this image? The file goes to the trash.",
-      "save": "Save changes",
-      "saved": "Images saved",
       "conflict": "The image list was changed meanwhile. The current state was loaded; your edits are kept — check and save again.",
       "notCommitted": "Saved, but writing to the version history failed.",
       "error": "Saving failed.",
-      "importOnlyLicense": "The source of an image imported from ADA cannot be changed, only its licence.",
       "kinds": {
         "photo": "Photo",
         "url": "Web source",
@@ -880,6 +869,21 @@
         "aborted": "Aborted",
         "error": "Error"
       }
+    },
+    "manage": {
+      "addTitle": "Add images",
+      "select": "Select",
+      "selectDone": "Done",
+      "selected": "{{count}} selected",
+      "clearSelection": "Clear selection",
+      "moveLabel": "after image",
+      "anchorInSelection": "The target image is selected; use {{end}} to move the block to the end.",
+      "changedSummary": "{{count}} images differ from the saved order",
+      "deleteConfirm": "Delete {{count}} images? The files go to the trash.",
+      "deleteDone": "Deleted {{count}} images",
+      "deletePartial": "Deleted {{done}} images, {{left}} were not deleted: {{error}}",
+      "orderSaved": "Order saved",
+      "orderConflict": "The image list changed meanwhile. The order was adjusted — check it and save again."
     }
   },
   "exemplars": {
@@ -970,7 +974,6 @@
     "showAll": "Show all",
     "more": "… {{count}} more",
     "noImages": "No images.",
-    "editImages": "Edit images",
     "ownPages": "Work pages",
     "ownImages": "Images",
     "pageLabel": "p. {{n}}",

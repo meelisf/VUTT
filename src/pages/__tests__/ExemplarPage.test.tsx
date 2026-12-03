@@ -390,4 +390,24 @@ describe('ExemplarPage', () => {
       expect(guard.runGuarded).not.toHaveBeenCalled();
     });
   });
+
+  it('järjekorra mustand (#888, 2. osa) → valvur määrdunud ja „Salvesta" salvestab järjekorra', async () => {
+    state.role = 'admin';
+    getWorkExemplars.mockResolvedValue(resp({
+      exemplars: [{ id: 'b2', holder: 'UUB' }], images: { b2: { count: 6, preview: [] } },
+    }));
+    fetchExemplarImages.mockResolvedValue(manifest);
+    patchExemplarImages.mockImplementation(async (_w, _e, _rev, images) => ({ ...manifest, revision: 3, images }));
+    renderAt('/work/w1/exemplar/b2');
+    const material = await screen.findByTestId('exemplar-material');
+    await waitFor(() => expect(within(material).getAllByTestId('material-thumb')).toHaveLength(6));
+    fireEvent.click(within(material).getByText('exemplarImages.manage.select'));
+    fireEvent.click(within(material).getAllByTestId('material-thumb')[0]);
+    fireEvent.change(screen.getByLabelText('exemplarImages.manage.moveLabel'), { target: { value: '3' } });
+    fireEvent.click(screen.getByText('manage.move.button'));
+    await waitFor(() => expect(guard.opts?.isDirty).toBe(true));
+    await expect(guard.opts!.onSave()).resolves.toBe(true);
+    expect(patchExemplarImages).toHaveBeenCalled();
+    expect(patchExemplarImages.mock.calls[0][3].map((i: { id: string }) => i.id).slice(0, 3)).toEqual(['img002', 'img003', 'img001']);
+  });
 });
