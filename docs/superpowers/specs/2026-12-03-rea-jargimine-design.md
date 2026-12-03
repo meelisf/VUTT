@@ -82,6 +82,7 @@ Kasutaja valis A (2026-12-03), küsimusega gitikoormusest — vastus mõõdetud 
       "image_sha256": "…",          // skaleerimata lehepildi data/{slug}/{fail}.jpg räsi (mitte
                                     // restore-original varukoopia, mitte 1600 px saadetud pilt)
       "text_sha256": "…",           // lehe .txt räsi tuvastuse hetkel
+      "entry_id": "…",               // juhuslik id iga tuvastuse kohta; ülevaatus viitab sellele
       "model": "gemini-3.8-flash",
       "prompt_version": 1,
       "created_at": "…Z", "created_by": "…",
@@ -110,8 +111,14 @@ Kasutaja valis A (2026-12-03), küsimusega gitikoormusest — vastus mõõdetud 
   aegunud ega näita kunagi valesid kaste.
 - **0 reaga leht** (tühi, illustratsioon, ainult märgendid): Gemini't ei kutsuta; salvestatakse
   `rows: [], complete: true`, et korduv käivitus ja hinnang lehte uuesti ei loeks.
-- `complete` = kõigil ridadel on kast (`all(r["box"] is not None)`) — sama reegel live-parseris ja
-  partii impordis.
+- **Üks normaliseerimine, üks `complete`:** parser (live ja import sama funktsioon) jätab alles
+  ainult reaindeksid 1…n, iga indeksi ESIMESE esinemise; vahemikust väljas ja korduvad indeksid
+  visatakse ära (arv logitakse kirjesse `dropped`). Pärast seda `complete` = igal real on kast.
+  Liigne kast ei tee lehte mittetäielikuks, puuduv teeb. **Mittetäielikku lehte ei saa märkida
+  `ok`-ks** (PUT → 409) — treeningusse lähevad ainult täielikud lehed.
+- **Mis vajab tuvastust** (vaikimisi käivitus ja hinnang): kirje puudub VÕI on aegunud (pildi räsi)
+  VÕI on tühi (`rows: []`) ja lehe praegune tekst annab nüüd ≥ 1 mudelirea (tühi leht on vahepeal
+  transkribeeritud).
 
 ### 2. Ridade reegel — ÜKS reegel, kaks keelt
 
@@ -132,6 +139,13 @@ plokki ühel real, pesastatud `<m><i>…</i></m>`, tühja `<m></m>`, `\r\n` reav
   minuteid ja `work_lock` ei ole taassisenetav), aegumise arvutus, read (`rows_of`), git commit
   `git_ops.commit_add_and_remove` kaudu (natiivne `git commit --only`, `git_write_lock` all).
   `data/.gitignore` faili ei ignoreeri (kontrollitud).
+- **Tõde = viimane commititud seis.** `commit_add_and_remove` kirjutab faili enne commitit ja
+  vea korral taastab ainult indeksi ja kustutatud failid — uus sisu jääb tööpuusse ja koondvaade
+  näitaks lehti valmis. Seepärast: (1) commiti vea korral taastab `line_boxes` faili HEAD-ist
+  (või kustutab, kui HEAD-is pole) samas lukus ja viskab edasi; (2) serveri käivitusel (lifespan,
+  enne päringuid) leiab `git_ops.uncommitted_paths`-iga commitimata `_line_boxes.json` failid
+  (restart keset kirjutust) ja taastab need HEAD-ist, logiga. Valmis jõudnud, aga commitimata
+  lehed tuvastatakse siis uuesti.
 - `server/ocr_providers/gemini.py`: `align_lines(image_bytes, rows) → (boxes, usage)`.
   Prompt = spike `vlm_lines.py` `PROMPT_STD` (Gemini kuju `[ymin,xmin,ymax,xmax]` 0–1000);
   leebe parsimine **koos `paranda.py` parandusega** (5 arvu = i+kast, 4 arvu = kast, rida
@@ -145,6 +159,11 @@ plokki ühel real, pesastatud `<m><i>…</i></m>`, tühja `<m></m>`, `\r\n` reav
   `ocr_providers/gemini.py`-sse (või ühisesse moodulisse), et OCR, tõlge ja reatuvastus jagaksid
   sama lage. Töö sisene paralleelsus `GEMINI_ALIGN_PARALLEL` (vaikimisi
   `max(1, GEMINI_MAX_INFLIGHT_REQUESTS - 1)`), et pealkirjatõlge (15 s timeout) ei jääks ootama.
+- **Haldusvaate tööliik:** `line_boxes` saab `WorkManage.followJob`-is ja `jobKind.ts`-is OMA
+  haru. Praegu käsitleb `followJob` iga PDF-ist erinevat liiki lehetoiminguna ja selle lõpp
+  tühjendab ootel pöörete/kärbete/poolituste plaani — reatuvastuse lõpp EI TOHI plaani puudutada
+  (ADR 0074 loogika: klient jälgib ainult oma liiki tööd). `resumeFollower` / `jobConflictAction`
+  testid laiendada.
 - **Katkestamine:** `JobRegistry`-l praegu katkestamist pole → lisada (lipp registris, mida töö
   kontrollib iga lehe ees ja mis antakse Gemini `should_cancel`-ina). Katkestatud töö lõpeb olekus
   `cancelled`, valmis jõudnud lehed on salvestatud ja commititud (osaline tulemus kehtib).
@@ -160,10 +179,13 @@ plokki ühel real, pesastatud `<m><i>…</i></m>`, tühja `<m></m>`, `\r\n` reav
     kulu partii 1-st: 1 845 sisend + 1 773 väljund+mõtlemine tokenit; hinnad konfis).
   - `POST /admin/work/{id}/line-boxes` `{pages?: [failinimi], redo?: bool}` → start (409 kui
     teose töö käib); vaikimisi ainult lehed, millel kehtivat kirjet pole.
-  - `POST /admin/work/{id}/line-boxes/cancel` → katkestus (idle → 409 või no-op).
+  - `POST /admin/work/{id}/line-boxes/cancel` → katkestab AINULT `line_boxes` liiki töö; teise
+    liigi töö või idle → 409 (lehetoimingut ega PDF-tööd ei tohi selle kaudu katkestada).
   - `GET /admin/work/{id}/line-boxes/status` (sama register mis page-ops status).
-  - `PUT /admin/work/{id}/line-boxes/review` `{file, state: "ok"|"bad"|null}` → üks commit;
-    **aegunud kirje (pilt muutunud) → 409**, puuduv → 404.
+  - `PUT /admin/work/{id}/line-boxes/review` `{file, entry_id, state: "ok"|"bad"|null}` → üks
+    commit. Hoidla luku all: kirje `entry_id` ≠ saadetud (vahepeal tehti uus tuvastus) → **409**;
+    aegunud kirje (pilt muutunud) → 409; `ok` mittetäielikule → 409; puuduv → 404. Nii ei saa
+    märge minna kastidele, mida admin ei näinud.
   - `GET /works/{id}/line-boxes/{file}` → lehe kirje, kui `can_read_work` ja kasutaja roll ≥
     `LINE_FOLLOW_MIN_ROLE`; aegunud → `{"stale": true}`; puudub → 404. Admin näeb kõiki;
     alla admini ei näidata `review.state == "bad"` kirjeid.
@@ -204,6 +226,11 @@ plokki ühel real, pesastatud `<m><i>…</i></m>`, tühja `<m></m>`, `\r\n` reav
   ei käivita fookust; järgmine kursori reavahetus käivitab.
 - **Redaktor:** kui lüliti on sees, saab `.cm-activeLineGutter` aktsentvärvi ja paksu kirja
   (praegu `#f3f4f6`, peaaegu nähtamatu). Klass redaktori konteinerile, mitte CodeMirrori uus laiendus.
+- **Kastid seotakse tegelikult kuvatud pildiga.** Kastivastus kannab `image_sha256`. Töölaud
+  laeb pildi `<img src>`-ga; vöö kuvatakse alles siis, kui sama URL-i (brauseri vahemälust,
+  `fetch` + `crypto.subtle.digest`) räsi == `image_sha256`. Teises sakis pööratud pilt + uus
+  tuvastus ei saa nii panna uusi kaste vanale pildile. Sama reegel ülevaatusmodaalis (pilt ja
+  kastid laetakse eraldi) — ja modaal saadab ülevaatusel kaasa nähtud kirje `entry_id`.
 - **Sidumine:** spike `matchLines` (järjestust säilitav DP, Dice tähepaaridel, lävi 0,5) +
   `editorRows`; kursori doc-rea mudelirida — põhitekst eelistatud, siis marginaalia. Partii 1
   peal 31 838 reast 1 vale. Kursor reale ilma vasteta → vööd ei ole (tumendus kaob).
@@ -216,8 +243,12 @@ plokki ühel real, pesastatud `<m><i>…</i></m>`, tühja `<m></m>`, `\r\n` reav
 Ühekordne skript `scripts/archive/rea_joondus/impordi_partii.py` (PR kaudu, mälureegel:
 serveriskriptid repo kaudu), jookseb serveris konteineris: loeb LOSSist toodud `out_gemini/` +
 `in/*.meta.json`, kirjutab `line_boxes.py` kaudu. Kirje võetakse ainult siis, kui praeguse
-`.txt` räsi == `text_sha256` JA pildi mõõdud == `orig_w/h`; `image_sha256` arvutatakse
-impordil. Kuvamiseks vajalik `rows[].text` tuleb `.lines`-ist. `review: null`. `complete` sama
+`.txt` räsi == `text_sha256` JA **praegune pilt vastab partiis Gemini'le saadetud pildile**:
+praegusest lehepildist tehakse sama eeltöötlus (pikem külg 1600 px) ja võrreldakse partii
+`in/*.jpg`-ga pikslite järgi (JPEG uuesti kodeerimine muudab baite — nt vähendatud halltoonis
+keskmine absoluutne erinevus alla läve; sama mõõduga asendus või 180° pööre ei läbi). Mõõtude
+võrdsus üksi EI piisa. Vastavust ei saa tõendada → leht jäetakse importimata (tuvastatakse hiljem
+uuesti). `image_sha256` arvutatakse impordil praegusest failist alles pärast vastavuse tõendamist. Kuvamiseks vajalik `rows[].text` tuleb `.lines`-ist. `review: null`. `complete` sama
 üldreegliga mis live-parseris (kõigil ridadel kast; liigsed kastid = mittetäielik) — kuus teadaolevalt
 lahknevat lehte langevad sinna ilma erikäsitluseta. Üks commit teose kohta (või üks kokku).
 
@@ -228,9 +259,8 @@ reegel kahes keeles (invariant), kuvamise rolliseade, teksti muutus ei aegu.
 
 ## Minu otsused (kontrolli)
 
-- Gemini'le saadetakse ka privaatsete kogude lehed (kasutaja lubas partii 1 jaoks vennastekoguduse
-  lehed; süsteemis on käivitus admini teadlik otsus). Kui see peab olema kogupõhine keeld,
-  lisandub kontroll enne töö algust.
+- **Privaatkogude ulatus — OOTAB KASUTAJA OTSUST.** Kasutaja lubas partii 1 jaoks vennastekoguduse
+  lehed; see ei ole veel luba kõigile privaatkogudele.
 - Ülevaatus lehe kaupa (ok/vigane), mitte rea kaupa.
 - Alla admini ei kuvata `bad` kirjeid; üle vaatamata kirjeid kuvatakse.
 - Rea tekst salvestatakse hoidlasse (vajalik sidumiseks pärast teksti muutmist ja treeninguks).
