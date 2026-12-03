@@ -12,6 +12,7 @@ import { vuttTheme } from './VuttTheme';
 import { createVuttSearchPanel } from './VuttSearchPanel';
 import { isPageSwapUpdate } from './editorAnnotations';
 import { applyMacron } from './combiningMarkCommand';
+import { publishEditorState } from '../lineFollow/lineFollowStore';
 import { scriptModeExtension, scriptModeField, toggleScriptMode, type PageScript } from './scriptMode';
 
 interface UseCodeMirrorLifecycleParams {
@@ -111,6 +112,8 @@ export function useCodeMirrorLifecycle({
             // muudatus — muidu küsitaks lahkumisel salvestamist ilma et kasutaja
             // oleks midagi teinud (vt editorAnnotations.ts).
             if (update.docChanged && !isPageSwapUpdate(update.transactions)) setIsDirty(true);
+            // KATSE: rea järgimine pildil
+            if (update.docChanged || update.selectionSet) publishEditorState(update.state);
             const count = update.state.field(marginaliaField).blocks.length;
             setMarginaliaCount(prev => (prev === count ? prev : count));
             const sm = update.state.field(scriptModeField);
@@ -123,6 +126,7 @@ export function useCodeMirrorLifecycle({
     });
 
     viewRef.current = view;
+    publishEditorState(view.state);
     setMarginaliaCount(view.state.field(marginaliaField).blocks.length);
     setScriptMode(view.state.field(scriptModeField));
 

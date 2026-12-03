@@ -747,7 +747,10 @@
     "allPages": "All pages",
     "managePage": "Manage page",
     "downloadImage": "Download image",
-    "facsimileAlt": "Facsimile"
+    "facsimileAlt": "Facsimile",
+    "lineFollow": "Follow line on image (experiment, Gemini boxes)",
+    "lineFollowStatus": "{{model}}: {{matched}}/{{lines}} lines matched ·",
+    "lineFollowNoData": "no boxes for this page ·"
   },
   "thumbnails": {
     "smaller": "Smaller thumbnails",

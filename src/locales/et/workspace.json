@@ -747,7 +747,10 @@
     "allPages": "Kõik leheküljed",
     "managePage": "Halda lehte",
     "downloadImage": "Lae pilt alla",
-    "facsimileAlt": "Faksiimile"
+    "facsimileAlt": "Faksiimile",
+    "lineFollow": "Järgi rida pildil (katse, Gemini kastid)",
+    "lineFollowStatus": "{{model}}: seotud {{matched}}/{{lines}} rida ·",
+    "lineFollowNoData": "selle lehe kohta kaste pole ·"
   },
   "thumbnails": {
     "smaller": "Väiksemad pisipildid",

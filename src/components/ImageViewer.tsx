@@ -1,6 +1,9 @@
-import React, { useState, useRef, useEffect, useCallback } from 'react';
+import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ZoomIn, ZoomOut, Maximize2, Download, LayoutGrid } from 'lucide-react';
+import { ZoomIn, ZoomOut, Maximize2, Download, LayoutGrid, Rows3 } from 'lucide-react';
+import { useParams } from 'react-router-dom';
+import { loadVlmBoxes, matchLines, pageKey, getVlmSource, setVlmSource, editorRows, VLM_SOURCES, type VlmSource } from './lineFollow/vlmBoxes';
+import { setLineFollowEnabled, useLineFollowEnabled, useLineFollowSnapshot } from './lineFollow/lineFollowStore';
 import { PageEditorIcon } from './icons';
 import { fetchWithTimeout } from '../utils/fetchWithTimeout';
 import { panOffsetForTop } from '../utils/imageViewerGeometry';
@@ -172,6 +175,51 @@ const ImageViewer: React.FC<ImageViewerProps> = ({ src, pageNum, skipFade = fals
     const timer = setTimeout(() => setShowImageSpinner(true), 150);
     return () => clearTimeout(timer);
   }, [isImageLoading]);
+
+  // ── KATSE: rea järgimine pildil (spike/rea-jargimine) ──────────────────
+  // Allikas: Gemini eelarvutatud kastid (vlmBoxes.ts, ainult dev). Interpolatsiooni
+  // EI ole — näidatakse täpselt mudeli kasti, et tema kvaliteeti saaks hinnata.
+  const { workId } = useParams<{ workId: string }>();
+  const followEnabled = useLineFollowEnabled() && !controlled;
+  const followSnap = useLineFollowSnapshot();
+  const [vlmSource, setVlmSourceState] = useState<VlmSource>(getVlmSource);
+  const [vlmAll, setVlmAll] = useState<{ source: VlmSource; data: Awaited<ReturnType<typeof loadVlmBoxes>> } | null>(null);
+  useEffect(() => {
+    if (!followEnabled || vlmAll?.source === vlmSource) return;
+    let cancelled = false;
+    loadVlmBoxes(vlmSource).then(data => { if (!cancelled) setVlmAll({ source: vlmSource, data }); });
+    return () => { cancelled = true; };
+  }, [followEnabled, vlmSource, vlmAll?.source]);
+  const vlmPage = (() => { const k = pageKey(workId, pageNum); return k && vlmAll?.source === vlmSource ? vlmAll.data[k] ?? null : null; })();
+  const edRows = useMemo(() => editorRows(followSnap.docTexts), [followSnap.docTexts]);
+  const rowToModel = useMemo(
+    () => (vlmPage ? matchLines(edRows.texts, vlmPage.lines) : null),
+    [vlmPage, edRows],
+  );
+  // Kursori doc-rea mudelirida: põhitekst eelistatud, siis marginaalia
+  const curRow = (() => {
+    if (!followEnabled || !rowToModel || followSnap.curDocLine <= 0) return -1;
+    let best = -1;
+    edRows.docLine.forEach((dl, k) => {
+      if (dl !== followSnap.curDocLine || rowToModel[k] < 0) return;
+      if (best < 0 || (edRows.marg[best] && !edRows.marg[k])) best = k;
+    });
+    return best >= 0 ? rowToModel[best] : -1;
+  })();
+  const activeBox = curRow >= 0 && vlmPage ? vlmPage.boxes[curRow] : null;
+  const matchedCount = rowToModel ? rowToModel.filter(r => r >= 0).length : 0;
+  const nonEmptyCount = edRows.texts.length;
+
+  // Kerimine: aktiivse kasti keskpunkt konteineri ülemise kolmandiku kohale
+  const activeCy = activeBox ? (activeBox[1] + activeBox[3]) / 2 : null;
+  useEffect(() => {
+    if (activeCy === null || controlled) return;
+    const img = imgRef.current, container = containerRef.current;
+    if (!img || !container) return;
+    const d = (activeCy - 0.5) * img.clientHeight;
+    const target = (0.38 - 0.5) * container.clientHeight;
+    setInnerPosition(p => ({ x: p.x, y: target - d * innerScale }));
+  }, [activeCy, innerScale, controlled]);
 
   // Puuteekraani pinch-to-zoom ja drag tugi
   const touchStateRef = useRef<{
@@ -375,6 +423,16 @@ const ImageViewer: React.FC<ImageViewerProps> = ({ src, pageNum, skipFade = fals
             </button>
           )}
           <div className="w-px bg-white/20 mx-1"></div>
+          {!controlled && (
+            <button
+              onClick={() => setLineFollowEnabled(!followEnabled)}
+              className={`p-2 rounded transition-colors ${followEnabled ? 'bg-amber-400/80 text-black hover:bg-amber-300' : 'text-white hover:bg-white/20'}`}
+              title={t('imageViewer.lineFollow')}
+              aria-pressed={followEnabled}
+            >
+              <Rows3 size={20} />
+            </button>
+          )}
           <button
             onClick={handleDownload}
             className="p-2 text-white hover:bg-white/20 rounded transition-colors"
@@ -405,7 +463,7 @@ const ImageViewer: React.FC<ImageViewerProps> = ({ src, pageNum, skipFade = fals
             transition: isDragging ? 'none' : 'transform 0.1s ease-out',
             transformOrigin: 'center center'
           }}
-          className="will-change-transform"
+          className="will-change-transform relative"
         >
           <img
             ref={imgRef}
@@ -426,6 +484,29 @@ const ImageViewer: React.FC<ImageViewerProps> = ({ src, pageNum, skipFade = fals
             // keerlema. Katkise pildi käsitleb <img> ise (alt-tekst).
             onError={() => setLoadedSrc(src)}
           />
+          {followEnabled && vlmPage && !isImageLoading && (
+            <svg
+              className="absolute inset-0 w-full h-full pointer-events-none"
+              viewBox="0 0 1 1"
+              preserveAspectRatio="none"
+            >
+              {activeBox && (
+                <path
+                  d={`M0 0H1V1H0Z M${activeBox[0]} ${activeBox[1]}H${activeBox[2]}V${activeBox[3]}H${activeBox[0]}Z`}
+                  fillRule="evenodd"
+                  fill="rgba(15,23,42,0.45)"
+                />
+              )}
+              {vlmPage.boxes.map((b, k) => b && k !== curRow && (
+                <rect key={k} x={b[0]} y={b[1]} width={b[2] - b[0]} height={b[3] - b[1]}
+                  fill="none" stroke="rgba(56,189,248,0.45)" strokeWidth={1} vectorEffect="non-scaling-stroke" />
+              ))}
+              {activeBox && (
+                <rect x={activeBox[0]} y={activeBox[1]} width={activeBox[2] - activeBox[0]} height={activeBox[3] - activeBox[1]}
+                  fill="none" stroke="#f59e0b" strokeWidth={2} vectorEffect="non-scaling-stroke" />
+              )}
+            </svg>
+          )}
         </div>
       </div>
 
@@ -435,7 +516,18 @@ const ImageViewer: React.FC<ImageViewerProps> = ({ src, pageNum, skipFade = fals
         </div>
       )}
 
+      {followEnabled && (
+        <select
+          value={vlmSource}
+          onChange={e => { const v = e.target.value as VlmSource; setVlmSource(v); setVlmSourceState(v); }}
+          className="absolute bottom-12 right-4 text-xs bg-black/60 text-white rounded px-1 py-0.5"
+          title="Kastide allikas (katse)"
+        >
+          {VLM_SOURCES.map(v => <option key={v} value={v}>{v}</option>)}
+        </select>
+      )}
       <div className="absolute bottom-4 right-4 text-white/50 text-xs pointer-events-none bg-black/20 px-2 py-1 rounded">
+        {followEnabled && <span className="mr-2">{vlmPage ? t('imageViewer.lineFollowStatus', { model: vlmPage.model, matched: matchedCount, lines: nonEmptyCount }) : t('imageViewer.lineFollowNoData')}</span>}
         {Math.round(scale * 100)}%
       </div>
     </div>
