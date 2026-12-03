@@ -118,3 +118,31 @@ def get_original(work_id: str, eid: str, image_id: str, user=Depends(optional_us
         return RedirectResponse(url, status_code=302)
     media = mimetypes.guess_type(file_path)[0] or "application/octet-stream"
     return FileResponse(file_path, media_type=media, filename=file_path.rsplit("/", 1)[-1])
+
+
+# ── Vesimärgi vaatlused (#696 etapp 3, ADR 0091) ─────────────────────────────
+
+def _obs_call(fn, *args, **kwargs):
+    from .. import exemplar_observations as eo
+    try:
+        return fn(*args, **kwargs)
+    except eo.ObservationsError as e:
+        raise HTTPException(status_code=e.status, detail=str(e))
+    except ei.ExemplarImagesError as e:
+        raise HTTPException(status_code=e.status, detail=str(e))
+
+
+@router.get("/works/{work_id}/exemplars/{eid}/observations")
+def get_observations(work_id: str, eid: str, user=Depends(optional_user)):
+    """Vaatlused. Vastus sõltub lugemisõigusest → EI lähe `server/cache.py`-sse."""
+    from .. import exemplar_observations as eo
+    path = _readable(work_id, eid, user)
+    return _obs_call(eo.read_observations, path, eid)
+
+
+@router.post("/works/{work_id}/exemplars/{eid}/observations/import")
+def import_observations(work_id: str, eid: str, body: dict = Body(...), user=Depends(require_role("admin"))):
+    """Korduskindel import (paber.ut.ee): olemasolevat vaatlust ei muudeta."""
+    from .. import exemplar_observations as eo
+    path = _writable(work_id, user)
+    return _obs_call(eo.import_observations, path, eid, body.get("items"), user["username"])
