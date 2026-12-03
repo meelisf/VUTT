@@ -4,19 +4,28 @@
  * kaardis. Kaks alapealkirja ainult siis, kui mõlemad osad on olemas.
  * Tühi jaotis on adminile üks rida; avalikule lugejale tühja kaarti ei näidata.
  */
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { CompareIcon } from '../icons';
-import ExemplarImageEditor from './ExemplarImageEditor';
+import AddImagesDialog from './AddImagesDialog';
+import ExemplarImageActionBar from './ExemplarImageActionBar';
 import AdaImportDialog from './AdaImportDialog';
 import PromoteDialog from './PromoteDialog';
 import { useNavigate } from 'react-router-dom';
-import type { ExemplarManifest } from '../../services/exemplarImagesService';
+import {
+  ManifestConflictError, deleteExemplarImage, fetchExemplarImages, patchExemplarImages, type ExemplarManifest,
+} from '../../services/exemplarImagesService';
+import { apiErrorMessage } from '../../services/apiClient';
+import { useNotify } from '../../contexts/FeedbackContext';
+import { computeBlockMoveOrder } from '../../utils/blockReorder';
+import {
+  applyOrder, buildOrderPatch, changedCount, deleteSequentially, reconcileOrder, toggleSelection, toVisible,
+} from './exemplarImageOrder';
 import type { WorkExemplarsResponse } from '../../services/workApi';
 import { withImageToken, type ImageToken } from '../../utils/imageTokenUrl';
-import { PAGES_KEY, materialParts, withPageComments, type SeqItem, type Sequence } from './exemplarSequences';
+import { PAGES_KEY, imagesSequence, materialParts, withPageComments, type SeqItem, type Sequence } from './exemplarSequences';
 import { NoteDot } from './ItemNoteButton';
 
 interface ExemplarMaterialProps {
@@ -36,6 +45,8 @@ interface ExemplarMaterialProps {
   onImported: () => void;
   /** Tüvi → lehe kommentaarid (#888): kommentaaridega lehel täpp. */
   pageComments?: Record<string, unknown[]>;
+  /** Järjekorra mustand lehe valvurile: salvestus „Salvesta ja jätka" jaoks; null = mustandit pole. */
+  registerOrderDraft?: (save: (() => Promise<boolean>) | null) => void;
 }
 
 /** Pikk võrk on vaikimisi piiratud — mitmesaja lehega käsikirjal on ainus eksemplar ühtlasi alus. */
@@ -46,12 +57,22 @@ const DEFAULT_COLS = 6;
 
 const ExemplarMaterial: React.FC<ExemplarMaterialProps> = ({
   workId, selected, data, manifest, canEdit, canCompare, imageToken, authToken,
-  onOpen, onCompare, onManifest, onImported, pageComments,
+  onOpen, onCompare, onManifest, onImported, pageComments, registerOrderDraft,
 }) => {
   const { t } = useTranslation(['workspace', 'common']);
   const [cols, setCols] = useState(DEFAULT_COLS);
   const [showAll, setShowAll] = useState<Record<string, boolean>>({});
-  const [editing, setEditing] = useState(false);
+  const notify = useNotify();
+  // Piltide haldus (#888, 2. osa): valik + järjekorra mustand (ainult ID-d) nagu teose halduses.
+  const [addOpen, setAddOpen] = useState(false);
+  const [selecting, setSelecting] = useState(false);
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const anchor = useRef<string | null>(null);
+  const [draft, setDraft] = useState<string[] | null>(null);
+  const [moveTarget, setMoveTarget] = useState('');
+  const [deleteConfirm, setDeleteConfirm] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [orderSaving, setOrderSaving] = useState(false);
   const [adaOpen, setAdaOpen] = useState(false);
   const [promoteOpen, setPromoteOpen] = useState(false);
   const [promoteExpanded, setPromoteExpanded] = useState(false);
@@ -59,20 +80,111 @@ const ExemplarMaterial: React.FC<ExemplarMaterialProps> = ({
   // Aluse vahetus (ADR 0089 p 6): ainult piltidega eksemplar, mis ei ole juba alus.
   const isWitness = !!data.exemplars.find(x => x.id === selected)?.text_witness;
 
+  const savedIds = (manifest?.images ?? []).map(im => im.id);
+  const savedKey = savedIds.join(',');
+  // Manifest muutus (üleslaadimine, import, kustutus, teise kasutaja muudatus): mustand jätkub
+  // uuel alusel, valikust kaovad puuduvad pildid.
+  useEffect(() => {
+    setDraft(d => (d ? reconcileOrder(d, savedIds) : d));
+    setPicked(p => {
+      const have = new Set(savedIds);
+      const next = new Set([...p].filter(id => have.has(id)));
+      return next.size === p.size ? p : next;
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [savedKey]);
+  const order = draft ?? savedIds;
+  const orderDirty = !!draft && changedCount(savedIds, draft) > 0;
+
   const parts = materialParts(workId, data, selected, manifest?.images ?? null);
   const pages = pageComments ? withPageComments(parts.pages, pageComments) : parts.pages;
-  const images = parts.images;
+  const images = parts.images && manifest && draft
+    ? imagesSequence(workId, selected, applyOrder(manifest.images, draft), data.page_numbers)
+    : parts.images;
   const isExemplar = selected !== PAGES_KEY;
   const hasPages = pages.items.length > 0;
   const hasImages = (images?.items.length ?? 0) > 0;
   const both = hasPages && hasImages;
   const sign = (url: string) => withImageToken(url, imageToken);
 
+  const saveOrder = async (): Promise<boolean> => {
+    if (!draft || !manifest) return true;
+    setOrderSaving(true);
+    const conflict = (fresh: ExemplarManifest) => {
+      onManifest(fresh);
+      setDraft(reconcileOrder(draft, fresh.images.map(im => im.id)));
+      notify(t('exemplarImages.manage.orderConflict'), 'warning');
+      return false;
+    };
+    try {
+      const fresh = await fetchExemplarImages(workId, selected, authToken);
+      const patch = buildOrderPatch(fresh, draft);
+      if (!patch) return conflict(fresh);
+      // Märget ei saadeta (ilma noteImageId-ta) — server säilitab; muud väljad värskest manifestist.
+      const m = await patchExemplarImages(workId, selected, fresh.revision, patch, authToken);
+      onManifest(m);
+      setDraft(null);
+      notify(t(m.git_committed === false ? 'exemplarImages.editor.notCommitted' : 'exemplarImages.manage.orderSaved'),
+        m.git_committed === false ? 'warning' : 'success');
+      return true;
+    } catch (e) {
+      if (e instanceof ManifestConflictError) return conflict(e.current);
+      notify(apiErrorMessage(e, t('exemplarImages.editor.error')), 'error');
+      return false;
+    } finally {
+      setOrderSaving(false);
+    }
+  };
+  const saveOrderRef = useRef(saveOrder);
+  saveOrderRef.current = saveOrder;
+  useEffect(() => {
+    registerOrderDraft?.(orderDirty ? () => saveOrderRef.current() : null);
+  }, [orderDirty, registerOrderDraft]);
+  useEffect(() => () => registerOrderDraft?.(null), [registerOrderDraft]);
+
+  const moveResult = picked.size > 0 && moveTarget.trim() !== ''
+    ? computeBlockMoveOrder(toVisible(order), picked, moveTarget) : null;
+  let moveHintText: string | null = null;
+  if (moveResult && !moveResult.ok) {
+    if (moveResult.reason === 'anchorInSelection') {
+      moveHintText = t('exemplarImages.manage.anchorInSelection', { end: order.length + 1 });
+    } else if (moveResult.reason === 'invalidTarget') {
+      moveHintText = t('manage.move.invalidTarget');
+    }
+  }
+  // Valik jääb (samad pildid uues kohas), sihtnumber tühjeneb — nagu WorkManage.
+  const doMove = () => { if (moveResult?.ok) { setDraft(moveResult.order); setMoveTarget(''); } };
+
+  const deleteSelected = async () => {
+    if (!manifest || orderDirty) return;
+    setDeleting(true);
+    const ids = order.filter(id => picked.has(id));
+    try {
+      const r = await deleteSequentially(ids, manifest.revision,
+        (id, rev) => deleteExemplarImage(workId, selected, id, rev, authToken));
+      if (r.manifest) onManifest(r.manifest);
+      setPicked(p => new Set([...p].filter(id => !r.deleted.includes(id))));
+      if (r.failed) {
+        notify(t('exemplarImages.manage.deletePartial', {
+          done: r.deleted.length, left: ids.length - r.deleted.length,
+          error: apiErrorMessage(r.failed.error, t('exemplarImages.editor.error')),
+        }), 'error');
+        onImported();   // manifest ja andmed serverist uuesti
+      } else {
+        notify(t('exemplarImages.manage.deleteDone', { count: r.deleted.length }), 'success');
+      }
+    } finally {
+      setDeleting(false);
+      setDeleteConfirm(false);
+    }
+  };
+
   // Avalikule lugejale tühja kaarti ei ole; adminile on pildita eksemplaril üks rida.
   if (!hasPages && !hasImages && !(canEdit && isExemplar)) return null;
 
   const grid = (seq: Sequence) => {
-    const all = showAll[seq.key] || seq.items.length <= VISIBLE_LIMIT;
+    // Valikurežiimis kõik pildid: muidu ei saa kaugemaid valida ega sihtnumbrit näha.
+    const all = showAll[seq.key] || seq.items.length <= VISIBLE_LIMIT || (selecting && seq.kind === 'images');
     const shown = all ? seq.items : seq.items.slice(0, VISIBLE_LIMIT);
     return (
       <>
@@ -91,14 +203,34 @@ const ExemplarMaterial: React.FC<ExemplarMaterialProps> = ({
 
   const thumb = (seq: Sequence, it: SeqItem, i: number) => {
     const pairN = it.pairStem ? data.page_numbers[it.pairStem] : undefined;
+    const selectable = selecting && seq.kind === 'images';
+    const isPicked = selectable && picked.has(it.key);
+    const click = (e: React.MouseEvent) => {
+      if (selectable) {
+        // Ankur loetakse ENNE setState'i: updater jookseb hiljem ja näeks juba uut ankrut.
+        const prevAnchor = anchor.current;
+        setPicked(p => toggleSelection(p, order, it.key, e.shiftKey, prevAnchor));
+        anchor.current = it.key;
+        return;
+      }
+      // Mustandi ajal on ruudustik teises järjekorras — suur pilt avatakse salvestatud indeksiga.
+      const idx = seq.kind === 'images' ? savedIds.indexOf(it.key) : i;
+      onOpen(seq.key, idx >= 0 ? idx : i);
+    };
     return (
-      <button key={it.key} type="button" data-testid="material-thumb" onClick={() => onOpen(seq.key, i)}
-        className="group text-left border border-gray-200 rounded-lg overflow-hidden bg-white hover:border-primary-300">
+      <button key={it.key} type="button" data-testid="material-thumb" data-key={it.key} onClick={click}
+        className={`group text-left border rounded-lg overflow-hidden bg-white hover:border-primary-300 ${isPicked
+          ? 'border-primary-500 outline outline-2 outline-primary-600' : 'border-gray-200'}`}>
         {/* `object-contain`, MITTE `cover` (nagu halduse PageCard): rõhtne pilt — kaas,
             köide, topeltleht — jääb tervikuna näha; `cover` lõikas küljed 3/4 portreeks. */}
         <span className="relative block">
           <img src={sign(it.thumb)} alt="" loading="lazy" className="block w-full aspect-[3/4] object-contain bg-gray-100" />
           <NoteDot item={it} />
+          {selectable && (
+            <span data-testid="image-select" role="checkbox" aria-checked={isPicked}
+              className={`absolute top-1 left-1 w-4 h-4 rounded border ${isPicked
+                ? 'bg-primary-600 border-primary-600' : 'bg-white/90 border-gray-400'}`} />
+          )}
         </span>
         <span className="flex items-center gap-1 px-1.5 py-0.5 text-[11px] text-gray-700 border-t border-gray-100">
           <span className="truncate">{seq.kind === 'pages' ? t('exemplarPage.pageLabel', { n: it.label }) : it.label}</span>
@@ -155,17 +287,18 @@ const ExemplarMaterial: React.FC<ExemplarMaterialProps> = ({
             {!hasImages && manifest && <span className="text-sm text-gray-500">{t('exemplarPage.noImages')}</span>}
             {canEdit && manifest && (
               <span className="ml-auto flex flex-wrap gap-2">
-                <button type="button" className={btn} onClick={() => setEditing(true)}>{t('exemplarImages.editor.upload')}</button>
+                <button type="button" className={btn} onClick={() => setAddOpen(true)}>{t('exemplarImages.editor.upload')}</button>
                 <button type="button" className={btn} onClick={() => setAdaOpen(true)}>{t('exemplarPage.adaImport')}</button>
                 {hasImages && (
-                  <button type="button" className={btn} aria-pressed={editing} onClick={() => setEditing(e => !e)}>
-                    {t('exemplarPage.editImages')}
+                  <button type="button" className={btn} aria-pressed={selecting}
+                    onClick={() => { setSelecting(v => !v); setPicked(new Set()); anchor.current = null; setDeleteConfirm(false); }}>
+                    {selecting ? t('exemplarImages.manage.selectDone') : t('exemplarImages.manage.select')}
                   </button>
                 )}
               </span>
             )}
           </div>
-          {hasImages && grid(images!)}
+          {hasImages && <div data-testid="exemplar-images">{grid(images!)}</div>}
           {/* Aluse vahetus on harv ja suur toiming (uus lehestik, OCR, asendus): kokkupandav plokk
               nagu upload'i ADA import — võimalik, aga mitte esimene valik. Eristub eksemplari rea
               märke parandusest (ADR 0076 §3). */}
@@ -189,12 +322,6 @@ const ExemplarMaterial: React.FC<ExemplarMaterialProps> = ({
               )}
             </div>
           )}
-          {editing && canEdit && manifest && (
-            <div className="mt-3">
-              <ExemplarImageEditor workId={workId} exemplarId={selected} manifest={manifest}
-                authToken={authToken} onManifest={onManifest} />
-            </div>
-          )}
         </section>
       )}
 
@@ -202,6 +329,24 @@ const ExemplarMaterial: React.FC<ExemplarMaterialProps> = ({
         <PromoteDialog workId={workId} exemplarId={selected} exemplars={data.exemplars} authToken={authToken}
           mode="start" onClose={() => setPromoteOpen(false)}
           onStarted={id => navigate(`/upload?resumeUpload=${encodeURIComponent(id)}`)} />
+      )}
+
+      {canEdit && isExemplar && (
+        <ExemplarImageActionBar
+          selectedCount={selecting ? picked.size : 0}
+          onClearSelection={() => { setPicked(new Set()); anchor.current = null; }}
+          moveTarget={moveTarget} setMoveTarget={setMoveTarget}
+          moveCanApply={!!moveResult?.ok} moveHintText={moveHintText} onMove={doMove}
+          orderDirty={orderDirty} changedCount={draft ? changedCount(savedIds, draft) : 0}
+          orderSaving={orderSaving} onOrderSave={() => void saveOrder()} onOrderDiscard={() => setDraft(null)}
+          deleteConfirm={deleteConfirm} deleting={deleting}
+          onDeleteClick={() => setDeleteConfirm(true)} onDeleteGo={() => void deleteSelected()}
+          onDeleteCancel={() => setDeleteConfirm(false)} />
+      )}
+
+      {addOpen && (
+        <AddImagesDialog workId={workId} exemplarId={selected} authToken={authToken}
+          onUploaded={m => { setAddOpen(false); onManifest(m); }} onClose={() => setAddOpen(false)} />
       )}
 
       {adaOpen && (
