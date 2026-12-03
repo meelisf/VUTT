@@ -1024,5 +1024,21 @@
     "witnessUnset": "alus märkimata",
     "unknownOrigin": "päritolu teadmata",
     "noMaterial": "pilte ei ole"
+  },
+  "exemplarNote": {
+    "add": "Lisa märge",
+    "has": "Märge",
+    "edit": "Muuda",
+    "label": "Silt",
+    "note": "Märge",
+    "serverNow": "Serveris praegu",
+    "overwrite": "Kirjuta üle",
+    "conflict": "Keegi muutis seda vahepeal — võrdle ja otsusta",
+    "pageComments": "Märkmed ({{count}})",
+    "addOnWorkspace": "Lisa märge töölaual",
+    "saved": "Märge salvestatud",
+    "gone": "Pilti enam ei ole",
+    "dot": "Pildil on märge",
+    "pageDot": "Lehel on märkmeid"
   }
 }

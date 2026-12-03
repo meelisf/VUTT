@@ -1024,5 +1024,21 @@
     "witnessUnset": "source not marked",
     "unknownOrigin": "origin unknown",
     "noMaterial": "no images"
+  },
+  "exemplarNote": {
+    "add": "Add note",
+    "has": "Note",
+    "edit": "Edit",
+    "label": "Label",
+    "note": "Note",
+    "serverNow": "Currently on server",
+    "overwrite": "Overwrite",
+    "conflict": "Someone changed this meanwhile — compare and decide",
+    "pageComments": "Notes ({{count}})",
+    "addOnWorkspace": "Add a note in the workspace",
+    "saved": "Note saved",
+    "gone": "The image no longer exists",
+    "dot": "This image has a note",
+    "pageDot": "This page has notes"
   }
 }
