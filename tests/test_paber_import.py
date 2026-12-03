@@ -155,3 +155,62 @@ def test_build_tables_jarjestus_ja_lehed():
     assert [r["paber_id"] for r in t["teosevastet_ei_leitud"]] == ["3"]
     assert [r["paber_id"] for r in t["valmis"]] == ["4"]
     assert t["kahtlane"][0]["pohjus"] == "mitu eksemplari"
+
+
+# ── CLI kuivkäivitus ─────────────────────────────────────────────────────────
+
+def test_kuivkaivitus_kirjutab_tabelid(tmp_path):
+    import csv
+    import json
+    andmed = tmp_path / "andmed"
+    andmed.mkdir()
+    recs = [_rec(7), _rec(8, kohaviit=""), _rec(9)]
+    (andmed / "eksemplarid.json").write_text(json.dumps(recs, ensure_ascii=False), encoding="utf-8")
+    cols = list(_row().keys())
+    with open(andmed / "sobitus.csv", "w", encoding="utf-8", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=cols)
+        w.writeheader()
+        w.writerow(_row(7))
+        w.writerow(_row(8))
+        w.writerow(_row(9, klass="vasteta", work_id=""))
+    posted = []
+    out = tmp_path / "valjund"
+    tables = pi.run(str(andmed), str(out), fetch_exemplars=lambda wid: _vutt(EX))
+    for name in ("valmis", "eksemplar_puudub", "teosevastet_ei_leitud", "kahtlane"):
+        assert (out / f"{name}.csv").exists()
+    assert [r["paber_id"] for r in tables["valmis"]] == ["7"]
+    assert [r["paber_id"] for r in tables["kahtlane"]] == ["8"]
+    assert [r["paber_id"] for r in tables["teosevastet_ei_leitud"]] == ["9"]
+    kokku = (out / "kokkuvote.md").read_text(encoding="utf-8")
+    assert "valmis: 1" in kokku and "kahtlane: 1" in kokku
+    assert posted == []
+
+
+def test_kirjutus_saadab_ainult_valmis_read(tmp_path):
+    import csv
+    import json
+    andmed = tmp_path / "andmed"
+    andmed.mkdir()
+    (andmed / "eksemplarid.json").write_text(json.dumps([_rec(7), _rec(8, kohaviit="")]), encoding="utf-8")
+    with open(andmed / "sobitus.csv", "w", encoding="utf-8", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=list(_row().keys()))
+        w.writeheader()
+        w.writerow(_row(7))
+        w.writerow(_row(8))
+    posted = []
+    pi.run(str(andmed), str(tmp_path / "v"), fetch_exemplars=lambda wid: _vutt(EX),
+           post_import=lambda wid, eid, items: posted.append((wid, eid, len(items))) or {"added": ["x"], "skipped": []})
+    assert posted == [("7zot7j", "e1aaaa", 1)]
+
+
+def test_kirjuta_ilma_tokenita_keeldub(tmp_path, monkeypatch):
+    monkeypatch.delenv("VUTT_ADMIN_TOKEN", raising=False)
+    assert pi.main(["--andmed", str(tmp_path), "--valjund", str(tmp_path / "v"), "--kirjuta"]) == 2
+
+
+def test_jaansoni_lisatekst_ei_tekita_vastuolu():
+    # Päris sobitus.csv: „912." ja „935 DSpace: …" — number loetakse välja (kuivkäivitus 2026-12-04).
+    ex = {**EX, "source": {"kind": "jaanson", "ref": "Jaanson 912"}}
+    assert pi.match_exemplar(_rec(jaanson="912"), _row(jaanson="912."), _vutt(ex))["status"] == "valmis"
+    ex2 = {**EX, "source": {"kind": "jaanson", "ref": "Jaanson 935"}}
+    assert pi.match_exemplar(_rec(jaanson="935"), _row(jaanson="935 DSpace: 10062/1"), _vutt(ex2))["status"] == "valmis"

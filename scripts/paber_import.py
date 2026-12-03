@@ -129,9 +129,10 @@ def jaanson_numbers(exemplars: list) -> set[str]:
 
 
 def _paber_jaanson(rec: dict, row: dict) -> Optional[str]:
-    j = (row.get("jaanson") or "").strip()
-    if j:
-        return j
+    # sobitus.csv veerus on kohati lisatekst („912.", „935 DSpace: …") → ainult number.
+    m = re.match(r"\s*(\d+)", row.get("jaanson") or "")
+    if m:
+        return m.group(1)
     m = re.search(r"Jaanson:\s*(\d+)", ((rec.get("et") or {}).get("valjad") or {}).get("Muu info") or "")
     return m.group(1) if m else None
 
