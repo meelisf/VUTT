@@ -188,4 +188,31 @@ describe('ExemplarMaterial — piltide haldus valikurežiimis (#888, 2. osa)', (
     expect((screen.getByLabelText('exemplarImages.manage.moveLabel') as HTMLInputElement).value).toBe('');
     expect(screen.getByText('exemplarImages.manage.selected:{"count":1}')).toBeTruthy();
   });
+
+  it('valikurežiimis on sildiga pildil näha positsiooni number (ülevaatus I1)', () => {
+    setup({ revision: 2, imports: {}, images: [im('a'), im('b'), im('c', { label: 'f. 2r' })] });
+    startSelect();
+    expect(within(thumb('c')).getByTestId('image-pos').textContent).toBe('3');
+  });
+
+  it('järjekorra salvestuse ajal on liigutus keelatud (ülevaatus M1)', async () => {
+    setup();
+    moveFirstAfter('3');
+    svc.fetch.mockReturnValue(new Promise(() => {}));
+    fireEvent.click(screen.getByText('manage.reorderSave'));
+    fireEvent.click(thumb('d'));
+    fireEvent.change(screen.getByLabelText('exemplarImages.manage.moveLabel'), { target: { value: '1' } });
+    await waitFor(() => expect(screen.getByText('manage.move.button').closest('button')).toHaveProperty('disabled', true));
+  });
+
+  it('valiku tühistus sulgeb kustutuse kinnitusrea (ülevaatus M2)', () => {
+    setup();
+    startSelect();
+    fireEvent.click(thumb('a'));
+    fireEvent.click(screen.getByText('manage.bulkDelete.button'));
+    expect(screen.getByTestId('image-delete-go')).toBeTruthy();
+    fireEvent.click(screen.getByLabelText('exemplarImages.manage.clearSelection'));
+    fireEvent.click(thumb('b'));
+    expect(screen.queryByTestId('image-delete-go')).toBeNull();
+  });
 });

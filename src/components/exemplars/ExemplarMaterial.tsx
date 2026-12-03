@@ -153,7 +153,10 @@ const ExemplarMaterial: React.FC<ExemplarMaterialProps> = ({
     }
   }
   // Valik jääb (samad pildid uues kohas), sihtnumber tühjeneb — nagu WorkManage.
-  const doMove = () => { if (moveResult?.ok) { setDraft(moveResult.order); setMoveTarget(''); } };
+  // Salvestuse ajal liigutust ei tehta: PATCH läheks vana mustandiga ja uus liigutus kaoks (ülevaatus M1).
+  const doMove = () => {
+    if (moveResult?.ok && !orderSaving && !deleting) { setDraft(moveResult.order); setMoveTarget(''); }
+  };
 
   const deleteSelected = async () => {
     if (!manifest || orderDirty) return;
@@ -226,6 +229,11 @@ const ExemplarMaterial: React.FC<ExemplarMaterialProps> = ({
         <span className="relative block">
           <img src={sign(it.thumb)} alt="" loading="lazy" className="block w-full aspect-[3/4] object-contain bg-gray-100" />
           <NoteDot item={it} />
+          {selectable && (
+            // Positsioon on „Liiguta [nr] pildi järele" number — sildiga pildil muidu ei paista (ülevaatus I1).
+            <span data-testid="image-pos"
+              className="absolute bottom-1 right-1 px-1 rounded bg-black/60 text-white text-[10px] tabular-nums">{i + 1}</span>
+          )}
           {selectable && (
             <span data-testid="image-select" role="checkbox" aria-checked={isPicked}
               className={`absolute top-1 left-1 w-4 h-4 rounded border ${isPicked
@@ -334,9 +342,9 @@ const ExemplarMaterial: React.FC<ExemplarMaterialProps> = ({
       {canEdit && isExemplar && (
         <ExemplarImageActionBar
           selectedCount={selecting ? picked.size : 0}
-          onClearSelection={() => { setPicked(new Set()); anchor.current = null; }}
+          onClearSelection={() => { setPicked(new Set()); anchor.current = null; setDeleteConfirm(false); }}
           moveTarget={moveTarget} setMoveTarget={setMoveTarget}
-          moveCanApply={!!moveResult?.ok} moveHintText={moveHintText} onMove={doMove}
+          moveCanApply={!!moveResult?.ok && !orderSaving && !deleting} moveHintText={moveHintText} onMove={doMove}
           orderDirty={orderDirty} changedCount={draft ? changedCount(savedIds, draft) : 0}
           orderSaving={orderSaving} onOrderSave={() => void saveOrder()} onOrderDiscard={() => setDraft(null)}
           deleteConfirm={deleteConfirm} deleting={deleting}
