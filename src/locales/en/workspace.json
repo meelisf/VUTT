@@ -1042,6 +1042,7 @@
     "dot": "This image has a note",
     "pageDot": "This page has notes",
     "workspaceTitle": "Exemplar notes",
-    "openCompare": "Open comparison"
+    "openCompare": "Open comparison",
+    "delete": "Delete note"
   }
 }
