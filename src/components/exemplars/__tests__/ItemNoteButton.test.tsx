@@ -17,9 +17,8 @@ function imageProps(over: Record<string, unknown> = {}) {
   return {
     kind: 'image' as const, imageId: 'a', canEdit: true,
     onSave: vi.fn(async () => ({ ok: true as const })),
-    onDirtyChange: vi.fn(),
+    registerDraft: vi.fn(),
     guard: (fn: () => void) => fn(),
-    saveRef: { current: null },
     ...over,
   };
 }
@@ -44,10 +43,10 @@ describe('ItemNoteButton (pilt)', () => {
     render(<ItemNoteButton {...p} />);
     fireEvent.click(screen.getByTestId('item-note-button'));
     fireEvent.change(screen.getByLabelText('exemplarNote.note'), { target: { value: 'x' } });
-    expect(p.onDirtyChange).toHaveBeenLastCalledWith(true);
+    expect(p.registerDraft).toHaveBeenLastCalledWith(expect.any(String), expect.any(Function));
     fireEvent.click(screen.getByText('common:buttons.save'));
     await waitFor(() => expect(p.onSave).toHaveBeenCalledWith('a', { note: '', label: '' }, { note: 'x', label: '' }));
-    await waitFor(() => expect(p.onDirtyChange).toHaveBeenLastCalledWith(false));
+    await waitFor(() => expect(p.registerDraft).toHaveBeenLastCalledWith(expect.any(String), null));
   });
 
   it('konflikt: tekst jääb, serveri väärtus kõrval; „Kirjuta üle" kasutab värsket baasi', async () => {

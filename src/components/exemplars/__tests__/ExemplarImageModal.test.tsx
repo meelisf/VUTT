@@ -28,8 +28,8 @@ function renderModal(index = 1) {
       pageNumbers={{}} sign={u => u}
       noteProps={{
         canEdit: true, imageNotes: { i1: { note: 'Kaaned puudu' } }, pageComments: {},
-        onSave: vi.fn(async () => ({ ok: true as const })), onDirtyChange: vi.fn(),
-        guard: fn => fn(), saveRef: { current: null },
+        onSave: vi.fn(async () => ({ ok: true as const })), registerDraft: vi.fn(),
+        guard: fn => fn(), 
       }} />,
   );
   return { onIndex, onClose };

@@ -127,9 +127,9 @@ describe('ExemplarCompareModal — märkmed (#888)', () => {
     imageNotes: { 'b2-i2': { note: 'Lk 5 puudu' } } as Record<string, { note?: string; label?: string }>,
     pageComments: { s3: [{ id: 'c', text: 'kommentaar', author: 'A', created_at: '2026-12-03' }] },
     onSave: vi.fn(async () => ({ ok: true as const })),
-    onDirtyChange: vi.fn(),
+    registerDraft: vi.fn(),
     guard: (fn: () => void) => fn(),
-    saveRef: { current: null },
+    
     ...over,
   });
   const seqsWithMarks = (): Sequence[] => {
@@ -159,5 +159,13 @@ describe('ExemplarCompareModal — märkmed (#888)', () => {
     const b = screen.getByTestId('copy-link');
     expect(b.textContent).toBe('');
     expect(b.getAttribute('aria-label')).toBe('exemplarPage.copyLink');
+  });
+
+  it('Escape sulgeb ka siis, kui fookus on suumi juhtelemendil (#888 ülevaatus)', () => {
+    const onClose = vi.fn();
+    renderModal({ onClose });
+    const slider = screen.getByLabelText('compare.zoomLevel');
+    fireEvent.keyDown(slider, { key: 'Escape' });
+    expect(onClose).toHaveBeenCalled();
   });
 });

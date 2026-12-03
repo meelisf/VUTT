@@ -42,7 +42,9 @@ const ExemplarImageModal: React.FC<ExemplarImageModalProps> = ({
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       // Märke kastis kirjutamine ei vaheta pilti ega sulge vaaturit (#888).
-      const tag = (e.target as HTMLElement | null)?.tagName;
+      const target = e.target as HTMLElement | null;
+      if (target?.closest?.('[data-testid="item-note-popover"]')) return;
+      const tag = target?.tagName;
       if (tag === 'TEXTAREA' || tag === 'INPUT' || tag === 'SELECT') return;
       if (e.key === 'Escape') { e.preventDefault(); onClose(); }
       else if (e.key === 'ArrowLeft' && index > 0) { e.preventDefault(); onIndex(index - 1); }

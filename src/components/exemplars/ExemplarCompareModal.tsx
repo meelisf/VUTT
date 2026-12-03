@@ -92,10 +92,13 @@ const ExemplarCompareModal: React.FC<ExemplarCompareModalProps> = ({
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      // Märke kastis kirjutamine ei liiguta ega sulge (#888) — ka Escape.
-      const tag = (e.target as HTMLElement | null)?.tagName;
+      // Märke hüpikaknas ei sulge Escape vaaturit (#888); suumi/jada juhtelementidel sulgeb.
+      const target = e.target as HTMLElement | null;
+      if (e.key === 'Escape' && !target?.closest?.('[data-testid="item-note-popover"]')) {
+        e.preventDefault(); closeRef.current(); return;
+      }
+      const tag = target?.tagName;
       if (tag === 'SELECT' || tag === 'INPUT' || tag === 'TEXTAREA') return;
-      if (e.key === 'Escape') { e.preventDefault(); closeRef.current(); return; }
       if (e.key === 'ArrowRight') { e.preventDefault(); stepRef.current(1); }
       else if (e.key === 'ArrowLeft') { e.preventDefault(); stepRef.current(-1); }
     };

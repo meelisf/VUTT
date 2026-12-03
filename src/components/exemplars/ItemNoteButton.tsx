@@ -10,7 +10,7 @@
  *
  * Hüpikaken on nupu all (pilt jääb täislaiusesse), mitte püsiv paneel.
  */
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { X } from 'lucide-react';
 import { CommentIcon, NotesIcon } from '../icons';
@@ -29,11 +29,11 @@ export type ItemNoteButtonProps =
     label?: string;
     canEdit: boolean;
     onSave: (imageId: string, base: ImageMetaFields, draft: ImageMetaFields) => Promise<SaveResult>;
-    onDirtyChange: (dirty: boolean) => void;
+    /** Mustandi register lehel: võti = selle eksemplari id, `save` = „Salvesta ja jätka" jaoks;
+     *  `null` = mustandit pole (ka unmount'il). Kõrvutuses on kaks eksemplari korraga. */
+    registerDraft: (key: string, save: (() => Promise<boolean>) | null) => void;
     /** Mustandiga sulgemine käib lehe valvuri (`UnsavedChangesDialog`) kaudu. */
     guard: (fn: () => void) => void;
-    /** Leht saab siit „Salvesta ja jätka" jaoks salvestusfunktsiooni. */
-    saveRef: React.MutableRefObject<(() => Promise<boolean>) | null>;
   }
   | { kind: 'page'; comments: Annotation[]; workspaceHref?: string };
 
@@ -97,7 +97,7 @@ const PageNotes: React.FC<{ comments: Annotation[]; workspaceHref?: string }> = 
 type ImageProps = Extract<ItemNoteButtonProps, { kind: 'image' }>;
 
 const ImageNote: React.FC<ImageProps> = ({
-  imageId, note = '', label = '', canEdit, onSave, onDirtyChange, guard, saveRef,
+  imageId, note = '', label = '', canEdit, onSave, registerDraft, guard,
 }) => {
   const { t } = useTranslation(['workspace', 'common']);
   const [open, setOpen] = useState(false);
@@ -107,7 +107,7 @@ const ImageNote: React.FC<ImageProps> = ({
   const [busy, setBusy] = useState(false);
 
   const dirty = !!base && (draft.note.trim() !== base.note || draft.label.trim() !== base.label);
-  useEffect(() => { onDirtyChange(dirty); }, [dirty, onDirtyChange]);
+  const key = useId();
 
   // Pildi vahetus (lehe valvur on selle juba kinnitanud) → mustand ja hüpikaken lähtestuvad.
   useEffect(() => { setOpen(false); setBase(null); setFresh(null); }, [imageId]);
@@ -134,10 +134,12 @@ const ImageNote: React.FC<ImageProps> = ({
     }
   };
 
-  useEffect(() => {
-    saveRef.current = dirty && base ? () => save(base) : null;
-    return () => { saveRef.current = null; };
-  });
+  // Register: viimane salvestus refis, et registreeritud funktsioon näeks alati värsket mustandit.
+  const saveLatest = useRef<() => Promise<boolean>>(() => Promise.resolve(true));
+  saveLatest.current = () => (base ? save(base) : Promise.resolve(true));
+  useEffect(() => { registerDraft(key, dirty ? () => saveLatest.current() : null); }, [dirty, key, registerDraft]);
+  // Unmount (vaaturi/kõrvutuse sulgemine) → mustandit enam pole.
+  useEffect(() => () => registerDraft(key, null), [key, registerDraft]);
 
   if (!note && !canEdit) return null;
 
@@ -215,9 +217,8 @@ export interface NoteProps {
   /** Puudub = muutmisõiguseta (link töölauale ei ilmu). */
   workspaceHref?: (stem: string) => string;
   onSave: (eid: string, imageId: string, base: ImageMetaFields, draft: ImageMetaFields) => Promise<SaveResult>;
-  onDirtyChange: (dirty: boolean) => void;
+  registerDraft: (key: string, save: (() => Promise<boolean>) | null) => void;
   guard: (fn: () => void) => void;
-  saveRef: React.MutableRefObject<(() => Promise<boolean>) | null>;
 }
 
 /** Jada üksuse märke nupp: pildijadas pildi märge, teose lehtedel lehe kommentaarid. */
@@ -233,7 +234,7 @@ export const ItemNote: React.FC<{ np?: NoteProps; seq?: Sequence; item?: SeqItem
   return (
     <ItemNoteButton kind="image" imageId={item.key} note={meta.note} label={meta.label} canEdit={np.canEdit}
       onSave={(id, base, draft) => np.onSave(eid, id, base, draft)}
-      onDirtyChange={np.onDirtyChange} guard={np.guard} saveRef={np.saveRef} />
+      registerDraft={np.registerDraft} guard={np.guard} />
   );
 };
 

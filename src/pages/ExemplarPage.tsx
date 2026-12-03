@@ -103,8 +103,15 @@ const ExemplarPage: React.FC = () => {
   const [workScope, setWorkScope] = useState<{ collections?: string[] } | null>(null);
   // Märkmed (#888): paaris piltide märkmed + lehe kommentaarid (kettalt, serverist).
   const [notes, setNotes] = useState<ExemplarNotes>(EMPTY_NOTES);
-  const [noteDirty, setNoteDirty] = useState(false);
-  const noteSaveRef = useRef<(() => Promise<boolean>) | null>(null);
+  // Märke mustandid instantsi kaupa (kõrvutuses kaks poolt korraga): võti → salvestus.
+  const noteDrafts = useRef(new Map<string, () => Promise<boolean>>());
+  const [noteDraftCount, setNoteDraftCount] = useState(0);
+  const registerDraft = useCallback((key: string, save: (() => Promise<boolean>) | null) => {
+    const m = noteDrafts.current;
+    if (save) m.set(key, save); else m.delete(key);
+    setNoteDraftCount(m.size);
+  }, []);
+  const noteDirty = noteDraftCount > 0;
   const [archives, setArchives] = useState<Archives>({});
   // Manifest koos eksemplari id-ga: teise eksemplari vana manifest ei tohi vilksatada.
   const [manifestState, setManifestState] = useState<{ eid: string; m: ExemplarManifest } | null>(null);
@@ -114,14 +121,18 @@ const ExemplarPage: React.FC = () => {
   const notify = useNotify();
   const listRef = useRef<ExemplarListHandle>(null);
 
-  // ÜKS valvur: eksemplari kirje mustand JA märke mustand. Pildi/kõrvutuse vahetus käib
-  // `?image=`/`?cmp=` kaudu sama tee all — blocker seda ei püüa, seepärast `runGuarded` (#888).
+  // ÜKS valvur (ruuter lubab ühe blockeri): eksemplari kirje mustand JA märke mustandid.
+  // „Salvesta ja jätka" salvestab kõik. Pildi/kõrvutuse vahetus käib `?image=`/`?cmp=` kaudu
+  // sama tee all — blocker seda ei püüa; seda valvatakse AINULT märke mustandi korral (#888),
+  // kirje mustand jääb pildi vaatamise ajal puutumata.
   const { dialogProps, runGuarded } = useUnsavedChangesGuard({
     isDirty: listDirty || noteDirty,
-    onSave: () => (noteDirty
-      ? noteSaveRef.current?.() ?? Promise.resolve(true)
-      : listRef.current?.saveDraft() ?? Promise.resolve(true)),
+    onSave: async () => {
+      for (const save of [...noteDrafts.current.values()]) if (!(await save())) return false;
+      return listDirty ? (listRef.current?.saveDraft() ?? Promise.resolve(true)) : true;
+    },
   });
+  const guardNote = (fn: () => void) => (noteDirty ? runGuarded(fn) : fn());
 
   const pageParam = searchParams.get('page');
   const backPage = pageParam && /^\d+$/.test(pageParam) ? Number(pageParam) : null;
@@ -280,14 +291,14 @@ const ExemplarPage: React.FC = () => {
     const next = new URLSearchParams(searchParams);
     next.delete('image');
     next.set('cmp', compareParam(left, right));
-    runGuarded(() => setSearchParams(next, { replace: true }));
+    guardNote(() => setSearchParams(next, { replace: true }));
   };
 
   const setCompare = (l: CompareSide, r: CompareSide) => {
     if (!compareSeqs) return;
     const next = new URLSearchParams(searchParams);
     next.set('cmp', compareParam(compareRefOf(l, compareSeqs), compareRefOf(r, compareSeqs)));
-    runGuarded(() => setSearchParams(next, { replace: true }));
+    guardNote(() => setSearchParams(next, { replace: true }));
   };
 
   /** Jagatav link: ainult tee + vaate parameeter (`image` või `cmp`). `?page=` on
@@ -299,7 +310,7 @@ const ExemplarPage: React.FC = () => {
   const closeCompare = () => {
     const next = new URLSearchParams(searchParams);
     next.delete('cmp');
-    runGuarded(() => setSearchParams(next, { replace: true }));
+    guardNote(() => setSearchParams(next, { replace: true }));
   };
 
   const storeManifest = (eid: string, m: ExemplarManifest) => {
@@ -365,9 +376,8 @@ const ExemplarPage: React.FC = () => {
     workspaceHref: data && canEditWork(user, workScope)
       ? stem => `/work/${workId}/${data.page_numbers[stem] ?? 1}?notes=add` : undefined,
     onSave: saveImageMeta,
-    onDirtyChange: setNoteDirty,
-    guard: runGuarded,
-    saveRef: noteSaveRef,
+    registerDraft,
+    guard: guardNote,
   };
 
   const seqLabel = (key: string) => {
@@ -408,7 +418,7 @@ const ExemplarPage: React.FC = () => {
   const setImage = (key: string | null) => {
     const next = new URLSearchParams(searchParams);
     if (key) next.set('image', key); else next.delete('image');
-    runGuarded(() => setSearchParams(next, { replace: true }));
+    guardNote(() => setSearchParams(next, { replace: true }));
   };
   const openItem = (seqKey: string, i: number) => {
     const seq = seqs.find(s => s.key === seqKey);
