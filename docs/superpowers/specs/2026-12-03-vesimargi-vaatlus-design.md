@@ -81,7 +81,6 @@ Fail `_exemplars/{eid}/observations.json`:
       "id": "k3m9xq",
       "kind": "watermark",
       "locus": "a2, a3",
-      "pages": ["r_acad_dorp_1692_0003"],
       "iph": [{"code": "A", "label": "Inimene; mees; inimese kehaosad"}, {"code": "W", "label": "Üksikud tähed"}],
       "description": "kaks seisvat figuuri (mees ja naine?), …",
       "text": "?",
@@ -105,9 +104,10 @@ Fail `_exemplars/{eid}/observations.json`:
 - `locus` — vabatekst, **valikuline** (asukoht poognal: `a2, a3`, `fol. 10`, `eesleht`). *Minu otsus
   ehitaja kontrolli järel:* 31 vesimärgil 150-st puudub paber.ut.ee-s asukoht (kindlatest vastetest 6
   eksemplari) — kohustuslik väli tähendaks andmekadu. Vormil (2. samm) soovituslik.
-- `pages` — valikulised teose lehetüved; lubatud ainult siis, kui eksemplar on transkriptsiooni alus
-  (`text_witness`), ja tüvi peab olema `enumerate_page_images` loendis. 1. sammus import `pages`-i ei
-  täida (paber.ut.ee ei seo vesimärki VUTT-i lehega).
+- **Leheviiteid (`pages`) 1. sammus ei ole** (ülevaatus 2026-12-03, p 3). Tüve olemasolu ei taga, et
+  viide osutab õigele lehele: lehestiku asendus kasutab tüvesid uuesti ja lehe päritolu / alus võib
+  muutuda. Leheviide tuleb 2. sammus koos vormiga, reeglitega, mis seovad valideerimise ja koristuse
+  lehe tegeliku päritoluga (asendus samade tüvedega, aluse vahetus). Import neid niikuinii ei täida.
 - `iph` — loend `{code, label}`; `code` on IPH klassi kood stringina (praegu põhiklass `A`…`Z`), et
   hilisem puu (K7, alamklassid nagu `A.1`) ei vajaks migratsiooni. `label` = allika sõnastus.
 - **Keel:** ainult eesti keel (kasutaja otsus 2026-12-03, „vähemalt esialgu"). paber.ut.ee ingliskeelne
@@ -157,6 +157,10 @@ Uus moodul `server/exemplar_observations.py` (eeskuju `exemplar_images.py`):
 - `import_observations(work_dir, eid, items, username) -> dict` — korduskindel: allika identiteedi järgi
   olemasolev vaatlus jäetakse **puutumata** (ei uuendata ega kirjutata üle), uus lisatakse lõppu;
   tagastab `{added: [...], skipped: [...], revision}`. Üks commit eksemplari kohta.
+  **Salvestus `save_with_git(..., rollback_on_error=True)`** (ülevaatus p 2): vaikimisi jääb fail commiti
+  vea korral kettale ja kordusimport leiaks sealt sama `db_id` ning tagastaks ekslikult `skipped`, kuigi
+  vaatlus pole gitis. `added` tagastatakse alles pärast edukat commiti; commiti tõrge → viga (500), ketas
+  taastatud. Test: ebaõnnestunud commit → korduskatse lisab vaatluse.
 - Valideerimine ühes funktsioonis (`clean_observation`), mida kasutab ka 2. sammu vorm.
 
 Otspunktid (`server/routers/work_exemplars.py` või uus router):
@@ -167,11 +171,13 @@ Otspunktid (`server/routers/work_exemplars.py` või uus router):
 - `GET /works/{id}/exemplars` vastusesse vaatluste arv eksemplari kohta (`observations: {eid: n}`),
   et vahekaardi silt ja nähtavus ei vajaks eraldi päringut (nagu `images` eelvaade).
 
-Eksemplari kustutus/teose kustutus ja taastamine: `observations.json` käitub nagu `images.json`
-(ADR 0079 tagajärjed — eksemplari kustutus eemaldab faili gitist; teose taastamine toob tagasi).
-Lehtede poolitus/kustutus/asendus: vaatluse `pages` koristatakse sama reegliga nagu pildipaarid
-(`prune_dangling_pairs` muster, `refresh_work_mentions` kaudu); 1. sammus `pages` on tühi, aga reegel
-tuleb kohe (muidu jääb hiljem auk).
+Eksemplari kustutus/teose kustutus ja taastamine (ülevaatus p 4): `observations.json` on **gitis
+hoitav fail** nagu `images.json`. Praegu loeb `exemplar_images._non_git_files` prügikasti viidavaks kõik
+peale `images.json`-i ja `_imports/`-i, ja `remove_exemplar_images_locked` eemaldab gitist ainult
+`images.json`-i — mõlemad tuleb laiendada: `observations.json` jääb `_non_git_files`-ist välja ja
+eksemplari kustutus eemaldab gitist mõlemad failid. Testid: eksemplari kustutus ja teose kustutus →
+taastamine ka eksemplaril, millel on **ainult** vaatlused (pilte pole).
+Lehetoimingud vaatlusi 1. sammus ei puuduta (leheviiteid ei ole).
 
 ### 3. Lugemisvaade
 
@@ -179,8 +185,7 @@ tuleb kohe (muidu jääb hiljem auk).
 - Vahekaart on URL-is (`?tab=paper`; puudub = pildid), jagatav link.
 - „Paber" nähtav lugejale ainult siis, kui vaatlusi on; toimetajale alati (2. sammus lisamiseks).
   Rida „Teose lehed" (alus märkimata): paberi vahekaarti ei ole.
-- Vaatluse kaart: nr/järjekorranumber, liigi silt (vesimärk / vesimärgita paber), `locus` +
-  (kui `pages`) lehelingid töölauale, IPH sildid, kirjeldus, tekst, paigutus, kommentaar
+- Vaatluse kaart: nr/järjekorranumber, liigi silt (vesimärk / vesimärgita paber), `locus`, IPH sildid, kirjeldus, tekst, paigutus, kommentaar
   (kollasel taustal nagu pildi märge), **paberiandmed kokkupandavalt** ühe reana
   („Paber: veržee, hea, kahekordne sõel, …"), allikalink „paber.ut.ee 7/1 ↗".
 - `unmarked` kaart eristub (katkendjoon / hall silt), vesimärgi read puuduvad.
@@ -193,7 +198,17 @@ Kohalik skript (`scripts/archive/paber_import.py`, ühekordne andmeskript, PR ka
 reegel): sisend `~/kood/paber-arhiiv/andmed/eksemplarid.json` + `sobitus.csv`, VUTT avalik API
 + admini token.
 
-1. **Sobitus eksemplarini.** Ainult `klass = kindel` read. Teose `GET /works/{id}/exemplars` hulgast
+1. **Sobitus eksemplarini** (reegel karmistatud ülevaatuse 2026-12-03 p 1 järel). Ainult `klass = kindel`
+   read, ja automaatne vaste ainult siis, kui KÕIK kehtivad:
+   - paber.ut.ee kirjel on **nii hoidja kui kohaviit** (tühi → mitte automaatne; 25.11 raportis puudub
+     48 kindlast reast 15-l vähemalt üks neist) → „Kahtlane: hoidja/kohaviit puudub";
+   - täpselt **üks** VUTT-i eksemplar vastab hoidjale ja normaliseeritud kohaviidale;
+   - **vastuolusid ei ole**: sobitusrea märkus (pealkiri või aasta erineb) → „Kahtlane"; paber.ut.ee
+     Jaansoni number erineb VUTT-i omast (eksemplari/teose Jaansoni viide, kui see on teada) → „Kahtlane".
+     Näide: kirje 486 (`R Est. A-5064(7)`) — hoidja ja kohaviit kattuvad, aga Jaanson 1314 vs VUTT 1316 ja
+     pealkiri erineb → käsitsi ülevaatus, mitte import.
+   Kohaviida vaste üksi ei ole tõend, kui muud tunnused räägivad vastu.
+   Sobitamise üksikasjad: Teose `GET /works/{id}/exemplars` hulgast
    otsitakse eksemplar, mille `holder` vastab paber.ut.ee „Asukoht"-ile (kaardistus: Tartu Ülikooli
    Raamatukogu, Tallinna Ülikooli Akadeemiline Raamatukogu, Eesti Kirjandusmuuseum, Ajalooarhiiv,
    Tartu Ülikooli ajaloo muuseum, Tallinna Linnaarhiiv → arhiivi võtmed `archives.json`-ist; kaardistus skriptis, kontrollitud
@@ -205,10 +220,12 @@ reegel): sisend `~/kood/paber-arhiiv/andmed/eksemplarid.json` + `sobitus.csv`, V
      leidumus) abiks, veerg „tehtud". Vesimärgiga kirjed eespool; ka **vesimärgita kindlad vasted** on
      nimekirjas (25 / 48), eraldi märgitult nende järel — eksemplari kihi jaoks kasulikud, paberitööks
      mitte esmased (*minu otsus*; vesimärkide arvu veerg võimaldab filtreerida).
-   - **„Teos puudub"** — paber.ut.ee kirjed, mille väljaannet VUTT-is ei ole (`vasteta`): pealkiri,
+   - **„Teosevastet ei leitud"** (ülevaatus: sobitaja tulemus, mitte väide, et teost pole — doktorant
+     otsustab, kas teos hankida või VUTT-ist teise tunnuse järgi üles otsida) — paber.ut.ee kirjed, mille väljaannet VUTT-is ei ole (`vasteta`): pealkiri,
      aasta, hoidja, kohaviit, Jaansoni nr, digikoopia viide (DSpace), vesimärkide arv; vesimärgiga
      kirjed eespool; veerg „tehtud" (hankimiseks).
-   - **„Kahtlane"** — mitu sobivat eksemplari, kohaviit sarnane aga mitte võrdne, tundmatu silt.
+   - **„Kahtlane"** — põhjusega: hoidja/kohaviit puudub, mitu sobivat eksemplari, kohaviit sarnane aga
+     mitte võrdne, vastuolu (märkus, Jaanson), tundmatu silt.
    - Lisaks „valmis" loend (eksemplar leitud) raportis.
 3. **Import** (`--kirjuta`): ainult „valmis" eksemplarid, üks POST eksemplari kohta.
 4. **Kordus:** sama käik pärast doktorandi tööd; juba imporditud vaatlused jäetakse vahele (allika
@@ -246,11 +263,14 @@ disainis.
 
 ## Testid (ülevaade)
 
-- Server: `clean_observation` (kind-reeglid, `pages` ainult alusel ja kehtiva tüvega, tühi = võtit
-  pole), import korduskindel (sama `db_id` teist korda → skipped, olemasolev muutmata), üks commit,
-  õigused (403 lugemisel privaatsel teosel, import ainult adminile), eksemplari kustutus eemaldab faili,
-  `pages` koristus lehetoimingul; `locus`-ita vaatlus läbib valideerimise.
-- Skript: sildi → välja kaardistus (kõik 14 silti, IPH parsimine, „-"/„?" säilivad, ingliskeelset plokki
+- Server: `clean_observation` (kind-reeglid, `pages` lükatakse tagasi, tühi = võtit pole), import
+  korduskindel (sama `db_id` teist korda → skipped, olemasolev muutmata), commiti tõrge → ketas taastatud
+  ja korduskatse lisab, üks commit,
+  õigused (403 lugemisel privaatsel teosel, import ainult adminile), eksemplari kustutus eemaldab
+  `observations.json`-i gitist ja kettalt, teose kustutus → taastamine ainult vaatlustega eksemplaril,
+  `locus`-ita vaatlus läbib valideerimise.
+- Skript: sobitusreegel (kirje 486 tüüpi vastuolu → kahtlane; tühi hoidja/kohaviit → kahtlane; kaks
+  sobivat eksemplari → kahtlane), sildi → välja kaardistus (kõik 14 silti, IPH parsimine, „-"/„?" säilivad, ingliskeelset plokki
   ei loeta), hoidja/kohaviida normaliseerimine
   (`I 6689 (konv)` ↔ `I 6689`), tundmatu silt → kahtlane.
 - Frontend: vahekaart URL-is, nähtavus lugejale/toimetajale, kaart vesimärgile ja vesimärgita paberile,
