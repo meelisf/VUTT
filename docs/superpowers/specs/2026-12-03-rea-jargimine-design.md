@@ -1,7 +1,7 @@
 # Rida pildil: Gemini reakastid teose haldusest + töölaua rea järgimine
 
 **Issue:** #897 · **Taust ja mõõtmised:** `docs/reviews/2026-12-02-rea-joondus-vl-mudelitega.md`
-(katseharu `spike/rea-jargimine`, commit 56791d42) · **Staatus:** disain, kinnitamata
+(katseharu `spike/rea-jargimine`, commit 56791d42) · **Staatus:** disain kinnitatud 2026-12-03, ehitamata
 
 ## Miks
 
@@ -259,8 +259,8 @@ reegel kahes keeles (invariant), kuvamise rolliseade, teksti muutus ei aegu.
 
 ## Minu otsused (kontrolli)
 
-- **Privaatkogude ulatus — OOTAB KASUTAJA OTSUST.** Kasutaja lubas partii 1 jaoks vennastekoguduse
-  lehed; see ei ole veel luba kõigile privaatkogudele.
+- **Privaatkogud on lubatud — admin otsustab käivitamisega** (kasutaja otsus 2026-12-03). Kogupõhist
+  keeldu ega lubatud kogude nimekirja ei ole.
 - Ülevaatus lehe kaupa (ok/vigane), mitte rea kaupa.
 - Alla admini ei kuvata `bad` kirjeid; üle vaatamata kirjeid kuvatakse.
 - Rea tekst salvestatakse hoidlasse (vajalik sidumiseks pärast teksti muutmist ja treeninguks).
