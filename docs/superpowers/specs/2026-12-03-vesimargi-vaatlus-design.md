@@ -87,10 +87,8 @@ Fail `_exemplars/{eid}/observations.json`:
       "placement": "keskel, osaliselt köite sees",
       "paper": {
         "type": "veržee", "quality": "hea", "mould": "kahekordne", "edge": "lõigatud",
-        "sheet_size": "174 x 140 mm", "chain_lines": "22-23", "laid_lines": "10-11",
-        "characterization": null
+        "sheet_size": "174 x 140 mm", "chain_lines": "22-23", "laid_lines": "10-11"
       },
-      "comment": null,
       "source": {"kind": "paber", "ref": "7/1", "db_id": 83, "url": "https://paber.ut.ee/ET/vesimargid/eksemplar/7"},
       "added_by": "…", "at": "2026-12-…"
     }
@@ -123,7 +121,9 @@ Fail `_exemplars/{eid}/observations.json`:
   vesimärgi korral `db:<_db_id>`; `db_id` = saidi andmebaasi ID (püsiv võti), `url` = eksemplari leht.
   **Allika identiteet = (`source.kind`, `source.db_id`)** — numbrita vesimärkidel (nt eksemplar 2) on
   ainult `_db_id`.
-- `added_by`, `at` — server paneb.
+- `added_by`, `at` — server paneb; `at` vorming `YYYY-MM-DD` (nagu eksemplari pildid).
+- **Tühi vaatlus on keelatud:** peale `kind`-i peab olema vähemalt üks sisuline väli (`locus`, mõni
+  vesimärgi- või paberiväli, `comment`) — muidu 400.
 - Järjekord = paber.ut.ee järjekord impordil; hiljem toimetaja oma (2. samm).
 
 **Sildid → väljad** (paber.ut.ee silt → võti):
@@ -161,15 +161,22 @@ Uus moodul `server/exemplar_observations.py` (eeskuju `exemplar_images.py`):
   vea korral kettale ja kordusimport leiaks sealt sama `db_id` ning tagastaks ekslikult `skipped`, kuigi
   vaatlus pole gitis. `added` tagastatakse alles pärast edukat commiti; commiti tõrge → viga (500), ketas
   taastatud. Test: ebaõnnestunud commit → korduskatse lisab vaatluse.
+  **Kõik skipped** (`added` tühi) → no-op: `revision` ei kasva, commit'i ei tehta (ADR 0012).
+  Päringu valideerimine: tühi `items` → 400; sama (`source.kind`, `source.db_id`) kaks korda ühes
+  päringus → 400 (terve päring, midagi ei kirjutata); `source.db_id` täisarv; `source.url` ainult
+  `http(s)://` (link ei tohi olla `javascript:`); `source.kind` ainult `paber` (1. sammus).
 - Valideerimine ühes funktsioonis (`clean_observation`), mida kasutab ka 2. sammu vorm.
 
 Otspunktid (`server/routers/work_exemplars.py` või uus router):
-- `GET /works/{work_id}/exemplars/{eid}/observations` — `optional_user`, `can_read_work`; sync `def`;
-  EI `server/cache.py`-sse.
-- `POST /admin/works/{work_id}/exemplars/{eid}/observations/import` — `require_role("admin")` +
-  `can_write_work` (sama `_writable` mis pildid).
-- `GET /works/{id}/exemplars` vastusesse vaatluste arv eksemplari kohta (`observations: {eid: n}`),
-  et vahekaardi silt ja nähtavus ei vajaks eraldi päringut (nagu `images` eelvaade).
+- `GET /works/{work_id}/exemplars/{eid}/observations` — `optional_user`, `can_read_work` ja eksemplari
+  olemasolu (`require_exemplar`; puuduv eksemplar → 404, mitte tühi loend; nagu
+  `exemplar_images._readable`); sync `def`; EI `server/cache.py`-sse.
+- `POST /works/{work_id}/exemplars/{eid}/observations/import` — `require_role("admin")` +
+  `can_write_work` (sama `_writable` mis pildid). URL-i muster nagu ADA pildiimpordil
+  (`POST /works/{work_id}/exemplars/{eid}/images/import-ada`), et ei tekiks kolmandat mustrit.
+- `GET /works/{id}/exemplars` (ja `_exemplars_view` kaudu ka kogupäring) vastusesse vaatluste arv
+  eksemplari kohta `observations: {eid: n}` — **ainult `n > 0`** (nagu `images` eelvaade), et vahekaardi
+  silt ja nähtavus ei vajaks eraldi päringut.
 
 Eksemplari kustutus/teose kustutus ja taastamine (ülevaatus p 4): `observations.json` on **gitis
 hoitav fail** nagu `images.json`. Praegu loeb `exemplar_images._non_git_files` prügikasti viidavaks kõik
@@ -182,9 +189,21 @@ Lehetoimingud vaatlusi 1. sammus ei puuduta (leheviiteid ei ole).
 ### 3. Lugemisvaade
 
 `ExemplarMaterial` saab vahekaardid **„Pildid (N)" | „Paber (N)"**:
-- Vahekaart on URL-is (`?tab=paper`; puudub = pildid), jagatav link.
-- „Paber" nähtav lugejale ainult siis, kui vaatlusi on; toimetajale alati (2. sammus lisamiseks).
+- Vahekaart on URL-is (`?tab=paper`), jagatav link.
+- **„Pildid (N)"**: N = eksemplari pildimaterjal kokku — aluse eksemplaril teose lehed + oma pildid,
+  muul eksemplaril oma pildid (sama, mida pildivõrk näitab).
+- **„Paber (N)"** nähtav lugejale ainult siis, kui vaatlusi on; toimetajale alati (2. sammus lisamiseks).
   Rida „Teose lehed" (alus märkimata): paberi vahekaarti ei ole.
+- **Vaikimisi vahekaart:** ilma `?tab`-ita pildid, AGA kui pildimaterjal on 0 ja vaatlusi on, avaneb
+  „Paber" (pärast 1. sammu importi on paljud mitte-alus-eksemplarid just sellised: 0 lehte, 0 pilti,
+  1+ vesimärki). **Tühja „Pildid (0)" vahekaarti lugejale ei näidata** (toimetajale näidatakse —
+  „Lisa pilte").
+- **Vahekaart, mida pole:** `?tab=paper` eksemplaril, millel paberivahekaarti ei ole (lugejale 0
+  vaatlust, või rida „Teose lehed"), langeb vaikselt tagasi pildivaatele ja param eemaldatakse URL-ist
+  (`replace`).
+- **Kaardi nähtavuse kaitse:** `ExemplarMaterial` tagastab praegu lugejale `null`, kui
+  `!hasPages && !hasImages && !(canEdit && isExemplar)` — tingimus laieneb vaatluste olemasoluga
+  (muidu ei näeks lugeja piltideta, aga vaatlustega eksemplari kaarti üldse).
 - Vaatluse kaart: nr/järjekorranumber, liigi silt (vesimärk / vesimärgita paber), `locus`, IPH sildid, kirjeldus, tekst, paigutus, kommentaar
   (kollasel taustal nagu pildi märge), **paberiandmed kokkupandavalt** ühe reana
   („Paber: veržee, hea, kahekordne sõel, …"), allikalink „paber.ut.ee 7/1 ↗".
@@ -238,8 +257,9 @@ reegel): sisend `~/kood/paber-arhiiv/andmed/eksemplarid.json` + `sobitus.csv`, V
 Kasutaja ettepanek: **sama mehhanism mis eksemplari pildid, eraldi kogu** — `_exemplars/{eid}/watermarks/`
 (pildifailid + `_thumbs/`), vaatlusel `photos: [{id, original?, label?}]` (sama `store_image`,
 pisipildid, pildiserveri tee). Fotod EI ilmu eksemplari piltide ruudustikku ega paaridesse. See lahendab
-arutelufaili Vastuolu p 1. Täpne kuju ja import (398 pilti, seos reast: `007_1(a2).jpg` → 7/1) 2. sammu
-disainis.
+arutelufaili Vastuolu p 1. Täpne kuju ja import 2. sammu disainis. Fotode seos vesimärgiga on
+andmestikus **juba olemas** (`et.vesimargid[i].pildid` iga vesimärgi objekti küljes; failinimed on
+kohati kaameranimed nagu `_MG_7843.JPG`) — failinimest parsimist ei ole vaja.
 
 ## Piirangud ja invariandid
 
@@ -268,10 +288,14 @@ disainis.
   ja korduskatse lisab, üks commit,
   õigused (403 lugemisel privaatsel teosel, import ainult adminile), eksemplari kustutus eemaldab
   `observations.json`-i gitist ja kettalt, teose kustutus → taastamine ainult vaatlustega eksemplaril,
-  `locus`-ita vaatlus läbib valideerimise.
+  `locus`-ita vaatlus läbib valideerimise, tühi vaatlus → 400, kõik skipped → revision ja commit'id
+  muutumata, tühi `items` / duplikaat-`db_id` päringus / `javascript:` URL → 400, GET puuduval eksemplaril
+  → 404, `observations` loendis ainult `n > 0`.
 - Skript: sobitusreegel (kirje 486 tüüpi vastuolu → kahtlane; tühi hoidja/kohaviit → kahtlane; kaks
   sobivat eksemplari → kahtlane), sildi → välja kaardistus (kõik 14 silti, IPH parsimine, „-"/„?" säilivad, ingliskeelset plokki
   ei loeta), hoidja/kohaviida normaliseerimine
   (`I 6689 (konv)` ↔ `I 6689`), tundmatu silt → kahtlane.
 - Frontend: vahekaart URL-is, nähtavus lugejale/toimetajale, kaart vesimärgile ja vesimärgita paberile,
-  paberirida kokkupandav, allikalink.
+  paberirida kokkupandav, allikalink; piltideta + vaatlustega eksemplar: kaart nähtav lugejale, vaikimisi
+  „Paber", „Pildid (0)" lugejale peidus; `?tab=paper` eksemplaril ilma paberivahekaardita → pildid ja
+  param eemaldatud; „Pildid (N)" aluse eksemplaril = lehed + pildid.
