@@ -90,7 +90,7 @@ def test_save_tuhja_ocr_lehele_tootab(client, login, env):
 def test_git_restore_lukkab_metaandmefaili_tagasi(client, login, env):
     r = client.post("/git-restore", json={
         "original_path": "oma-teos", "file_name": "_metadata.json", "commit_hash": "deadbeef",
-    }, headers=_auth(login("editor", "editorpass")))
+    }, headers=_auth(login("admin", "adminpass")))
     assert r.status_code == 400
     assert env["kirjutused"] == []
 

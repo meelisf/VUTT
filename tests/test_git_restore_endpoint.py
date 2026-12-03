@@ -61,7 +61,7 @@ def test_lepituse_kommentaar_jouab_vastusesse(client, login, repo):
     """v1-l ei olnud JSON-it → praegune kirje jääb, aga tema ankur kaob
     taastatud tekstist → kirje muutub LEHE KOMMENTAARIKS. Klient peab selle
     saama, muidu kirjutab järgmine Ctrl+S ta vana kliendiseisuga üle."""
-    r = _restore(client, login("editor", "editorpass"), repo["v1"])
+    r = _restore(client, login("admin", "adminpass"), repo["v1"])
 
     assert r.status_code == 200, r.text
     body = r.json()
@@ -77,7 +77,7 @@ def test_lepituse_kommentaar_jouab_vastusesse(client, login, repo):
 
 def test_taaste_on_uks_commit(client, login, repo):
     enne = len(list(repo["repo"].iter_commits()))
-    _restore(client, login("editor", "editorpass"), repo["v1"])
+    _restore(client, login("admin", "adminpass"), repo["v1"])
     assert len(list(repo["repo"].iter_commits())) == enne + 1
 
 
@@ -87,7 +87,7 @@ def test_git_torge_ei_anna_tingimusteta_edu(client, login, repo, monkeypatch):
     monkeypatch.setattr(editing, "save_with_git",
                         lambda *a, **k: {"success": False, "error": "index.lock"})
 
-    body = _restore(client, login("editor", "editorpass"), repo["v1"]).json()
+    body = _restore(client, login("admin", "adminpass"), repo["v1"]).json()
 
     assert body["git_committed"] is False
     assert body["warning"]
@@ -98,9 +98,17 @@ def test_puuduv_commit_hash_on_400(client, login, repo):
     r = client.post(
         "/git-restore",
         json={"original_path": "1690-w1", "file_name": "pg1.txt"},
-        headers={"Authorization": f"Bearer {login('editor', 'editorpass')}"},
+        headers={"Authorization": f"Bearer {login('admin', 'adminpass')}"},
     )
     assert r.status_code == 400
+
+
+def test_toimetaja_ei_saa_versiooni_taastada(client, login, repo):
+    """Lehe versiooni taaste on admini toiming — sama piir mis UI taastenupul."""
+    r = _restore(client, login("editor", "editorpass"), repo["v1"])
+    # require_role vastab ebapiisava rolli korral 401-ga
+    assert r.status_code == 401, r.text
+    assert repo["txt"].read_text(encoding="utf-8") == "uus <ann1>tekst</ann1>"
 
 
 def test_git_history_naitab_ka_json_muutust(client, login, repo):
@@ -131,7 +139,7 @@ def test_migratsioonieelne_cs_versioon_taastub_f_ina(client, login, repo, monkey
     r_.index.add([os.path.relpath(str(repo["txt"]), r_.working_tree_dir)])
     r_.index.commit("v4 (migratsioon)")
 
-    r = _restore(client, login("editor", "editorpass"), vana)
+    r = _restore(client, login("admin", "adminpass"), vana)
     assert r.status_code == 200, r.text
     assert r.json()["restored_content"] == "Thesis <f>Gott</f> prima ex-\nemplum"
     assert "<cs>" not in repo["txt"].read_text(encoding="utf-8")

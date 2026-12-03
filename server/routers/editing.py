@@ -762,8 +762,10 @@ def _git_restore_locked(path, json_path, content, restored_json, username, messa
     return git_result, content, restored_text_annotations, restored_comments
 
 
+# Lehe versiooni taaste on admini toiming (UI näitab nuppu samuti ainult adminile).
+# Ulatuse kontroll (write=True) jääb alles kaitsekihina.
 @router.post("/git-restore")
-async def git_restore(request: Request, background_tasks: BackgroundTasks, user=Depends(require_role("contributor"))):
+async def git_restore(request: Request, background_tasks: BackgroundTasks, user=Depends(require_role("admin"))):
     data = await get_json_data(request)
     catalog, filename = os.path.basename(data.get('original_path', '')), os.path.basename(data.get('file_name', ''))
     if not catalog or not filename:
