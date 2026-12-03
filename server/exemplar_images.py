@@ -33,8 +33,9 @@ IMPORT_IMMUTABLE_SOURCE = True
 UPLOAD_KINDS = frozenset({"url", "photo", "other"})
 # Käsitsi lisatud pildi allika liik, mida toimetaja võib hiljem valida.
 EDIT_KINDS = frozenset({"ada", "url", "photo", "other"})
-_MAX = {"label": 500, "page": 200, "ref": 2000, "license": 500}
-_IMAGE_KEYS = ("id", "original", "label", "page", "source")
+_MAX = {"label": 500, "page": 200, "ref": 2000, "license": 500, "note": 2000}
+# `note` (#888): avalik kirjeldav märge pildi kohta (lihttekst).
+_IMAGE_KEYS = ("id", "original", "label", "page", "note", "source")
 _SOURCE_KEYS = ("kind", "ref", "bitstream", "page", "import_id", "license", "added_by", "at",
                 "stem", "upload_id")
 # Serveri allikaliigid (ADR 0089 p 6): endise transkriptsiooni aluse lehed. Klient ei saa neid
@@ -274,6 +275,9 @@ def _merge_image(stored: dict, incoming: dict) -> dict:
         raise ExemplarImagesError("Vigane pildikirje")
     out = {"id": stored["id"], "original": stored.get("original"),
            "label": _text(incoming.get("label"), "label"), "page": _text(incoming.get("page"), "page")}
+    # Märge: PUUDUV võti säilitab salvestatud väärtuse, selgesõnaline tühi kustutab. Vana klient
+    # (laetud enne `note`-i) ja vananenud koopia ei tohi teise kasutaja märget pühkida (#888).
+    out["note"] = _text(incoming["note"], "note") if "note" in incoming else stored.get("note")
     old = stored.get("source") or {}
     new = incoming.get("source") if isinstance(incoming.get("source"), dict) else {}
     if (old.get("import_id") and IMPORT_IMMUTABLE_SOURCE) or old.get("kind") in INTERNAL_KINDS:
@@ -287,7 +291,7 @@ def _merge_image(stored: dict, incoming: dict) -> dict:
 
 
 def patch_images(work_dir: str, eid: str, revision, images, username: str) -> dict:
-    """Järjekord + `label`/`page`/`source`. Loend peab sisaldama täpselt praegused ID-d."""
+    """Järjekord + `label`/`page`/`note`/`source`. Loend peab sisaldama täpselt praegused ID-d."""
     with exemplar_locks(work_dir):
         require_exemplar(work_dir, eid)
         current = read_manifest(work_dir, eid)

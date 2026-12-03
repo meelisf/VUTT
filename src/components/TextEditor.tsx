@@ -74,17 +74,18 @@ const TextEditor: React.FC<TextEditorProps> = ({ page, work, onSave, onUnsavedCh
   const copyPastePlainMarkup = useCopyPastePlainMarkup();
   const [searchParams] = useSearchParams();
   const partParam = searchParams.get('part');
-  const [activeTab, setActiveTab] = useState<EditorTab>(() => initialEditorTab(partParam));
+  const notesParam = searchParams.get('notes');
+  const [activeTab, setActiveTab] = useState<EditorTab>(() => initialEditorTab(partParam, undefined, notesParam));
   const hasAppliedDefaultTab = useRef(false);
 
   // Sünkrooni default_tab serverist (ainult esimesel laadimsel). `?part=` korral
   // EI kirjutata üle — vt initialEditorTab.
   useEffect(() => {
     if (!hasAppliedDefaultTab.current && userSettings.default_tab) {
-      setActiveTab(initialEditorTab(partParam, userSettings.default_tab));
+      setActiveTab(initialEditorTab(partParam, userSettings.default_tab, notesParam));
       hasAppliedDefaultTab.current = true;
     }
-  }, [userSettings.default_tab, partParam]);
+  }, [userSettings.default_tab, partParam, notesParam]);
 
   const {
     lang,

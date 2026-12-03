@@ -996,7 +996,8 @@
       "start": "Alusta",
       "confirm": "Kinnita",
       "changed": "Teose lehed muutusid vahepeal — vaata uus seis üle ja kinnita uuesti.",
-      "failed": "Toiming ebaõnnestus."
+      "failed": "Toiming ebaõnnestus.",
+      "notedWarning": "{{count}} pildil on märge; need jäävad ainult ajalukku"
     },
     "replacePending": {
       "text": "Selle teose lehestiku asendus jäi pooleli. Teos on lukus, kuni asendus lõpetatakse.",
@@ -1024,5 +1025,23 @@
     "witnessUnset": "alus märkimata",
     "unknownOrigin": "päritolu teadmata",
     "noMaterial": "pilte ei ole"
+  },
+  "exemplarNote": {
+    "add": "Lisa märge",
+    "has": "Märge",
+    "edit": "Muuda",
+    "label": "Silt",
+    "note": "Märge",
+    "serverNow": "Serveris praegu",
+    "overwrite": "Kirjuta üle",
+    "conflict": "Keegi muutis seda vahepeal — võrdle ja otsusta",
+    "pageComments": "Märkmed ({{count}})",
+    "addOnWorkspace": "Lisa märge töölaual",
+    "saved": "Märge salvestatud",
+    "gone": "Pilti enam ei ole",
+    "dot": "Pildil on märge",
+    "pageDot": "Lehel on märkmeid",
+    "workspaceTitle": "Eksemplaride märkmed",
+    "openCompare": "Ava kõrvutus"
   }
 }

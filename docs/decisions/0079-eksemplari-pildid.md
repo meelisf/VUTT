@@ -94,6 +94,25 @@ kontrollib oma tehtust eraldi ja on korratav; serveri stardil jätkab taastaja. 
 tunnus on `imports[import_id]` + commit'itud manifest + `url_done`, mitte pildikirjete
 olemasolu. Detailid: spetsi jaotis „Avaldamine on taastatav protokoll".
 
+### Täiendus 2026-12-03 — pildi märge (#888)
+
+Pildikirjel on üks avalik lihttekstiline `note` (≤ 2000, kärbitud, tühi = võtit pole);
+muudab sama kirjutusõigus mis pilte (admin + `can_write_work`). Kirjutus käib olemasoleva
+`PATCH …/images` kaudu, kuid **puuduv `note` võti säilitab** salvestatud väärtuse ja
+selgesõnaline tühi kustutab (`_merge_image`) — vana klient ja laetud koopia (paari
+salvestus, vana nimekiri) ei tohi teise kasutaja märget pühkida. Klient saadab `note`-i
+ainult selle pildi kohta, mille märget salvestatakse (`patchExemplarImages(…, { noteImageId })`).
+
+Märke ja sildi samaaegne muutmine: klient seob avamisel nähtud väärtuse iga välja kohta
+eraldi, laeb salvestamisel värske manifesti ja kirjutab ainult muudetud väljad; konflikt
+(võrdlusvaade, kirjutust ei toimu) ainult siis, kui muudetud välja värske väärtus erineb
+baasist (`imageNoteDraft.ts`).
+
+Lugemine: `GET /works/{id}/exemplar-notes` (`server/exemplar_notes.py`) annab töölauale
+paaris piltide märkmed (paar kehtib ainult `enumerate_page_images` tüvele) ja kõrvutusele
+lehe kommentaarid — kettalt, mitte Meilist, ja EI `server/cache.py`-sse (sõltub
+lugemisõigusest). Märge ei lähe Meilisse.
+
 ## Tagajärjed
 
 - `data/.gitignore` peab ignoreerima `_imports/`, `_thumbs/`, `*.pdf`, `*.tif`, `*.tiff`,

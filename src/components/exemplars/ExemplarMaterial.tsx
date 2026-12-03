@@ -16,7 +16,8 @@ import { useNavigate } from 'react-router-dom';
 import type { ExemplarManifest } from '../../services/exemplarImagesService';
 import type { WorkExemplarsResponse } from '../../services/workApi';
 import { withImageToken, type ImageToken } from '../../utils/imageTokenUrl';
-import { PAGES_KEY, materialParts, type SeqItem, type Sequence } from './exemplarSequences';
+import { PAGES_KEY, materialParts, withPageComments, type SeqItem, type Sequence } from './exemplarSequences';
+import { NoteDot } from './ItemNoteButton';
 
 interface ExemplarMaterialProps {
   workId: string;
@@ -33,6 +34,8 @@ interface ExemplarMaterialProps {
   onCompare: (seqKey: string, index: number) => void;
   onManifest: (m: ExemplarManifest) => void;
   onImported: () => void;
+  /** Tüvi → lehe kommentaarid (#888): kommentaaridega lehel täpp. */
+  pageComments?: Record<string, unknown[]>;
 }
 
 /** Pikk võrk on vaikimisi piiratud — mitmesaja lehega käsikirjal on ainus eksemplar ühtlasi alus. */
@@ -43,7 +46,7 @@ const DEFAULT_COLS = 6;
 
 const ExemplarMaterial: React.FC<ExemplarMaterialProps> = ({
   workId, selected, data, manifest, canEdit, canCompare, imageToken, authToken,
-  onOpen, onCompare, onManifest, onImported,
+  onOpen, onCompare, onManifest, onImported, pageComments,
 }) => {
   const { t } = useTranslation(['workspace', 'common']);
   const [cols, setCols] = useState(DEFAULT_COLS);
@@ -56,7 +59,9 @@ const ExemplarMaterial: React.FC<ExemplarMaterialProps> = ({
   // Aluse vahetus (ADR 0089 p 6): ainult piltidega eksemplar, mis ei ole juba alus.
   const isWitness = !!data.exemplars.find(x => x.id === selected)?.text_witness;
 
-  const { pages, images } = materialParts(workId, data, selected, manifest?.images ?? null);
+  const parts = materialParts(workId, data, selected, manifest?.images ?? null);
+  const pages = pageComments ? withPageComments(parts.pages, pageComments) : parts.pages;
+  const images = parts.images;
   const isExemplar = selected !== PAGES_KEY;
   const hasPages = pages.items.length > 0;
   const hasImages = (images?.items.length ?? 0) > 0;
@@ -91,7 +96,10 @@ const ExemplarMaterial: React.FC<ExemplarMaterialProps> = ({
         className="group text-left border border-gray-200 rounded-lg overflow-hidden bg-white hover:border-primary-300">
         {/* `object-contain`, MITTE `cover` (nagu halduse PageCard): rõhtne pilt — kaas,
             köide, topeltleht — jääb tervikuna näha; `cover` lõikas küljed 3/4 portreeks. */}
-        <img src={sign(it.thumb)} alt="" loading="lazy" className="block w-full aspect-[3/4] object-contain bg-gray-100" />
+        <span className="relative block">
+          <img src={sign(it.thumb)} alt="" loading="lazy" className="block w-full aspect-[3/4] object-contain bg-gray-100" />
+          <NoteDot item={it} />
+        </span>
         <span className="flex items-center gap-1 px-1.5 py-0.5 text-[11px] text-gray-700 border-t border-gray-100">
           <span className="truncate">{seq.kind === 'pages' ? t('exemplarPage.pageLabel', { n: it.label }) : it.label}</span>
           {pairN !== undefined && (

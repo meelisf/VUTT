@@ -4,7 +4,7 @@ import type { WorkExemplarsResponse } from '../../../services/workApi';
 import type { ExemplarImage } from '../../../services/exemplarImagesService';
 import {
   PAGES_KEY, defaultSelection, externalLinkLabel, hasWitness, imagesSequence, isCitationSource,
-  materialParts, ownerCounts, ownPages, pageOwners, pagesSequence, stepLocked, unassignedPages, validPairStem,
+  materialParts, ownerCounts, ownPages, pageOwners, pagesSequence, stepLocked, unassignedPages, validPairStem, withPageComments,
 } from '../exemplarSequences';
 
 const ex = (id: string, extra: Partial<Exemplar> = {}): Exemplar => ({ id, holder: `H${id}`, ...extra });
@@ -204,5 +204,16 @@ describe('materialParts', () => {
     const p = materialParts('w1', resp({ exemplars: [ex('b', { pages: ['s2'] })] }), PAGES_KEY, null);
     expect(p.pages.items.map(i => i.stem)).toEqual(['s1', 's3']);
     expect(p.images).toBeNull();
+  });
+});
+
+describe('märge ja lehe kommentaarid jadas (#888)', () => {
+  it('imagesSequence kannab märget', () => {
+    const seq = imagesSequence('w1', 'e1', [img('a', { note: 'Lk 5 puudu' }), img('b')], {});
+    expect(seq.items.map(i => i.note)).toEqual(['Lk 5 puudu', undefined]);
+  });
+  it('withPageComments lisab lehtedele kommentaaride arvu', () => {
+    const seq = withPageComments(pagesSequence('w1', resp()), { s2: [{}, {}] });
+    expect(seq.items.map(i => i.commentCount)).toEqual([undefined, 2, undefined]);
   });
 });
