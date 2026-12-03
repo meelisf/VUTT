@@ -1039,6 +1039,8 @@
     "saved": "Märge salvestatud",
     "gone": "Pilti enam ei ole",
     "dot": "Pildil on märge",
-    "pageDot": "Lehel on märkmeid"
+    "pageDot": "Lehel on märkmeid",
+    "workspaceTitle": "Eksemplaride märkmed",
+    "openCompare": "Ava kõrvutus"
   }
 }

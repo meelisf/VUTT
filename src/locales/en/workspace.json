@@ -1039,6 +1039,8 @@
     "saved": "Note saved",
     "gone": "The image no longer exists",
     "dot": "This image has a note",
-    "pageDot": "This page has notes"
+    "pageDot": "This page has notes",
+    "workspaceTitle": "Exemplar notes",
+    "openCompare": "Open comparison"
   }
 }
