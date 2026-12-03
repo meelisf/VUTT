@@ -7,6 +7,7 @@ vi.mock('react-i18next', () => ({
     t: (k: string, o?: unknown) => (o && typeof o === 'object' ? `${k}:${JSON.stringify(o)}` : k),
   }),
 }));
+vi.mock('../../../contexts/FeedbackContext', () => ({ useNotify: () => () => {} }));
 vi.mock('../../ImageViewer', () => ({
   default: ({ src, view }: { src: string; view?: unknown }) =>
     <img data-testid="viewer" data-controlled={view ? 'yes' : 'no'} src={src} />,
@@ -117,5 +118,46 @@ describe('ExemplarCompareModal', () => {
     fireEvent.click(screen.getByLabelText('compare.zoomTogether'));
     expect((screen.getByLabelText('compare.zoomLevel') as HTMLInputElement).disabled).toBe(true);
     expect(screen.getAllByTestId('viewer')[0].getAttribute('data-controlled')).toBe('no');
+  });
+});
+
+describe('ExemplarCompareModal — märkmed (#888)', () => {
+  const noteProps = (over = {}) => ({
+    canEdit: false,
+    imageNotes: { 'b2-i2': { note: 'Lk 5 puudu' } } as Record<string, { note?: string; label?: string }>,
+    pageComments: { s3: [{ id: 'c', text: 'kommentaar', author: 'A', created_at: '2026-12-03' }] },
+    onSave: vi.fn(async () => ({ ok: true as const })),
+    onDirtyChange: vi.fn(),
+    guard: (fn: () => void) => fn(),
+    saveRef: { current: null },
+    ...over,
+  });
+  const seqsWithMarks = (): Sequence[] => {
+    const p = pages(8);
+    p.items[2] = { ...p.items[2], commentCount: 1 };
+    const b = images('b2', 6);
+    b.items[2] = { ...b.items[2], note: 'Lk 5 puudu' };
+    return [p, b];
+  };
+
+  it('pildipoolel märkusega pilt → kollane nupp; lehepoolel kommentaarid', () => {
+    renderModal({ sequences: seqsWithMarks(), noteProps: noteProps() });
+    const l = within(screen.getByTestId('compare-side-left')).getByTestId('item-note-button');
+    expect(l.getAttribute('data-has-note')).toBe('true');
+    const r = within(screen.getByTestId('compare-side-right')).getByTestId('item-note-button');
+    expect(r.textContent).toContain('exemplarNote.pageComments');
+  });
+
+  it('pisipildiribal täpp märkusega pildil ja kommentaaridega lehel', () => {
+    renderModal({ sequences: seqsWithMarks(), noteProps: noteProps() });
+    expect(within(screen.getByTestId('compare-side-left')).getAllByTestId('note-dot')).toHaveLength(1);
+    expect(within(screen.getByTestId('compare-side-right')).getAllByTestId('note-dot')).toHaveLength(1);
+  });
+
+  it('„Kopeeri link" on ikoonnupp ilma nähtava tekstita', () => {
+    renderModal({ shareUrl: 'https://x/y' });
+    const b = screen.getByTestId('copy-link');
+    expect(b.textContent).toBe('');
+    expect(b.getAttribute('aria-label')).toBe('exemplarPage.copyLink');
   });
 });

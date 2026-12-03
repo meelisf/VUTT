@@ -42,10 +42,12 @@ vi.mock('../../services/workApi', async (orig) => ({
 }));
 const fetchExemplarImages = vi.fn();
 const patchExemplarImages = vi.fn();
+const fetchExemplarNotes = vi.fn();
 vi.mock('../../services/exemplarImagesService', async (orig) => ({
   ...(await orig<typeof import('../../services/exemplarImagesService')>()),
   fetchExemplarImages: (...a: unknown[]) => fetchExemplarImages(...a),
   patchExemplarImages: (...a: unknown[]) => patchExemplarImages(...a),
+  fetchExemplarNotes: (...a: unknown[]) => fetchExemplarNotes(...a),
 }));
 
 import ExemplarPage from '../ExemplarPage';
@@ -87,6 +89,9 @@ beforeEach(() => {
   getWorkExemplars.mockReset();
   fetchExemplarImages.mockReset();
   fetchExemplarImages.mockResolvedValue({ revision: 0, imports: {}, images: [] });
+  fetchExemplarNotes.mockReset();
+  fetchExemplarNotes.mockResolvedValue({ image_notes: {}, page_comments: {} });
+  patchExemplarImages.mockReset();
 });
 
 describe('ExemplarPage', () => {
@@ -289,5 +294,36 @@ describe('ExemplarPage', () => {
     await waitFor(() => expect(writeText).toHaveBeenCalledTimes(2));
     expect(writeText.mock.calls[1][0])
       .toBe(`${window.location.origin}/work/w1/exemplar/b2?cmp=b2%3Aimg001%7Epages%3Aw-003`);
+  });
+
+  it('pildi märge (#888): admin salvestab vaaturis, kirjutus kannab ainult selle pildi märget', async () => {
+    state.role = 'admin';
+    getWorkExemplars.mockResolvedValue(resp({
+      exemplars: [{ id: 'b2', holder: 'UUB' }], images: { b2: { count: 6, preview: [] } },
+    }));
+    fetchExemplarImages.mockResolvedValue(manifest);
+    patchExemplarImages.mockImplementation(async (_w, _e, _rev, images) => ({ ...manifest, revision: 3, images }));
+    renderAt('/work/w1/exemplar/b2?image=img003');
+    const modal = await screen.findByTestId('exemplar-image-modal');
+    fireEvent.click(within(modal).getByTestId('item-note-button'));
+    fireEvent.change(within(modal).getByLabelText('exemplarNote.note'), { target: { value: 'Lk 5–8 puudu' } });
+    fireEvent.click(within(modal).getByText('common:buttons.save'));
+    await waitFor(() => expect(patchExemplarImages).toHaveBeenCalled());
+    const [, eid, rev, imgs, , opts] = patchExemplarImages.mock.calls[0];
+    expect([eid, rev, opts]).toEqual(['b2', 2, { noteImageId: 'img003' }]);
+    expect(imgs.find((i: { id: string }) => i.id === 'img003').note).toBe('Lk 5–8 puudu');
+    await waitFor(() => expect(within(screen.getByTestId('exemplar-image-modal')).getByTestId('item-note-button')
+      .getAttribute('data-has-note')).toBe('true'));
+  });
+
+  it('teose lehe kommentaarid (#888): ruudustikus täpp, vaaturis kommentaar', async () => {
+    getWorkExemplars.mockResolvedValue(resp({}, 3));
+    fetchExemplarNotes.mockResolvedValue({
+      image_notes: {}, page_comments: { 'w-002': [{ id: 'c', text: 'Vaata gratulatsiooni', author: 'A', created_at: '2026-12-03' }] },
+    });
+    renderAt('/work/w1/exemplar/pages?image=w-002');
+    const modal = await screen.findByTestId('exemplar-image-modal');
+    await waitFor(() => expect(within(modal).getByTestId('item-note-button').textContent).toContain('exemplarNote.pageComments'));
+    expect(within(screen.getByTestId('exemplar-material')).getAllByTestId('note-dot')).toHaveLength(1);
   });
 });

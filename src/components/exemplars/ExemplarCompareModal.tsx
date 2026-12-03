@@ -15,6 +15,7 @@ import { ChevronLeft, ChevronRight, Lock, LockOpen, X } from 'lucide-react';
 import ImageViewer, { type ViewState } from '../ImageViewer';
 import { PAGES_KEY, stepLocked, type SeqItem, type Sequence } from './exemplarSequences';
 import CopyLinkButton from './CopyLinkButton';
+import { ItemNote, NoteDot, type NoteProps } from './ItemNoteButton';
 
 export interface CompareSide { seq: string; index: number }
 
@@ -34,6 +35,8 @@ interface ExemplarCompareModalProps {
   sign?: (url: string) => string;
   /** Püsiv link sellele kõrvutusele (nupp „Kopeeri link"). */
   shareUrl?: string;
+  /** Märge / lehe kommentaarid (#888). */
+  noteProps?: NoteProps;
 }
 
 type SideName = 'left' | 'right';
@@ -41,6 +44,7 @@ const DEFAULT_VIEW: ViewState = { scale: 1, x: 0, y: 0 };
 
 const ExemplarCompareModal: React.FC<ExemplarCompareModalProps> = ({
   title, sequences, seqLabel, left, right, onChange, canEdit, onSavePair, onClose, sign = u => u, shareUrl,
+  noteProps,
 }) => {
   const { t } = useTranslation(['workspace', 'common']);
   const [locked, setLocked] = useState(true);
@@ -88,9 +92,10 @@ const ExemplarCompareModal: React.FC<ExemplarCompareModalProps> = ({
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') { e.preventDefault(); closeRef.current(); return; }
+      // Märke kastis kirjutamine ei liiguta ega sulge (#888) — ka Escape.
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (tag === 'SELECT' || tag === 'INPUT' || tag === 'TEXTAREA') return;
+      if (e.key === 'Escape') { e.preventDefault(); closeRef.current(); return; }
       if (e.key === 'ArrowRight') { e.preventDefault(); stepRef.current(1); }
       else if (e.key === 'ArrowLeft') { e.preventDefault(); stepRef.current(-1); }
     };
@@ -149,6 +154,7 @@ const ExemplarCompareModal: React.FC<ExemplarCompareModalProps> = ({
             })}
           </select>
           <span className="font-medium text-gray-800">{itemLabel(seq, item)}</span>
+          <ItemNote np={noteProps} seq={seq} item={item} />
           {pairN !== undefined && (pairHere ? (
             <span className="text-[11px] px-1.5 rounded-full border border-primary-300 text-primary-800">
               ⇄ {t('exemplarPage.pageLabel', { n: pairN })}
@@ -248,9 +254,10 @@ const Strip: React.FC<{ seq?: Sequence; index: number; onPick: (i: number) => vo
     <div ref={ref} className="flex gap-1.5 overflow-x-auto px-3 py-2 border-t border-gray-100">
       {seq.items.map((it, i) => (
         <button key={it.key} type="button" data-index={i} onClick={() => onPick(i)}
-          className={`shrink-0 rounded-sm ${i === index ? 'outline outline-2 outline-offset-1 outline-primary-600' : ''}`}>
+          className={`relative shrink-0 rounded-sm ${i === index ? 'outline outline-2 outline-offset-1 outline-primary-600' : ''}`}>
           {/* `object-contain`: rõhtne pilt jääb tervikuna näha (nagu halduse PageCard). */}
           <img src={sign(it.thumb)} alt="" loading="lazy" className="h-12 w-9 object-contain rounded-sm bg-gray-200" />
+          <NoteDot item={it} />
         </button>
       ))}
     </div>

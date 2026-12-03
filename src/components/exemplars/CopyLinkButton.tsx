@@ -30,11 +30,12 @@ const CopyLinkButton: React.FC<{ url: string }> = ({ url }) => {
   };
 
   return (
-    <button type="button" onClick={() => void copy()} title={t('exemplarPage.copyLinkHint')}
-      data-testid="copy-link"
-      className="text-sm px-3 py-1.5 rounded border border-gray-300 bg-white hover:bg-gray-50 inline-flex items-center gap-1">
-      {copied ? <Check size={14} className="text-green-700" /> : <Link2 size={14} />}
-      <span className="hidden sm:inline">{copied ? t('exemplarPage.linkCopied') : t('exemplarPage.copyLink')}</span>
+    // Väike ikoonnupp (#888): päises on esmane „Kõrvuta", link on kõrvaltegevus.
+    <button type="button" onClick={() => void copy()} data-testid="copy-link"
+      title={copied ? t('exemplarPage.linkCopied') : t('exemplarPage.copyLinkHint')}
+      aria-label={t('exemplarPage.copyLink')}
+      className="p-1.5 rounded text-gray-500 hover:text-gray-900 hover:bg-gray-100">
+      {copied ? <Check size={16} className="text-green-700" /> : <Link2 size={16} />}
     </button>
   );
 };

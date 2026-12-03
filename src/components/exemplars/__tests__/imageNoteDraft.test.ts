@@ -1,6 +1,7 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import type { ExemplarImage, ExemplarManifest } from '../../../services/exemplarImagesService';
-import { imageMetaOf, planImageMetaSave } from '../imageNoteDraft';
+import { imageMetaOf, planImageMetaSave, runImageMetaSave } from '../imageNoteDraft';
+import { ManifestConflictError as ConflictErr } from '../../../services/exemplarImagesService';
 
 const img = (o: Partial<ExemplarImage> = {}): ExemplarImage => ({ id: 'a', source: { kind: 'photo' }, ...o });
 const man = (images: ExemplarImage[], revision = 3): ExemplarManifest => ({ revision, images, imports: {} });
@@ -42,5 +43,53 @@ describe('planImageMetaSave (#888, väljapõhine võrdlus)', () => {
   });
   it('imageMetaOf: puuduv = tühi', () => {
     expect(imageMetaOf(img())).toEqual({ note: '', label: '' });
+  });
+});
+
+describe('runImageMetaSave (#888)', () => {
+  const ManifestConflictError = ConflictErr;
+
+  it('write → patch värske revisjoniga, tulemus saved', async () => {
+    const patch = vi.fn(async (_rev: number, images: ExemplarImage[]) => man(images, 4));
+    const r = await runImageMetaSave({
+      fetchFresh: async () => man([img()]), patch, imageId: 'a',
+      base: { note: '', label: '' }, draft: { note: 'x', label: '' },
+    });
+    expect(patch).toHaveBeenCalledWith(3, [img({ note: 'x' })]);
+    expect(r).toEqual({ kind: 'saved', manifest: man([img({ note: 'x' })], 4) });
+  });
+
+  it('409 teise välja muutusega → üks kordus e.current põhjal', async () => {
+    const current = man([img({ label: 'B' })], 5);
+    const patch = vi.fn()
+      .mockRejectedValueOnce(new ManifestConflictError('m', current))
+      .mockImplementationOnce(async (_rev: number, images: ExemplarImage[]) => man(images, 6));
+    const r = await runImageMetaSave({
+      fetchFresh: async () => man([img()]), patch, imageId: 'a',
+      base: { note: '', label: '' }, draft: { note: 'x', label: '' },
+    });
+    expect(patch).toHaveBeenLastCalledWith(5, [img({ label: 'B', note: 'x' })]);
+    expect(r.kind).toBe('saved');
+  });
+
+  it('409 sama välja muutusega → conflict, teist kirjutust ei ole', async () => {
+    const current = man([img({ note: 'B' })], 5);
+    const patch = vi.fn().mockRejectedValueOnce(new ManifestConflictError('m', current));
+    const r = await runImageMetaSave({
+      fetchFresh: async () => man([img()]), patch, imageId: 'a',
+      base: { note: '', label: '' }, draft: { note: 'x', label: '' },
+    });
+    expect(patch).toHaveBeenCalledTimes(1);
+    expect(r).toEqual({ kind: 'conflict', fresh: { note: 'B', label: '' }, manifest: current });
+  });
+
+  it('värske manifest juba erineb → conflict ilma kirjutuseta', async () => {
+    const patch = vi.fn();
+    const r = await runImageMetaSave({
+      fetchFresh: async () => man([img({ note: 'B' })]), patch, imageId: 'a',
+      base: { note: '', label: '' }, draft: { note: 'x', label: '' },
+    });
+    expect(patch).not.toHaveBeenCalled();
+    expect(r.kind).toBe('conflict');
   });
 });

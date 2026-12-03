@@ -16,8 +16,10 @@ import { X } from 'lucide-react';
 import { CommentIcon, NotesIcon } from '../icons';
 import type { Annotation } from '../../types';
 import type { ImageMetaFields } from './imageNoteDraft';
+import type { SeqItem, Sequence } from './exemplarSequences';
 
-export type SaveResult = { ok: true } | { ok: false; fresh: ImageMetaFields };
+/** `error`: kirjutus ebaõnnestus (teade on näidatud), mustand jääb kasti ilma võrdluseta. */
+export type SaveResult = { ok: true } | { ok: false; fresh: ImageMetaFields } | { ok: false; error: true };
 
 export type ItemNoteButtonProps =
   | {
@@ -123,6 +125,7 @@ const ImageNote: React.FC<ImageProps> = ({
     try {
       const r = await onSave(imageId, withBase, draft);
       if (r.ok) { stopEdit(); return true; }
+      if ('error' in r) return false;
       setBase(withBase);
       setFresh(r.fresh);
       return false;
@@ -199,6 +202,48 @@ const ImageNote: React.FC<ImageProps> = ({
         </Popover>
       )}
     </span>
+  );
+};
+
+/** Modaalide ühine märkmete sisend (pildivaade ja kõrvutus). */
+export interface NoteProps {
+  canEdit: boolean;
+  /** Pildi id → märge ja silt (kõigi jadade pildid). */
+  imageNotes: Record<string, { note?: string; label?: string }>;
+  /** Tüvi → lehe kommentaarid. */
+  pageComments: Record<string, Annotation[]>;
+  /** Puudub = muutmisõiguseta (link töölauale ei ilmu). */
+  workspaceHref?: (stem: string) => string;
+  onSave: (eid: string, imageId: string, base: ImageMetaFields, draft: ImageMetaFields) => Promise<SaveResult>;
+  onDirtyChange: (dirty: boolean) => void;
+  guard: (fn: () => void) => void;
+  saveRef: React.MutableRefObject<(() => Promise<boolean>) | null>;
+}
+
+/** Jada üksuse märke nupp: pildijadas pildi märge, teose lehtedel lehe kommentaarid. */
+export const ItemNote: React.FC<{ np?: NoteProps; seq?: Sequence; item?: SeqItem }> = ({ np, seq, item }) => {
+  if (!np || !seq || !item) return null;
+  if (seq.kind === 'pages') {
+    const stem = item.stem ?? item.key;
+    return <ItemNoteButton kind="page" comments={np.pageComments[stem] ?? []} workspaceHref={np.workspaceHref?.(stem)} />;
+  }
+  const eid = seq.exemplarId;
+  if (!eid) return null;
+  const meta = np.imageNotes[item.key] ?? {};
+  return (
+    <ItemNoteButton kind="image" imageId={item.key} note={meta.note} label={meta.label} canEdit={np.canEdit}
+      onSave={(id, base, draft) => np.onSave(eid, id, base, draft)}
+      onDirtyChange={np.onDirtyChange} guard={np.guard} saveRef={np.saveRef} />
+  );
+};
+
+/** Kollane täpp pisipildi nurgas (märkusega pilt või kommentaaridega leht). */
+export const NoteDot: React.FC<{ item: SeqItem }> = ({ item }) => {
+  const { t } = useTranslation(['workspace', 'common']);
+  if (!item.note && !item.commentCount) return null;
+  return (
+    <span data-testid="note-dot" title={item.note ? t('exemplarNote.dot') : t('exemplarNote.pageDot')}
+      className="absolute top-0.5 right-0.5 w-2 h-2 rounded-full bg-amber-400 ring-1 ring-white" />
   );
 };
 
