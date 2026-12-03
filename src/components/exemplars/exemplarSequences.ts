@@ -26,6 +26,10 @@ export interface SeqItem {
   pairStem?: string;
   /** Hoidja võti või 'unknown', kui leht ei ole aluse oma. */
   ownerNote?: string;
+  /** Eksemplari pildi märge (#888). */
+  note?: string;
+  /** Teose lehe kommentaaride arv (#888, ainult jadas PAGES_KEY). */
+  commentCount?: number;
 }
 
 export interface Sequence {
@@ -106,7 +110,19 @@ export function imagesSequence(workId: string, exemplarId: string, images: Exemp
       url: getExemplarImageUrl(workId, exemplarId, im.id),
       thumb: getExemplarThumbUrl(workId, exemplarId, im.id),
       pairStem: validPairStem(im, pageNumbers),
+      note: im.note || undefined,
     })),
+  };
+}
+
+/** Lehtedele kommentaaride arv (`exemplar-notes` vastusest); kommentaarideta lehel undefined. */
+export function withPageComments(seq: Sequence, pageComments: Record<string, unknown[]>): Sequence {
+  return {
+    ...seq,
+    items: seq.items.map(it => {
+      const n = it.stem ? pageComments[it.stem]?.length ?? 0 : 0;
+      return n ? { ...it, commentCount: n } : it;
+    }),
   };
 }
 

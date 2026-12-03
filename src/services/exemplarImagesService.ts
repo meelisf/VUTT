@@ -3,6 +3,7 @@
  * Kirjutus kannab `revision`-it; 409 → `ManifestConflictError` praeguse manifestiga.
  */
 import { ApiError, apiDelete, apiGet, apiPatch, apiPost } from './apiClient';
+import type { Annotation } from '../types';
 
 export type ExemplarImageSourceKind = 'ada' | 'url' | 'photo' | 'paber_ut' | 'other';
 
@@ -22,7 +23,26 @@ export interface ExemplarImage {
   original?: string;
   label?: string;
   page?: string;
+  /** Avalik kirjeldav märge (#888); tühi = võtit pole. */
+  note?: string;
   source: ExemplarImageSource;
+}
+
+/** Paaris pildi märge töölauale (`GET /works/{id}/exemplar-notes`). */
+export interface ExemplarImageNote {
+  eid: string;
+  holder?: string | null;
+  shelfmark?: string | null;
+  image_id: string;
+  label?: string | null;
+  note: string;
+}
+
+export interface ExemplarNotes {
+  /** Tüvi → selle lehega paaris olevate märkusega piltide märkmed (kehtiv paar). */
+  image_notes: Record<string, ExemplarImageNote[]>;
+  /** Tüvi → lehe kommentaarid (ainult kommentaaridega lehed). */
+  page_comments: Record<string, Annotation[]>;
 }
 
 export interface ExemplarManifest {
@@ -77,10 +97,22 @@ export function fetchExemplarImages(workId: string, eid: string, token: string |
   return apiGet<ExemplarManifest>(base(workId, eid), auth(token));
 }
 
+/**
+ * Pildiloendi kirjutus. `note` saadetakse AINULT pildil `opts.noteImageId` (#888): server
+ * säilitab puuduva võtme, nii et laetud koopia (paari salvestus, vana nimekiri) ei pühi
+ * vahepeal teise kasutaja kirjutatud märget.
+ */
 export function patchExemplarImages(
   workId: string, eid: string, revision: number, images: ExemplarImage[], token: string | null,
+  opts?: { noteImageId?: string },
 ): Promise<ExemplarManifest> {
-  return withConflict(apiPatch<ExemplarManifest>(base(workId, eid), { revision, images }, auth(token)));
+  const sent = images.map(({ note, ...rest }) =>
+    (rest.id === opts?.noteImageId ? { ...rest, note: note ?? '' } : rest));
+  return withConflict(apiPatch<ExemplarManifest>(base(workId, eid), { revision, images: sent }, auth(token)));
+}
+
+export function fetchExemplarNotes(workId: string, token: string | null): Promise<ExemplarNotes> {
+  return apiGet<ExemplarNotes>(`/works/${encodeURIComponent(workId)}/exemplar-notes`, auth(token));
 }
 
 export function deleteExemplarImage(
