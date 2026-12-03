@@ -23,7 +23,7 @@ from .utils import generate_nanoid
 
 logger = get_logger(__name__)
 
-OBS_NAME = "observations.json"
+OBS_NAME = ei.OBSERVATIONS_NAME
 KINDS = ("watermark", "unmarked")
 PAPER_KEYS = ("type", "quality", "mould", "edge", "sheet_size", "chain_lines", "laid_lines", "characterization")
 WATERMARK_KEYS = ("iph", "description", "text", "placement")
