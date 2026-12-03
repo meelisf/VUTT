@@ -133,8 +133,12 @@ describe('ownPages / unassignedPages', () => {
 });
 
 describe('defaultSelection / hasWitness', () => {
-  it('esimene piltidega eksemplar', () => {
+  it('alus enne piltidega eksemplari (alus on see, mida töölaud näitab)', () => {
     const d = resp({ exemplars: [ex('a', { text_witness: true }), ex('b')], images: { b: { count: 2, preview: [] } } });
+    expect(defaultSelection(d)).toBe('a');
+  });
+  it('alust pole → esimene piltidega eksemplar', () => {
+    const d = resp({ exemplars: [ex('a'), ex('b')], images: { b: { count: 2, preview: [] } } });
     expect(defaultSelection(d)).toBe('b');
   });
   it('pilte pole + alus → alus', () => {
