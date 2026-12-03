@@ -261,3 +261,17 @@ def exemplar_proposals_decide(work_id: str, background_tasks: BackgroundTasks,
     return _epp(epp.decide, work_id, path, user["username"], picks, (body or {}).get("action"),
                 background_tasks=background_tasks)
 
+
+
+@router.get("/works/{work_id}/exemplar-notes")
+def list_exemplar_notes(work_id: str, user=Depends(optional_user)):
+    """Paaris eksemplari piltide märkmed (töölaud) ja lehe kommentaarid (kõrvutus), #888.
+
+    Sync `def` (ADR 0002: kettalt lugemine). Vastus sõltub lugemisõigusest → EI lähe
+    `server/cache.py`-sse.
+    """
+    from ..exemplar_notes import collect_work_notes
+    path, meta = _dir_and_meta(work_id)
+    if not can_read_work(meta, user):
+        raise HTTPException(status_code=403, detail="Puudub ligipääs")
+    return collect_work_notes(path, meta)
