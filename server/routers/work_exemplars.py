@@ -97,7 +97,8 @@ def promote_start(work_id: str, eid: str, body: dict = Body(...), user=Depends(r
     from .. import promote
     path = _writable(work_id, user)
     uid = _promote_call(promote.start, path, work_id, eid, body.get("unknown_target"),
-                        body.get("confirmed_edited") or {}, user["username"])
+                        body.get("confirmed_edited") or {}, user["username"],
+                        confirmed_noted=body.get("confirmed_noted") or [])
     return {"upload_id": uid}
 
 
@@ -124,7 +125,8 @@ def promote_confirm(upload_id: str, body: dict = Body(...), user=Depends(require
         raise HTTPException(status_code=404, detail={"code": "no_promote"})
     # Kirjutusõigus sihtteosele (ADR 0031) — roll üksi ei piisa.
     _writable(st["replace_work_id"], user)
-    _promote_call(promote.confirm, upload_id, body.get("unknown_target"), body.get("confirmed_edited") or {})
+    _promote_call(promote.confirm, upload_id, body.get("unknown_target"), body.get("confirmed_edited") or {},
+                  body.get("confirmed_noted") or [])
     return {"status": "ok"}
 
 

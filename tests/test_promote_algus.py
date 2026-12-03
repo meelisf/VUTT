@@ -29,7 +29,8 @@ def _png() -> bytes:
 
 def _start(teos, **kw):
     pv = promote.preview(teos["work_dir"], "nnnnnn")
-    args = dict(unknown_target="tttttt", confirmed_edited=pv["edited"], username="adm")
+    args = dict(unknown_target="tttttt", confirmed_edited=pv["edited"], confirmed_noted=pv["noted"],
+                username="adm")
     args.update(kw)
     return promote.start(teos["work_dir"], "w1", "nnnnnn", **args)
 
@@ -166,3 +167,15 @@ def test_ule_999_pildi_numbriline_jarjestus(tmp_path):
     src = page_source.ImageDirPageSource(str(d))
     assert [os.path.basename(src.source_file(i)) for i in range(1, 6)] == [
         "pg_001.jpg", "pg_101.jpg", "pg_999.jpg", "pg_1000.jpg", "pg_1001.jpg"]
+
+
+def test_markuste_muutus_409(teos, uploads):
+    m = exemplar_images.read_manifest(teos["work_dir"], "nnnnnn")
+    iid = m["images"][0]["id"]
+    exemplar_images.patch_images(teos["work_dir"], "nnnnnn", m["revision"],
+                                 [{**m["images"][0], "note": "vihje"}], "t")
+    with pytest.raises(promote.PromoteError) as e:
+        _start(teos, confirmed_noted=[])
+    assert e.value.status == 409 and e.value.code == "noted_images_changed"
+    uid = _start(teos, confirmed_noted=[iid])
+    assert _state(uploads, uid)["promote"]["confirmed_noted"] == [iid]

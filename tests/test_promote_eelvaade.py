@@ -97,3 +97,11 @@ def test_eelvaate_otspunkt(client, login, teos, monkeypatch):
     res = client.get("/admin/work/w1/exemplars/nnnnnn/promote/preview", headers={"Authorization": f"Bearer {token}"})
     assert res.status_code == 200, res.text
     assert res.json()["witness"] == "tttttt"
+
+
+def test_eelvaade_loendab_markusega_pildid(teos):
+    m = exemplar_images.read_manifest(teos["work_dir"], "nnnnnn")
+    assert promote.preview(teos["work_dir"], "nnnnnn")["noted"] == []
+    exemplar_images.patch_images(teos["work_dir"], "nnnnnn", m["revision"],
+                                 [{**m["images"][0], "note": "vihje"}], "t")
+    assert promote.preview(teos["work_dir"], "nnnnnn")["noted"] == [m["images"][0]["id"]]
