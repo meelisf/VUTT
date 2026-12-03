@@ -219,7 +219,7 @@ serveriskriptid repo kaudu), jookseb serveris konteineris: loeb LOSSist toodud `
 `.txt` räsi == `text_sha256` JA pildi mõõdud == `orig_w/h`; `image_sha256` arvutatakse
 impordil. Kuvamiseks vajalik `rows[].text` tuleb `.lines`-ist. `review: null`. `complete` sama
 üldreegliga mis live-parseris (kõigil ridadel kast; liigsed kastid = mittetäielik) — kuus teadaolevalt
-lahknevat lehet langevad sinna ilma erikäsitluseta. Üks commit teose kohta (või üks kokku).
+lahknevat lehte langevad sinna ilma erikäsitluseta. Üks commit teose kohta (või üks kokku).
 
 ### 7. ADR
 
