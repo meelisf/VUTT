@@ -79,7 +79,8 @@ Kasutaja valis A (2026-12-03), küsimusega gitikoormusest — vastus mõõdetud 
   "version": 1,
   "pages": {
     "<pildi failinimi>": {
-      "image_sha256": "…",          // ORIGINAALpildi räsi tuvastuse hetkel
+      "image_sha256": "…",          // skaleerimata lehepildi data/{slug}/{fail}.jpg räsi (mitte
+                                    // restore-original varukoopia, mitte 1600 px saadetud pilt)
       "text_sha256": "…",           // lehe .txt räsi tuvastuse hetkel
       "model": "gemini-3.8-flash",
       "prompt_version": 1,
@@ -102,6 +103,15 @@ Kasutaja valis A (2026-12-03), küsimusega gitikoormusest — vastus mõõdetud 
   Treeningeksport võtab ainult kirjed, kus `review.state == "ok"`; `rows[].text` on täpne
   mudeli sisend, nii et praeguse teksti muutus treeningut ei riku.
 - Komakohti 3 (u 0,1 % pildi mõõdust).
+- **Räsi ja Gemini'le saadetud pilt tulevad SAMAST baidipuhvrist** (üks kettalt lugemine:
+  räsi → skaleeri → saada). Tuvastus ei hoia `work_lock`-i ja sünkroonsed pildiendpointid
+  (`transform`, `replace-image`, `restore-original` failis `routers/pages.py`) võtavad ainult
+  `work_lock`-i, mitte `page_ops_jobs`-i — keset tööd pööratud lehe kirje on siis automaatselt
+  aegunud ega näita kunagi valesid kaste.
+- **0 reaga leht** (tühi, illustratsioon, ainult märgendid): Gemini't ei kutsuta; salvestatakse
+  `rows: [], complete: true`, et korduv käivitus ja hinnang lehte uuesti ei loeks.
+- `complete` = kõigil ridadel on kast (`all(r["box"] is not None)`) — sama reegel live-parseris ja
+  partii impordis.
 
 ### 2. Ridade reegel — ÜKS reegel, kaks keelt
 
@@ -111,6 +121,9 @@ Server (Python) koostab read tuvastusel (spike `eksport.py` `rows_of`), klient (
 sama reegliga redaktori read sidumiseks (spike `vlmBoxes.ts` `editorRows`).
 **Invariant + valvur:** ühised testjuhtumid (JSON fixture), mida jooksutavad nii pytest kui
 vitest — lahknemisel jääb marginaalia sidumata. Lisa CLAUDE.md invariantide alla.
+Spike juba lahkneb: `editorRows` (vlmBoxes.ts) kontrollib `main`-i ENNE märgendite eemaldamist,
+`rows_of` (eksport.py) pärast — fixture peab katma: ainult-märgendiga rida (`<pb/>`), mitu `<m>`
+plokki ühel real, pesastatud `<m><i>…</i></m>`, tühja `<m></m>`, `\r\n` reavahetused.
 
 ### 3. Backend
 
@@ -128,22 +141,36 @@ vitest — lahknemisel jääb marginaalia sidumata. Lisa CLAUDE.md invariantide 
   milline tase annab sama täielikkuse (eesmärk ≥ 99 % täielikke) — seade
   `GEMINI_ALIGN_THINKING_LEVEL` (ADR 0021: üks nimi ühe seade kohta).
 - Taustatöö liik `line_boxes` samas registris mis `page_ops` (välistavad teineteist).
-  Lehed järjest, paralleelsus jagatud `GEMINI_MAX_INFLIGHT_REQUESTS` piires, katkestatav.
+  **Gemini semafor** `_GEMINI_SEMAPHORE` elab praegu `server/reocr_ops.py:190` → tõsta
+  `ocr_providers/gemini.py`-sse (või ühisesse moodulisse), et OCR, tõlge ja reatuvastus jagaksid
+  sama lage. Töö sisene paralleelsus `GEMINI_ALIGN_PARALLEL` (vaikimisi
+  `max(1, GEMINI_MAX_INFLIGHT_REQUESTS - 1)`), et pealkirjatõlge (15 s timeout) ei jääks ootama.
+- **Katkestamine:** `JobRegistry`-l praegu katkestamist pole → lisada (lipp registris, mida töö
+  kontrollib iga lehe ees ja mis antakse Gemini `should_cancel`-ina). Katkestatud töö lõpeb olekus
+  `cancelled`, valmis jõudnud lehed on salvestatud ja commititud (osaline tulemus kehtib).
   Ebaõnnestunud/mittetäielik leht → üks kordus; ikka mittetäielik → salvestatakse
   `complete: false` (nähtav ülevaatuses). `content_blocked` → leht vahele, loendis.
   Commit: üks commit töö lõpus (ja vahekommit iga N lehe järel, et restart ei kaotaks palju).
 - Endpointid:
+  - `GET /admin/work/{id}/line-boxes` → koondvaade: `gemini_enabled` (admin ei saa seda
+    superadmin-only `GET /admin/ocr/providers`-ist), iga lehe olek (puudub / olemas / aegunud /
+    mittetäielik / ok / vigane, ridu, kaste) — lehekaartide märgid ja ülevaatuse filter ühe päringuga.
+  - `POST /admin/work/{id}/line-boxes/estimate` `{pages?, redo?}` → samad valikud mis käivitusel
+    (POST, sest lehtede loend võib olla pikk): lehti, 0-realisi, hinnanguline kulu (keskmine lehe
+    kulu partii 1-st: 1 845 sisend + 1 773 väljund+mõtlemine tokenit; hinnad konfis).
   - `POST /admin/work/{id}/line-boxes` `{pages?: [failinimi], redo?: bool}` → start (409 kui
     teose töö käib); vaikimisi ainult lehed, millel kehtivat kirjet pole.
+  - `POST /admin/work/{id}/line-boxes/cancel` → katkestus (idle → 409 või no-op).
   - `GET /admin/work/{id}/line-boxes/status` (sama register mis page-ops status).
-  - `GET /admin/work/{id}/line-boxes/estimate` → lehti, hinnanguline kulu (keskmine
-    lehe kulu partii 1-st: 1 845 sisend + 1 773 väljund+mõtlemine tokenit; hinnad konfis).
-  - `PUT /admin/work/{id}/line-boxes/review` `{file, state: "ok"|"bad"|null}` → üks commit.
+  - `PUT /admin/work/{id}/line-boxes/review` `{file, state: "ok"|"bad"|null}` → üks commit;
+    **aegunud kirje (pilt muutunud) → 409**, puuduv → 404.
   - `GET /works/{id}/line-boxes/{file}` → lehe kirje, kui `can_read_work` ja kasutaja roll ≥
     `LINE_FOLLOW_MIN_ROLE`; aegunud → `{"stale": true}`; puudub → 404. Admin näeb kõiki;
     alla admini ei näidata `review.state == "bad"` kirjeid.
 - `server/config.py`: `LINE_FOLLOW_MIN_ROLE = "admin"` (katseperiood; hiljem `contributor`
   ühe muudatusega), Gemini hinnad hinnangu jaoks.
+- **Frontend ei dubleeri rollireeglit:** server annab valmis tõeväärtuse `line_follow_enabled`
+  (kasutaja konto/seadete vastuses, nt `GET /account`), töölaud näitab lülitit selle järgi.
 
 ### 4. Haldus (frontend, `/work/:id/manage`)
 
@@ -157,13 +184,17 @@ vitest — lahknemisel jääb marginaalia sidumata. Lisa CLAUDE.md invariantide 
 ### 5. Töölaud
 
 - Lüliti „Järgi rida pildil“ pildiriba nupuna (vaikimisi väljas, olek localStorage'is), nähtav
-  ainult rolli ≥ `LINE_FOLLOW_MIN_ROLE` korral. Kastid tulevad lehe kaupa `GET …/line-boxes/{file}`
+  ainult kui serveri `line_follow_enabled` on tõene. **Juhitud režiimis** (`view`/`onViewChange`,
+  eksemplaride kõrvutus) on rea järgimine välja lülitatud — ei kakle `onViewChange`-iga. Kastid tulevad lehe kaupa `GET …/line-boxes/{file}`
   (laetakse lüliti sisse lülitamisel ja lehevahetusel; lehevahetus ei monteeri redaktorit
   maha — ADR 0010).
 - **Esiletõst:** SVG mask üle pildi: tumendus (≈ 45 % must) + kursori rea vöö, mis on kastist
   laiem/kõrgem (ehitaja valib varu, alustuseks ±2 % laiust, ±35 % rea kõrgust) ja **hägustatud
   servaga** (`feGaussianBlur` maskis) — mitte raam. Vöö vasakul väike reanumbri silt.
   Vöö liikumine ja pildi kerimine **sujuvalt** (CSS transition / interpolatsioon ~150–250 ms).
+  Transition rakendub AINULT automaatsele fookusenihkele — mitte kasutaja lohistamisele/suumimisele
+  ega `prefers-reduced-motion: reduce` korral (ImageViewer kontrollib seda juba,
+  `prefersReducedMotion()`).
 - **Fookus mõlemas teljes:** pilt nihkub nii, et aktiivne vöö on vaates — vertikaalselt ülemise
   kolmandiku kohal (nagu spike'is) JA **horisontaalselt** (spike nihutas ainult y-telge). Topeltlehel
   hüppab kursor 1. ja 2. lehekülje vahel; suurendatud vaates jääks teise veeru rida muidu vaatest
@@ -186,8 +217,9 @@ vitest — lahknemisel jääb marginaalia sidumata. Lisa CLAUDE.md invariantide 
 serveriskriptid repo kaudu), jookseb serveris konteineris: loeb LOSSist toodud `out_gemini/` +
 `in/*.meta.json`, kirjutab `line_boxes.py` kaudu. Kirje võetakse ainult siis, kui praeguse
 `.txt` räsi == `text_sha256` JA pildi mõõdud == `orig_w/h`; `image_sha256` arvutatakse
-impordil. Kuvamiseks vajalik `rows[].text` tuleb `.lines`-ist. `review: null`. Kuus teadaolevalt
-lahknevat lehte → `complete: false`. Üks commit teose kohta (või üks kokku).
+impordil. Kuvamiseks vajalik `rows[].text` tuleb `.lines`-ist. `review: null`. `complete` sama
+üldreegliga mis live-parseris (kõigil ridadel kast; liigsed kastid = mittetäielik) — kuus teadaolevalt
+lahknevat lehet langevad sinna ilma erikäsitluseta. Üks commit teose kohta (või üks kokku).
 
 ### 7. ADR
 
@@ -203,6 +235,14 @@ reegel kahes keeles (invariant), kuvamise rolliseade, teksti muutus ei aegu.
 - Alla admini ei kuvata `bad` kirjeid; üle vaatamata kirjeid kuvatakse.
 - Rea tekst salvestatakse hoidlasse (vajalik sidumiseks pärast teksti muutmist ja treeninguks).
 - Reanumbri silt pildil vöö kõrval (lisaks redaktori servaribale).
+
+## Kontrollitud: töötab lisatööta
+
+- Viimaste muudatuste voog (`git_ops.py` ~1585) võtab ainult `.txt` ja `_metadata.json` —
+  `_line_boxes.json` commitid ei risusta avalikku logi.
+- Sitemap / bot-HTML vahemälu (`text_reading.py:78`) jätab `_`-algusega failid vahele —
+  `work_latest_mtime` ei muutu.
+- `data/.gitignore` faili ei ignoreeri.
 
 ## Ehitajale jäetud
 
