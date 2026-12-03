@@ -164,6 +164,13 @@ vitest — lahknemisel jääb marginaalia sidumata. Lisa CLAUDE.md invariantide 
   laiem/kõrgem (ehitaja valib varu, alustuseks ±2 % laiust, ±35 % rea kõrgust) ja **hägustatud
   servaga** (`feGaussianBlur` maskis) — mitte raam. Vöö vasakul väike reanumbri silt.
   Vöö liikumine ja pildi kerimine **sujuvalt** (CSS transition / interpolatsioon ~150–250 ms).
+- **Fookus mõlemas teljes:** pilt nihkub nii, et aktiivne vöö on vaates — vertikaalselt ülemise
+  kolmandiku kohal (nagu spike'is) JA **horisontaalselt** (spike nihutas ainult y-telge). Topeltlehel
+  hüppab kursor 1. ja 2. lehekülje vahel; suurendatud vaates jääks teise veeru rida muidu vaatest
+  välja. Reegel: kui vöö mahub vaatesse, nihuta minimaalselt nii, et ta on tervikuna nähtav (varuga);
+  kui vöö on vaatest laiem, joonda rea ALGUS vaate vasaku serva lähedale (lugemine algab sealt).
+  Suurendust automaatselt EI muudeta — see on kasutaja valik. Kasutaja enda lohistamine/suumimine
+  ei käivita fookust; järgmine kursori reavahetus käivitab.
 - **Redaktor:** kui lüliti on sees, saab `.cm-activeLineGutter` aktsentvärvi ja paksu kirja
   (praegu `#f3f4f6`, peaaegu nähtamatu). Klass redaktori konteinerile, mitte CodeMirrori uus laiendus.
 - **Sidumine:** spike `matchLines` (järjestust säilitav DP, Dice tähepaaridel, lävi 0,5) +
