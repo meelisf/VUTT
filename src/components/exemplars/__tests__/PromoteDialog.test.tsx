@@ -75,7 +75,8 @@ describe('PromoteDialog', () => {
     await waitFor(() => expect(primary()).toHaveProperty('disabled', false));
     fireEvent.click(primary());
     await waitFor(() => expect(onStarted).toHaveBeenCalledWith('u9'));
-    expect(api.startPromote).toHaveBeenCalledWith('w1', 'nnnnnn', { unknown_target: null, confirmed_edited: {} }, 'tok');
+    expect(api.startPromote).toHaveBeenCalledWith('w1', 'nnnnnn',
+      { unknown_target: null, confirmed_edited: {}, confirmed_noted: [] }, 'tok');
   });
 
   it('409 edited_pages_changed: näitab uut seisu ja nõuab uut kinnitust', async () => {
@@ -95,6 +96,34 @@ describe('PromoteDialog', () => {
     fireEvent.click(primary());
     await waitFor(() => expect(onConfirmed).toHaveBeenCalled());
     expect(api.fetchPromotePreview).not.toHaveBeenCalled();
-    expect(api.confirmPromote).toHaveBeenCalledWith('u9', { unknown_target: null, confirmed_edited: {} }, 'tok');
+    expect(api.confirmPromote).toHaveBeenCalledWith('u9',
+      { unknown_target: null, confirmed_edited: {}, confirmed_noted: [] }, 'tok');
+  });
+
+  it('märkusega lähtepildid (#888): hoiatus ja kinnitus kehas', async () => {
+    api.fetchPromotePreview.mockResolvedValue({ ...base, noted: ['a', 'b'] });
+    api.startPromote.mockResolvedValue('u9');
+    setup();
+    await screen.findByText('exemplarPage.promote.notedWarning:{"count":2}');
+    fireEvent.click(primary());
+    await waitFor(() => expect(api.startPromote).toHaveBeenCalled());
+    expect(api.startPromote.mock.calls[0][2].confirmed_noted).toEqual(['a', 'b']);
+  });
+
+  it('märkusteta: hoiatust pole', async () => {
+    api.fetchPromotePreview.mockResolvedValue({ ...base, noted: [] });
+    setup();
+    await waitFor(() => expect(primary()).toHaveProperty('disabled', false));
+    expect(screen.queryByText(/exemplarPage.promote.notedWarning/)).toBeNull();
+  });
+
+  it('409 noted_images_changed: dialoog uueneb uue arvuga', async () => {
+    api.fetchPromotePreview.mockResolvedValue({ ...base, noted: [] });
+    api.startPromote.mockRejectedValue(new ApiError('409', 409,
+      { detail: { code: 'noted_images_changed', detail: { ...base, noted: ['a'] } } }));
+    setup();
+    await waitFor(() => expect(primary()).toHaveProperty('disabled', false));
+    fireEvent.click(primary());
+    await screen.findByText('exemplarPage.promote.notedWarning:{"count":1}');
   });
 });

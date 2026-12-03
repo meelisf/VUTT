@@ -996,7 +996,8 @@
       "start": "Start",
       "confirm": "Confirm",
       "changed": "The work's pages changed meanwhile — review the new state and confirm again.",
-      "failed": "The action failed."
+      "failed": "The action failed.",
+      "notedWarning": "{{count}} images have a note; they will remain only in the history"
     },
     "replacePending": {
       "text": "A page replacement of this work is unfinished. The work is locked until it is finished.",

@@ -79,7 +79,11 @@ const PromoteDialog: React.FC<PromoteDialogProps> = ({
 
   async function submit() {
     if (!preview) return;
-    const body = { unknown_target: needTarget ? target : null, confirmed_edited: preview.edited };
+    const body = {
+      unknown_target: needTarget ? target : null, confirmed_edited: preview.edited,
+      // Märkusega lähtepildid (#888): kinnitus käib kõigi kohta, server kontrollib lõpus uuesti.
+      confirmed_noted: preview.noted ?? [],
+    };
     setBusy(true);
     try {
       if (mode === 'start') {
@@ -141,6 +145,9 @@ const PromoteDialog: React.FC<PromoteDialogProps> = ({
                   ))}
                 </select>
               </label>
+            )}
+            {(preview.noted?.length ?? 0) > 0 && (
+              <p className="text-sm text-amber-700">{t('exemplarPage.promote.notedWarning', { count: preview.noted?.length ?? 0 })}</p>
             )}
             {preview.parts > 0 && (
               <p className="text-sm text-amber-700">{t('exemplarPage.promote.partsWarning', { count: preview.parts })}</p>

@@ -996,7 +996,8 @@
       "start": "Alusta",
       "confirm": "Kinnita",
       "changed": "Teose lehed muutusid vahepeal — vaata uus seis üle ja kinnita uuesti.",
-      "failed": "Toiming ebaõnnestus."
+      "failed": "Toiming ebaõnnestus.",
+      "notedWarning": "{{count}} pildil on märge; need jäävad ainult ajalukku"
     },
     "replacePending": {
       "text": "Selle teose lehestiku asendus jäi pooleli. Teos on lukus, kuni asendus lõpetatakse.",
