@@ -1,5 +1,5 @@
 /** @vitest-environment jsdom */
-import { render, screen, fireEvent, cleanup, within } from '@testing-library/react';
+import { render, screen, fireEvent, cleanup, within, act } from '@testing-library/react';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 
 vi.mock('react-i18next', () => ({
@@ -8,9 +8,12 @@ vi.mock('react-i18next', () => ({
   }),
 }));
 vi.mock('../../../contexts/FeedbackContext', () => ({ useNotify: () => () => {} }));
+const viewers = vi.hoisted(() => ({ emit: {} as Record<string, (v: unknown) => void> }));
 vi.mock('../../ImageViewer', () => ({
-  default: ({ src, view }: { src: string; view?: unknown }) =>
-    <img data-testid="viewer" data-controlled={view ? 'yes' : 'no'} src={src} />,
+  default: ({ src, view, onViewChange }: { src: string; view?: unknown; onViewChange?: (v: unknown) => void }) => {
+    if (onViewChange) viewers.emit[src] = onViewChange;
+    return <img data-testid="viewer" data-controlled={view ? 'yes' : 'no'} data-view={JSON.stringify(view ?? null)} src={src} />;
+  },
 }));
 
 import ExemplarCompareModal from '../ExemplarCompareModal';
@@ -167,5 +170,65 @@ describe('ExemplarCompareModal — märkmed (#888)', () => {
     const slider = screen.getByLabelText('compare.zoomLevel');
     fireEvent.keyDown(slider, { key: 'Escape' });
     expect(onClose).toHaveBeenCalled();
+  });
+});
+
+describe('ExemplarCompareModal — ühe poole eraldi nihe Ctrl-iga', () => {
+  // vasak = b2 pilt 2 (/b2/2.jpg), parem = teose leht 3 (/p3.jpg)
+  const viewOf = (side: 'left' | 'right') =>
+    JSON.parse(within(screen.getByTestId(`compare-side-${side}`)).getByTestId('viewer').getAttribute('data-view')!);
+  const emit = (src: string, v: object) => act(() => { viewers.emit[src](v); });
+  const ctrl = (down: boolean) => fireEvent.keyDown(window, { key: 'Control', ctrlKey: down });
+  const ctrlUp = () => fireEvent.keyUp(window, { key: 'Control', ctrlKey: false });
+
+  it('ilma Ctrl-ita liiguvad mõlemad koos', () => {
+    renderModal();
+    emit('/b2/2.jpg', { scale: 2, x: 0.1, y: 0 });
+    expect(viewOf('left')).toEqual({ scale: 2, x: 0.1, y: 0 });
+    expect(viewOf('right')).toEqual({ scale: 2, x: 0.1, y: 0 });
+  });
+
+  it('Ctrl-iga nihkub ja suureneb ainult see pool; hiljem liigub nihe ühise vaatega kaasa', () => {
+    renderModal();
+    ctrl(true);
+    emit('/b2/2.jpg', { scale: 2, x: 0.1, y: 0 });
+    ctrlUp();
+    expect(viewOf('left')).toEqual({ scale: 2, x: 0.1, y: 0 });
+    expect(viewOf('right')).toEqual({ scale: 1, x: 0, y: 0 });
+    emit('/p3.jpg', { scale: 1.5, x: 0.2, y: 0 });
+    expect(viewOf('right')).toEqual({ scale: 1.5, x: 0.2, y: 0 });
+    const l = viewOf('left');
+    expect(l.scale).toBeCloseTo(3);
+    expect(l.x).toBeCloseTo(0.3);
+  });
+
+  it('„Joonda uuesti" ilmub nihke korral ja lähtestab selle', () => {
+    renderModal();
+    expect(screen.queryByText('compare.realign')).toBeNull();
+    ctrl(true);
+    emit('/b2/2.jpg', { scale: 2, x: 0.1, y: 0 });
+    ctrlUp();
+    fireEvent.click(screen.getByText('compare.realign'));
+    expect(viewOf('left')).toEqual(viewOf('right'));
+    expect(screen.queryByText('compare.realign')).toBeNull();
+  });
+
+  it('„suurendus koos" mahavõtmine lähtestab nihke', () => {
+    renderModal();
+    ctrl(true);
+    emit('/b2/2.jpg', { scale: 2, x: 0.1, y: 0 });
+    ctrlUp();
+    const box = screen.getByLabelText('compare.zoomTogether');
+    fireEvent.click(box);
+    fireEvent.click(box);
+    expect(viewOf('left')).toEqual(viewOf('right'));
+  });
+
+  it('Ctrl+ratas kõrvutuse peal ei suurenda brauseri lehte', () => {
+    renderModal();
+    const target = within(screen.getByTestId('compare-side-left')).getByTestId('viewer');
+    const ev = new WheelEvent('wheel', { deltaY: -100, ctrlKey: true, bubbles: true, cancelable: true });
+    target.dispatchEvent(ev);
+    expect(ev.defaultPrevented).toBe(true);
   });
 });
