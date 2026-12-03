@@ -261,14 +261,14 @@ def test_person_structured_data_escapes_script_end(patch_person):
 # og:image — sotsiaalmeedia jagamise pilt kõigil bot-lehtedel
 # ---------------------------------------------------------------------------
 
-OG_STATIC = 'property="og:image" content="https://vutt.utlib.ut.ee/vutt-og.png"'
+OG_STATIC = 'property="og:image" content="https://vutt.utlib.ut.ee/vutt-og.png?v=2"'
 
 
 def test_home_has_og_image_and_twitter_card():
     html = _home({}, lambda m: True, lambda wid: None, {})
     assert OG_STATIC in html
     assert 'name="twitter:card" content="summary_large_image"' in html
-    assert 'name="twitter:image" content="https://vutt.utlib.ut.ee/vutt-og.png"' in html
+    assert 'name="twitter:image" content="https://vutt.utlib.ut.ee/vutt-og.png?v=2"' in html
 
 
 def test_persons_hub_has_og_image():

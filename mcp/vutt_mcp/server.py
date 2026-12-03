@@ -17,6 +17,7 @@ from . import parts as work_parts_mod
 from . import exemplars as exemplars_mod
 from . import persons
 from . import queries
+from .schemas import EnrichmentItem, ExemplarRow, PageTextEdit, ProposedPerson, WorkPart
 from . import work_sets as work_sets_mod
 from .client import VuttClient
 from .config import load_settings
@@ -536,8 +537,8 @@ def _register_person_tools(mcp: MCPServer, client, base_url: str) -> None:
 
     @mcp.tool(structured_output=False)
     async def submit_work_parts_proposal(
-        handoff_code: str, work_id: str, pages_version: str, parts: list[dict],
-        persons: list[dict] | None = None,
+        handoff_code: str, work_id: str, pages_version: str, parts: list[WorkPart],
+        persons: list[ProposedPerson] | None = None,
     ) -> str:
         """Esitab teose osade (sisukorra) ettepaneku toimetaja ülevaatuseks.
 
@@ -587,6 +588,7 @@ def _register_person_tools(mcp: MCPServer, client, base_url: str) -> None:
         olemasolevat osa. Kuni 50 osa ühes esituses; see talletab AINULT
         ettepaneku — teost ei muudeta, toimetaja otsustab osa kaupa.
         Võrguvea järel ära saada sama ettepanekut pimesi uuesti.
+        Kui sinu tööriistakiht kaotab objektide massiivi (saabub null), anna sama massiiv JSON-stringina.
         """
         return work_parts_mod.submit_parts(client, handoff_code, work_id, pages_version, parts, persons)
 
@@ -620,7 +622,7 @@ def _register_person_tools(mcp: MCPServer, client, base_url: str) -> None:
         return exemplars_mod.works_exemplars(client, work_ids)
 
     @mcp.tool(structured_output=False)
-    async def submit_exemplar_proposal(handoff_code: str, work_id: str, rows: list[dict],
+    async def submit_exemplar_proposal(handoff_code: str, work_id: str, rows: list[ExemplarRow],
                                        note: str | None = None) -> str:
         """Esitab teose eksemplaride ettepaneku (ESTERi põhjal) toimetaja ülevaatuseks.
 
@@ -662,6 +664,7 @@ def _register_person_tools(mcp: MCPServer, client, base_url: str) -> None:
         teostega, poolitust ega teose ester_id-d. Kuni 30 rida; see talletab
         AINULT ettepaneku — teost ei muudeta, toimetaja kinnitab või lükkab read
         tagasi. Võrguvea järel ära saada sama ettepanekut pimesi uuesti.
+        Kui sinu tööriistakiht kaotab objektide massiivi (saabub null), anna sama massiiv JSON-stringina.
         """
         return exemplars_mod.submit_exemplars(client, handoff_code, work_id, rows, note)
 
@@ -685,7 +688,7 @@ def _register_person_tools(mcp: MCPServer, client, base_url: str) -> None:
         return page_text.page_source(client, handoff_code, work_id, page)
 
     @mcp.tool(structured_output=False)
-    async def submit_page_text_proposal(handoff_code: str, work_id: str, pages: list[dict],
+    async def submit_page_text_proposal(handoff_code: str, work_id: str, pages: list[PageTextEdit],
                                         note: str = "") -> str:
         """Esitab lehe teksti parandused OOTEL ettepanekuna; lehti ei muudeta.
 
@@ -701,6 +704,7 @@ def _register_person_tools(mcp: MCPServer, client, base_url: str) -> None:
         100 asendust lehel. Kui leht on vahepeal muutunud (stale_page) või old ei
         leidu, loe leht uuesti get_page_source'iga. Sama lehe uus esitus asendab sinu
         varasema ootel ettepaneku. Võrguvea järel ära saada pimesi uuesti.
+        Kui sinu tööriistakiht kaotab objektide massiivi (saabub null), anna sama massiiv JSON-stringina.
         """
         return page_text.submit(client, handoff_code, work_id, pages, note)
 
@@ -738,7 +742,7 @@ def _register_person_tools(mcp: MCPServer, client, base_url: str) -> None:
     @mcp.tool(structured_output=False)
     async def submit_person_enrichment_proposal(
         handoff_code: str, person_id: str, base_updated_at: str,
-        items: list[dict],
+        items: list[EnrichmentItem],
     ) -> str:
         """Esitab ootel isikukaardi ettepaneku VUTT-i isikuvormis ülevaatuseks:
         amet, haridus, sünd, surm, päritolu, sugu, elulugu (vt LIIGID allpool).
@@ -854,6 +858,7 @@ def _register_person_tools(mcp: MCPServer, client, base_url: str) -> None:
 
         Pärast võrguviga ära saada sama ettepanekut pimesi uuesti: server võis
         selle juba vastu võtta ja tekiks topelt ettepanek. Vaata tulemust vormis.
+        Kui sinu tööriistakiht kaotab objektide massiivi (saabub null), anna sama massiiv JSON-stringina.
         """
         if not isinstance(items, list) or not 1 <= len(items) <= 20:
             raise VuttError("Ettepanekus peab olema 1–20 kirjet.")

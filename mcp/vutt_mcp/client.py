@@ -115,10 +115,15 @@ class VuttClient:
         if code == 200:
             return response.json()
         if code in (401, 403):
+            # Kaks võtmeliiki (mcp/README.md): admini otsinguvõti või välise
+            # kasutaja aeguv tenant-token. Viimase tavaline tõrge on aegumine —
+            # teade peab selle välja ütlema, muidu otsib kasutaja viga mujalt.
             raise VuttConfigError(
-                f"VUTT lükkas võtme tagasi (HTTP {code}). Kontrolli, kas "
-                f"VUTT_MEILI_SEARCH_KEY on tootmisest ja kehtiv — server tuleb "
-                f"kehtiva võtmega taaskäivitada."
+                f"VUTT lükkas võtme tagasi (HTTP {code}). Kui VUTT_MEILI_SEARCH_KEY "
+                f"on sulle antud token, on see tõenäoliselt aegunud või tühistatud — "
+                f"küsi VUTT-i administraatorilt uus. Muidu kontrolli, kas võti on "
+                f"tootmisest ja kehtiv. Pärast võtme vahetust registreeri server "
+                f"uuesti ja ava uus seanss."
             )
         if code == 404:
             raise VuttNotFound(f"Ressurssi ei leitud: {response.request.url.path}")

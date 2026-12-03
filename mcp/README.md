@@ -30,19 +30,39 @@ erand, sest `vutt-mcp` paigaldatakse pipx-iga globaalselt ega loe repo
 
 ### Teine kasutaja (ilma repota)
 
-Repo on avalik, kloonida pole vaja. Võti annab ligipääsu ka piiratud kogudele
-ja kõigile töökollektsioonidele (server käsitleb võtme esitajat admini
-lugemisõigustes, `/mcp/work-sets`) — anna see ainult adminile ja turvalise
-kanali kaudu.
+Repo on avalik, kloonida pole vaja.
+
+**Väline kasutaja (doktorant, uurija) saab avaliku tenant-tokeni, MITTE serveri
+otsinguvõtit** (ADR 0090). Serveri võti näeb piiratud kogusid ja on saidi
+tokenite allkirjastamisvõti; token näeb ainult avalikku korpust, aegub ise ja
+on eraldi tühistatav. Token tehakse serveris:
+
+```bash
+docker exec vutt-backend python3 scripts/mcp_tenant_token.py create --name doktorant-x --until 2027-06-30 --description "Nimi, projekt"
+docker exec vutt-backend python3 scripts/mcp_tenant_token.py list
+docker exec vutt-backend python3 scripts/mcp_tenant_token.py revoke --name doktorant-x   # token kehtetu
+```
+
+`create` kirjutab stdout-i ainult tokeni — saada see turvalise kanali kaudu.
+Uus token samale nimele = `revoke`, siis `create`.
+
+Kasutaja paigaldab (token läheb samasse muutujasse, mida võti kasutab):
 
 ```bash
 pipx install "git+https://github.com/meelisf/VUTT#subdirectory=mcp"
-claude mcp add --scope user vutt --env VUTT_MEILI_SEARCH_KEY='<võti>' -- vutt-mcp
+claude mcp add --scope user vutt --env VUTT_MEILI_SEARCH_KEY='<token>' -- vutt-mcp
 claude mcp list                  # vutt: ✓ Connected
 ```
 
+Tokeniga töötab kõik lugemine avalikus korpuses; `list_work_sets` näitab ainult
+avalikke kogusid (neist avalikke teoseid). Aegunud/tühistatud token → tööriist
+ütleb „VUTT lükkas võtme tagasi … tõenäoliselt aegunud".
+
+Serveri võtit (`MEILI_SEARCH_KEY`) anna ainult adminile — see annab ligipääsu ka
+piiratud kogudele ja kõigile töökollektsioonidele (`/mcp/work-sets` admini õigustes).
+
 Uuendus: `pipx reinstall vutt-mcp` (mitte-editable install ei järgi `git pull`-i),
-seejärel uus agendiseanss. Codex/Gemini: sama võtmega järgmise jaotise käsud.
+seejärel uus agendiseanss. Codex/Gemini: sama väärtusega järgmise jaotise käsud.
 Ettepanekute tööriistad vajavad agendikoodi (superadmin või agendi õigusega admin,
 `/admin/agents`); kirjanduskogu
 tööriistu ilma oma Zotero indeksita ei teki.

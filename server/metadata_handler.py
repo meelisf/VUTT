@@ -24,7 +24,7 @@ _OG_SITE_NAME = f'<meta property="og:site_name" content="{SITE_NAME}">'
 # og:image jagamispilt: ilma selleta näitavad sotsiaalmeedia/vestlusrakendused
 # linki pildita kaardina. Teose lehel kasutatakse dashboard'i stiilis 1200×630
 # jagamispilti (/api/images/{id}/_og), mujal staatilist vutt-og.png pilti.
-_OG_IMAGE_URL = f"{SITE_URL}/vutt-og.png"
+_OG_IMAGE_URL = f"{SITE_URL}/vutt-og.png?v=2"
 _OG_IMAGE_STATIC = (
     f'<meta property="og:image" content="{_OG_IMAGE_URL}">\n'
     '    <meta property="og:image:type" content="image/png">\n'

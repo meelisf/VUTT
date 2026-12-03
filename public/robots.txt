@@ -12,6 +12,8 @@ Disallow: /admin
 Disallow: /review
 Disallow: /statistics
 Disallow: /api/
+# Teose jagamispilt (og:image) peab Google'ile kättesaadav olema
+Allow: /api/images/*/_og
 Disallow: /meili/
 
 # --- AI training / ingestion opt-out (review quarterly) ---

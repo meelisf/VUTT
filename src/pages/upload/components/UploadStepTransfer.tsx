@@ -131,7 +131,7 @@ const UploadStepTransfer: React.FC<UploadStepTransferProps> = ({
         <div className="flex items-center gap-3">
           <Loader2 size={20} className="animate-spin text-primary-600 shrink-0" />
           <p className="text-sm font-medium text-gray-800">
-            {multiTotalNum > 1
+            {sending && multiTotalNum > 1
               ? t('step2.uploadingMulti')
                   .replace('{{current}}', String(multiCurrentNum))
                   .replace('{{total}}', String(multiTotalNum))
@@ -144,7 +144,12 @@ const UploadStepTransfer: React.FC<UploadStepTransferProps> = ({
         </div>
 
         {/* Saatmise faas: lehelt lahkumine KATKESTAB — teistsugune teade kui hiljem */}
-        {sending ? (
+        {sending && multiTotalNum > 1 ? (
+          <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg text-sm text-amber-800 flex items-start gap-2">
+            <AlertTriangle size={16} className="shrink-0 mt-0.5" />
+            <span>{t('step2.multipleImagesNote')}</span>
+          </div>
+        ) : sending ? (
           <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg text-sm text-amber-800 flex items-start gap-2">
             <AlertTriangle size={16} className="shrink-0 mt-0.5" />
             <span>
@@ -152,11 +157,6 @@ const UploadStepTransfer: React.FC<UploadStepTransferProps> = ({
                 ? t('step2.sendingNote', { time: sendEta })
                 : t('step2.sendingNoteNoEta')}
             </span>
-          </div>
-        ) : multiTotalNum > 1 ? (
-          <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg text-sm text-amber-800 flex items-start gap-2">
-            <AlertTriangle size={16} className="shrink-0 mt-0.5" />
-            <span>{t('step2.multipleImagesNote')}</span>
           </div>
         ) : (
           <div className="p-3 bg-blue-50 border border-blue-200 rounded-lg text-sm text-blue-800 flex items-start gap-2">
@@ -182,7 +182,7 @@ const UploadStepTransfer: React.FC<UploadStepTransferProps> = ({
         )}
 
         {/* Multi-image progress bar */}
-        {multiTotalNum > 1 && (
+        {sending && multiTotalNum > 1 && (
           <ProgressBar percent={Math.round(((multiCurrentNum - 1) / multiTotalNum) * 100)} />
         )}
 

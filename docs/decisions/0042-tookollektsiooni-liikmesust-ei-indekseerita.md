@@ -108,3 +108,7 @@ MCP lisab liikmed filtrisse `work_id IN [...]` teiste filtrite kõrvale —
 indeksit ei muudeta. Tühi loend = null tulemust, Meili-päringut ei tehta.
 Kasutajapõhine MCP (kogu `viewer`/`manager` õigused) on mõttekas alles siis, kui
 ka võti muutub kasutajapõhiseks; siis on see eraldi projekt.
+
+**Täiendus 2026-11-30 (ADR 0090):** serveri võtmeta (ka välise kasutaja avaliku
+tenant-tokeniga) on MCP-kutsuja anonüümne — näeb avalikke kogusid ja neist avalikke
+teoseid, nagu sisselogimata veebikasutaja; mitte-avalik kogu → 404. Varem 401.
