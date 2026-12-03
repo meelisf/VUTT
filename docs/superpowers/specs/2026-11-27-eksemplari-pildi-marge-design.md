@@ -1,6 +1,6 @@
 # Eksemplari pildi märge ja piltide haldus — disain
 
-**Seis:** disain, kasutaja kinnitas 2026-11-27 (teise agendi ülevaatus sisse viidud).
+**Seis:** teostatud — 1. osa PR #899 + #900 (2026-12-03), 2. osa 2026-12-03. Disain kinnitatud 2026-11-27.
 **Seotud:** ADR 0079 (eksemplari pildid), ADR 0076 (eksemplari kiht), spets
 `2026-11-10-eksemplari-leht-design.md`, ADR 0053 (lehe kommentaarid lehe luku all).
 
