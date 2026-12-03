@@ -12,8 +12,8 @@
  */
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { X } from 'lucide-react';
-import { CommentIcon, NotesIcon } from '../icons';
+import { Trash2, X } from 'lucide-react';
+import { CommentIcon, EditIcon, NotesIcon } from '../icons';
 import type { Annotation } from '../../types';
 import type { ImageMetaFields } from './imageNoteDraft';
 import type { SeqItem, Sequence } from './exemplarSequences';
@@ -41,11 +41,13 @@ const btnBase = 'text-[11px] px-2 py-0.5 rounded-full border inline-flex items-c
 const btnHas = 'border-amber-300 bg-amber-100 text-amber-900 hover:bg-amber-200';
 const btnEmpty = 'border-gray-300 bg-white text-gray-600 hover:bg-gray-50';
 
+// z-30: vaaturi tööriistariba (ImageViewer) on z-10 ja tuleb DOM-is hiljem — sama kihi korral
+// kattis suumiriba hüpikakna (tootmises leitud 2026-12-03).
 const Popover: React.FC<{ onClose: () => void; children: React.ReactNode }> = ({ onClose, children }) => {
   const { t } = useTranslation(['workspace', 'common']);
   return (
     <div data-testid="item-note-popover" onClick={e => e.stopPropagation()}
-      className="absolute left-0 top-full mt-1 z-10 w-80 max-w-[80vw] rounded-lg border border-gray-200 bg-white shadow-lg p-3 text-sm text-gray-800">
+      className="absolute left-0 top-full mt-1 z-30 w-80 max-w-[80vw] rounded-lg border border-gray-200 bg-white shadow-lg p-3 text-sm text-gray-800">
       <button type="button" onClick={onClose} aria-label={t('common:buttons.close')}
         className="absolute right-1.5 top-1.5 p-0.5 rounded text-gray-400 hover:text-gray-700">
         <X size={14} />
@@ -120,11 +122,12 @@ const ImageNote: React.FC<ImageProps> = ({
   };
   const stopEdit = () => { setBase(null); setFresh(null); };
 
-  const save = async (withBase: ImageMetaFields): Promise<boolean> => {
+  const save = async (withBase: ImageMetaFields, values: ImageMetaFields = draft): Promise<boolean> => {
     setBusy(true);
     try {
-      const r = await onSave(imageId, withBase, draft);
-      if (r.ok) { stopEdit(); return true; }
+      const r = await onSave(imageId, withBase, values);
+      // Märge tühjaks → hüpikaken kinni (tühja „Muuda" vaadet ei jää).
+      if (r.ok) { stopEdit(); if (!values.note.trim()) setOpen(false); return true; }
       if ('error' in r) return false;
       setBase(withBase);
       setFresh(r.fresh);
@@ -163,8 +166,18 @@ const ImageNote: React.FC<ImageProps> = ({
             <div className="pr-4">
               <p className="whitespace-pre-wrap">{note}</p>
               {canEdit && (
-                <button type="button" onClick={startEdit}
-                  className="mt-2 text-sm text-primary-700 hover:text-primary-900">{t('exemplarNote.edit')}</button>
+                // Muuda + kustuta ikoonidena nagu tekstiannotatsioonil (TextAnnotationsPanel).
+                <div className="mt-2 flex justify-end gap-1">
+                  <button type="button" onClick={startEdit} aria-label={t('exemplarNote.edit')} title={t('exemplarNote.edit')}
+                    className="text-gray-400 hover:text-primary-600 p-1 rounded hover:bg-gray-100 transition-colors">
+                    <EditIcon size={14} />
+                  </button>
+                  <button type="button" disabled={busy} aria-label={t('exemplarNote.delete')} title={t('exemplarNote.delete')}
+                    onClick={() => void save({ note, label }, { note: '', label })}
+                    className="text-gray-400 hover:text-red-600 p-1 rounded hover:bg-gray-100 transition-colors disabled:opacity-50">
+                    <Trash2 size={14} />
+                  </button>
+                </div>
               )}
             </div>
           ) : (

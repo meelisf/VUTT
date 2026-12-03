@@ -1042,6 +1042,7 @@
     "dot": "Pildil on märge",
     "pageDot": "Lehel on märkmeid",
     "workspaceTitle": "Eksemplaride märkmed",
-    "openCompare": "Ava kõrvutus"
+    "openCompare": "Ava kõrvutus",
+    "delete": "Kustuta märge"
   }
 }

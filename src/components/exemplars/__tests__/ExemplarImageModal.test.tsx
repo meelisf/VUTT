@@ -45,7 +45,7 @@ describe('ExemplarImageModal — märge (#888)', () => {
   it('tekstikastis nooled ja Escape ei vaheta pilti ega sulge vaaturit', () => {
     const { onIndex, onClose } = renderModal();
     fireEvent.click(screen.getByTestId('item-note-button'));
-    fireEvent.click(screen.getByText('exemplarNote.edit'));
+    fireEvent.click(screen.getByLabelText('exemplarNote.edit'));
     const ta = screen.getByLabelText('exemplarNote.note');
     fireEvent.keyDown(ta, { key: 'ArrowRight' });
     fireEvent.keyDown(ta, { key: 'Escape' });

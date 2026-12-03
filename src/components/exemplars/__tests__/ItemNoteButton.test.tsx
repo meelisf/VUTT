@@ -30,7 +30,8 @@ describe('ItemNoteButton (pilt)', () => {
     expect(b.getAttribute('data-has-note')).toBe('true');
     fireEvent.click(b);
     expect(screen.getByText('Lk 5 puudu')).toBeTruthy();
-    expect(screen.queryByText('exemplarNote.edit')).toBeNull();
+    expect(screen.queryByLabelText('exemplarNote.edit')).toBeNull();
+    expect(screen.queryByLabelText('exemplarNote.delete')).toBeNull();
   });
 
   it('lugejale märketa pildil nuppu pole', () => {
@@ -93,5 +94,36 @@ describe('ItemNoteButton (teose leht)', () => {
     unmount();
     render(<ItemNoteButton kind="page" comments={[]} />);
     expect(screen.queryByTestId('item-note-button')).toBeNull();
+  });
+});
+
+describe('ItemNoteButton — kiht', () => {
+  it('hüpikaken on vaaturi tööriistariba (ImageViewer z-10) kohal', () => {
+    render(<ItemNoteButton {...imageProps({ note: 'x' })} />);
+    fireEvent.click(screen.getByTestId('item-note-button'));
+    // Tootmises leitud: sama z-10 korral jäi suumiriba hüpikakna peale ja kattis sildi välja.
+    expect(screen.getByTestId('item-note-popover').className).toMatch(/\bz-30\b/);
+  });
+});
+
+describe('ItemNoteButton — märke kustutamine', () => {
+  it('märke tühjaks salvestamine sulgeb hüpikakna (tühja „Muuda" vaadet ei jää)', async () => {
+    render(<ItemNoteButton {...imageProps({ note: 'x' })} />);
+    fireEvent.click(screen.getByTestId('item-note-button'));
+    fireEvent.click(screen.getByLabelText('exemplarNote.edit'));
+    fireEvent.change(screen.getByLabelText('exemplarNote.note'), { target: { value: '' } });
+    fireEvent.click(screen.getByText('common:buttons.save'));
+    await waitFor(() => expect(screen.queryByTestId('item-note-popover')).toBeNull());
+  });
+});
+
+describe('ItemNoteButton — kustutusikoon (nagu annotatsioonil)', () => {
+  it('prügikast kustutab märke (silt jääb) ja sulgeb hüpikakna', async () => {
+    const p = imageProps({ note: 'x', label: 'L' });
+    render(<ItemNoteButton {...p} />);
+    fireEvent.click(screen.getByTestId('item-note-button'));
+    fireEvent.click(screen.getByLabelText('exemplarNote.delete'));
+    await waitFor(() => expect(p.onSave).toHaveBeenCalledWith('a', { note: 'x', label: 'L' }, { note: '', label: 'L' }));
+    await waitFor(() => expect(screen.queryByTestId('item-note-popover')).toBeNull());
   });
 });
