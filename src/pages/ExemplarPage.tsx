@@ -410,7 +410,7 @@ const ExemplarPage: React.FC = () => {
   const setTab = useCallback((tab: 'images' | 'paper' | null) => {
     setSearchParams(prev => {
       const next = new URLSearchParams(prev);
-      if (tab && tab !== 'images') next.set('tab', tab); else next.delete('tab');
+      if (tab) next.set('tab', tab); else next.delete('tab');
       return next;
     }, { replace: true });
   }, [setSearchParams]);

@@ -214,3 +214,23 @@ def test_jaansoni_lisatekst_ei_tekita_vastuolu():
     assert pi.match_exemplar(_rec(jaanson="912"), _row(jaanson="912."), _vutt(ex))["status"] == "valmis"
     ex2 = {**EX, "source": {"kind": "jaanson", "ref": "Jaanson 935"}}
     assert pi.match_exemplar(_rec(jaanson="935"), _row(jaanson="935 DSpace: 10062/1"), _vutt(ex2))["status"] == "valmis"
+
+
+def test_sama_hoidjaga_eksemplar_olemas_kahtlane():
+    # Ülevaatus I2: TLÜAR/TÜM eksemplar ilma kohaviidata VUTT-is → mitte „eksemplar puudub" (topeltide oht).
+    m = pi.match_exemplar(_rec(), _row(), _vutt({"id": "e5eeee", "holder": "Tartu TÜR"}))
+    assert m["status"] == "kahtlane" and m["reason"].startswith("sama hoidjaga eksemplar olemas")
+    m2 = pi.match_exemplar(_rec(), _row(), _vutt({"id": "e6ffff", "holder": "Tartu TÜR", "shelfmark": "Best. 957"}))
+    assert m2["status"] == "kahtlane" and "Best. 957" in m2["reason"]
+
+
+def test_kaks_paberikirjet_samale_eksemplarile_kahtlane():
+    # Ülevaatus I3: paber 506 ja 611 — sama kohaviit, TÜR-is kaks füüsilist eksemplari.
+    results = [
+        {"row": _row(506), "rec": _rec(506), "match": {"status": "valmis", "eid": "e1aaaa", "reason": None}},
+        {"row": _row(611), "rec": _rec(611, vms=[]), "match": {"status": "valmis", "eid": "e1aaaa", "reason": None}},
+        {"row": _row(7, work_id="muu"), "rec": _rec(7), "match": {"status": "valmis", "eid": "e1aaaa", "reason": None}},
+    ]
+    pi.flag_shared_exemplars(results)
+    assert [r["match"]["status"] for r in results] == ["kahtlane", "kahtlane", "valmis"]
+    assert results[0]["match"]["reason"] == "mitu paber.ut.ee kirjet samale eksemplarile"

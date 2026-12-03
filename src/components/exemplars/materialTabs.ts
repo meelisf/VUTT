@@ -25,7 +25,10 @@ export function decideMaterialTabs(i: TabInput): TabDecision {
   if (hasImages) tabs.push('images');
   if (hasPaper) tabs.push('paper');
   let active: MaterialTab = 'images';
-  if (i.tabParam === 'paper' && hasPaper) active = 'paper';
+  // Selgesõnaline ?tab=images: toimetaja materjalita, vaatlustega eksemplaril avaneks muidu
+  // vaikimisi paber ja piltide lisamine poleks kättesaadav (ülevaatus I1).
+  if (i.tabParam === 'images' && hasImages) active = 'images';
+  else if (i.tabParam === 'paper' && hasPaper) active = 'paper';
   else if (!hasImages || (i.materialCount === 0 && hasPaper && i.observationCount > 0)) active = 'paper';
   return { tabs, active, dropParam: i.tabParam === 'paper' && !hasPaper };
 }

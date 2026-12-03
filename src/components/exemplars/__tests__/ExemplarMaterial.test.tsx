@@ -242,6 +242,8 @@ describe('ExemplarMaterial — vahekaart „Paber" (#696)', () => {
     render(<MemoryRouter><ExemplarMaterial {...props({ canEdit: true, onTab })} /></MemoryRouter>);
     fireEvent.click(screen.getByText('exemplarPaper.tabPaper:{"count":0}'));
     expect(onTab).toHaveBeenCalledWith('paper');
+    fireEvent.click(screen.getByText('exemplarPaper.tabImages:{"count":0}'));
+    expect(onTab).toHaveBeenLastCalledWith('images');
   });
 
   it('lugeja, pilte ega vaatlusi pole → kaarti pole', () => {

@@ -168,7 +168,27 @@ def match_exemplar(rec: dict, row: dict, vutt: dict) -> dict:
                and normalize_shelfmark(x.get("shelfmark") or "")]
     if similar:
         return {"status": "kahtlane", "eid": None, "reason": f"kohaviit sarnane: {similar[0].get('shelfmark')}"}
+    if same_holder:
+        # Sama hoidja eksemplar on olemas (kohaviit puudub või teisel kujul, nt EAA.957.2.438 vs
+        # Best. 957, Verz. 2, Nr. 438) - inimene otsustab, muidu tekiks topelteksemplar (ülevaatus I2).
+        shown = ", ".join(x.get("shelfmark") or "—" for x in same_holder)
+        return {"status": "kahtlane", "eid": None, "reason": f"sama hoidjaga eksemplar olemas: {shown}"}
     return {"status": "eksemplar_puudub", "eid": None, "reason": None}
+
+
+def flag_shared_exemplars(results: list[dict]) -> None:
+    """Mitu paber.ut.ee kirjet samale VUTT-i eksemplarile (sama kohaviit, eri füüsilised eksemplarid,
+    nt paber 506/611) - kõik kahtlaseks; kohaviida vaste üksi ei ole tõend (ülevaatus I3)."""
+    groups: dict = {}
+    for r in results:
+        m = r.get("match")
+        if m and m["status"] == "valmis":
+            groups.setdefault((r["row"].get("work_id"), m["eid"]), []).append(r)
+    for rows in groups.values():
+        if len(rows) > 1:
+            for r in rows:
+                r["match"] = {"status": "kahtlane", "eid": None,
+                              "reason": "mitu paber.ut.ee kirjet samale eksemplarile"}
 
 
 # ── tabelid ──────────────────────────────────────────────────────────────────
@@ -256,6 +276,7 @@ def run(andmed: str, valjund: str, *, fetch_exemplars: Callable[[str], dict],
             if pause:
                 time.sleep(pause)
         results.append({"row": row, "rec": rec, "match": match})
+    flag_shared_exemplars(results)
     tables = build_tables(results)
     os.makedirs(valjund, exist_ok=True)
     for name, data in tables.items():

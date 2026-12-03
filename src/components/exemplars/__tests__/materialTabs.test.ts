@@ -27,4 +27,9 @@ describe('decideMaterialTabs (#696)', () => {
   it('?tab=paper ja vaatlused olemas → paber', () => {
     expect(decideMaterialTabs({ ...base, materialCount: 5, observationCount: 3, tabParam: 'paper' }).active).toBe('paper');
   });
+  it('toimetaja, materjalita, vaatlustega: ?tab=images avab pildid (ülevaatus I1)', () => {
+    const d = decideMaterialTabs({ ...base, canEdit: true, observationCount: 2, tabParam: 'images' });
+    expect(d.active).toBe('images');
+    expect(decideMaterialTabs({ ...base, canEdit: true, observationCount: 2 }).active).toBe('paper');
+  });
 });

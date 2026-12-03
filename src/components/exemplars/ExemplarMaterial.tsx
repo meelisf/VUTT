@@ -279,7 +279,7 @@ const ExemplarMaterial: React.FC<ExemplarMaterialProps> = ({
         <div role="tablist" className="flex gap-4 px-4 sm:px-5 border-b border-gray-200 text-sm">
           {tabsDecision.tabs.map(tab => (
             <button key={tab} type="button" role="tab" aria-selected={activeTab === tab}
-              onClick={() => onTab?.(tab === 'images' ? null : tab)}
+              onClick={() => onTab?.(tab)}
               className={`py-2 -mb-px inline-flex items-center gap-1 border-b-2 ${activeTab === tab
                 ? 'border-primary-600 font-semibold text-gray-900' : 'border-transparent text-gray-500 hover:text-gray-800'}`}>
               {tab === 'paper' && <WatermarkIcon size={14} />}
