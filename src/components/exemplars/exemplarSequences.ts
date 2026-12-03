@@ -138,13 +138,14 @@ export function unassignedPages(workId: string, data: WorkExemplarsResponse): Se
     .map(p => p.item);
 }
 
-/** Vaikimisi valik: esimene piltidega eksemplar → alus → PAGES_KEY (kui lehti on) → esimene eksemplar → null. */
+/** Vaikimisi valik: alus → esimene piltidega eksemplar → PAGES_KEY (kui lehti on) → esimene eksemplar → null. */
 export function defaultSelection(data: WorkExemplarsResponse): string | null {
   const ordered = orderExemplars(data.exemplars);
-  const withImages = ordered.find(x => (data.images?.[x.id]?.count ?? 0) > 0);
-  if (withImages) return withImages.id;
+  // Alus esimesena (2026-12-03): sama, mida töölaud näitab; teised on ühe klõpsu kaugusel.
   const witness = ordered.find(x => x.text_witness);
   if (witness) return witness.id;
+  const withImages = ordered.find(x => (data.images?.[x.id]?.count ?? 0) > 0);
+  if (withImages) return withImages.id;
   if (data.page_count > 0) return PAGES_KEY;
   return ordered[0]?.id ?? null;
 }

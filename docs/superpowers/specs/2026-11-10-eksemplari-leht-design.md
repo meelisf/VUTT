@@ -67,8 +67,10 @@ info paremal" (`paigutus-v5`).
 
 - `/work/:workId/exemplar/:exemplarId?` — olemasolev marsruut, `exemplarId` muutub
   valikuliseks. Spike'i `/work/:id/exemplars/…` ei tule.
-- Ilma id-ta vaikimisi valik: esimene piltidega eksemplar → alus → rida „Teose lehed" →
-  esimene eksemplar.
+- Ilma id-ta vaikimisi valik: alus → esimene piltidega eksemplar → rida „Teose lehed" →
+  esimene eksemplar. (Täiendus 2026-12-03, kasutaja otsus: alus esimesena — „Kõik andmed"
+  töölaualt näitab sama eksemplari, mille lehti töölaud näitab; teised on ühe klõpsu kaugusel.
+  Varem oli piltidega eksemplar enne alust.)
 - Rea „Teose lehed" valik, avatud pilt ja kõrvutuse pooled on URL-is (täpne kuju ehitajal;
   praegused `?image=` ja `?compare=` on eeskuju). Põhjus: jagatav link, ja paberi töös
   lisandub samasse skeemi vaatlus („seotud vesimärk" vajab linki konkreetse vaatluseni).

@@ -122,14 +122,22 @@ describe('ExemplarPage', () => {
     expect(within(material).getAllByTestId('material-thumb')).toHaveLength(25);
   });
 
+  it('id-ta URL → alus ka siis, kui teisel eksemplaril on pildid (2026-12-03)', async () => {
+    getWorkExemplars.mockResolvedValue(resp({
+      exemplars: [{ id: 'a1', holder: 'TÜR', text_witness: true }, { id: 'b2', holder: 'UUB' }],
+      images: { b2: { count: 6, preview: [] } },
+    }));
+    renderAt('/work/w1/exemplar');
+    await waitFor(() => expect(screen.getByTestId('loc').textContent).toBe('/work/w1/exemplar/a1'));
+  });
+
   it('3. piltidega eksemplar: 6 kaarti, paarimärk kehtival paaril, rippuval mitte', async () => {
     getWorkExemplars.mockResolvedValue(resp({
       exemplars: [{ id: 'a1', holder: 'TÜR', text_witness: true }, { id: 'b2', holder: 'UUB' }],
       images: { b2: { count: 6, preview: [] } },
     }));
     fetchExemplarImages.mockResolvedValue(manifest);
-    renderAt('/work/w1/exemplar');
-    await waitFor(() => expect(screen.getByTestId('loc').textContent).toBe('/work/w1/exemplar/b2'));
+    renderAt('/work/w1/exemplar/b2');
     const material = await screen.findByTestId('exemplar-material');
     await waitFor(() => expect(within(material).getAllByTestId('material-thumb')).toHaveLength(6));
     const badges = within(material).getAllByTestId('pair-badge');
