@@ -1024,7 +1024,9 @@
     "witnessIs": "alus: {{name}}",
     "witnessUnset": "alus märkimata",
     "unknownOrigin": "päritolu teadmata",
-    "noMaterial": "pilte ei ole"
+    "noMaterial": "pilte ei ole",
+    "realign": "Joonda uuesti",
+    "ctrlHint": "Ctrl + lohista / ratas: liigub ja suureneb ainult see pool"
   },
   "exemplarNote": {
     "add": "Lisa märge",

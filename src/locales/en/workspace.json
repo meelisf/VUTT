@@ -1024,7 +1024,9 @@
     "witnessIs": "source: {{name}}",
     "witnessUnset": "source not marked",
     "unknownOrigin": "origin unknown",
-    "noMaterial": "no images"
+    "noMaterial": "no images",
+    "realign": "Realign",
+    "ctrlHint": "Ctrl + drag / wheel: move and zoom only this side"
   },
   "exemplarNote": {
     "add": "Add note",
