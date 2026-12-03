@@ -92,9 +92,8 @@ def test_admin_sees_full_prosopography_path_diff(client, login, backend_env, mon
         "original_path": "secret-work", "file_name": "page1.txt",
         "mode": "version", "comment_id": "c1", "commit_hash": "deadbeef",
     }),
-    ("/git-restore", {
-        "original_path": "secret-work", "file_name": "page1.txt", "commit_hash": "deadbeef",
-    }),
+    # /git-restore on admini toiming — toimetaja keeld tuleb rollist,
+    # valvur: test_git_restore_endpoint.test_toimetaja_ei_saa_versiooni_taastada
 ])
 def test_editor_cannot_read_or_restore_restricted_work(
     client, login, restricted_work_env, path, body
