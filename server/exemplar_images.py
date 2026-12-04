@@ -27,6 +27,9 @@ logger = get_logger(__name__)
 ID_RE = re.compile(r"^[a-z0-9]{6}$")
 EXEMPLARS_DIRNAME = "_exemplars"
 MANIFEST_NAME = "images.json"
+# Gitis hoitavad failid eksemplari kaustas: piltide manifest ja vaatlused (ADR 0091).
+OBSERVATIONS_NAME = "observations.json"
+GIT_TRACKED_NAMES = (MANIFEST_NAME, OBSERVATIONS_NAME)
 SERVER_FIELDS = ("import_id", "added_by", "at")
 # Impordipildil on `source`-ist muudetav ainult litsents: viide originaalile ei tohi kaduda.
 IMPORT_IMMUTABLE_SOURCE = True
@@ -542,12 +545,12 @@ def original_path(work_dir: str, eid: str, image_id: str) -> tuple[Optional[str]
 # ── Eksemplari ja teose kustutus/taastamine (ADR 0079 tagajärjed) ───────────
 
 def _non_git_files(ex_dir: str) -> list[str]:
-    """Gitist väljas olevad failid: kõik peale manifesti ja impordi staging'u."""
+    """Gitist väljas olevad failid: kõik peale gitis hoitavate (manifest, vaatlused) ja impordi staging'u."""
     out = []
     for root, dirs, files in os.walk(ex_dir):
         dirs[:] = [x for x in dirs if not (root == ex_dir and x == "_imports")]
         out.extend(os.path.join(root, f) for f in files
-                   if not (root == ex_dir and f == MANIFEST_NAME))
+                   if not (root == ex_dir and f in GIT_TRACKED_NAMES))
     return out
 
 
@@ -575,15 +578,17 @@ def remove_exemplar_images_locked(work_dir: str, eid: str, work_id: str, usernam
     lugejad ignoreerivad. Pooleli import katkeb oma protokolli 1. sammus."""
     from .git_ops import delete_file_from_git
     d = exemplar_dir(work_dir, eid)
-    path = os.path.join(d, MANIFEST_NAME)
     if not os.path.isdir(d):
         return
     trash_exemplar_files(work_dir, eid, work_id)
-    if os.path.exists(path):
-        if not delete_file_from_git(path, f"Eksemplar: kustuta pildid [{eid}]", username):
-            logger.warning("Eksemplari %s manifesti ei saanud gitist eemaldada", eid)
-            with contextlib.suppress(OSError):
-                os.remove(path)
+    # Gitis hoitavad failid (piltide manifest, vaatlused — ADR 0091) eemaldatakse gitist.
+    for name, msg in ((MANIFEST_NAME, "pildid"), (OBSERVATIONS_NAME, "vaatlused")):
+        path = os.path.join(d, name)
+        if os.path.exists(path):
+            if not delete_file_from_git(path, f"Eksemplar: kustuta {msg} [{eid}]", username):
+                logger.warning("Eksemplari %s faili %s ei saanud gitist eemaldada", eid, name)
+                with contextlib.suppress(OSError):
+                    os.remove(path)
     # Tühjad kaustad ära; `_imports/` jääb, kuni import selle ise koristab.
     for sub in (os.path.join(d, "_thumbs"), d, os.path.dirname(d)):
         with contextlib.suppress(OSError):

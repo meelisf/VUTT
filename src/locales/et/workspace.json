@@ -1049,5 +1049,32 @@
     "workspaceTitle": "Eksemplaride märkmed",
     "openCompare": "Ava kõrvutus",
     "delete": "Kustuta märge"
+  },
+  "exemplarPaper": {
+    "tabImages": "Pildid ({{count}})",
+    "tabPaper": "Paber ({{count}})",
+    "empty": "Vaatlusi pole",
+    "loadError": "Vaatluste laadimine ebaõnnestus",
+    "kind": {
+      "watermark": "vesimärk",
+      "unmarked": "vesimärgita paber"
+    },
+    "locus": "Asukoht",
+    "text": "Tekst",
+    "placement": "Paigutus",
+    "comment": "Kommentaar",
+    "paper": "Paber",
+    "source": "paber.ut.ee {{ref}}",
+    "mouldSuffix": "sõel",
+    "paperField": {
+      "type": "Paberi tüüp",
+      "quality": "Kvaliteet",
+      "mould": "Paberisõel",
+      "edge": "Äär",
+      "sheet_size": "Poogna suurus",
+      "chain_lines": "Aheljooned",
+      "laid_lines": "Ribijooned",
+      "characterization": "Iseloomustus"
+    }
   }
 }

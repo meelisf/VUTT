@@ -53,6 +53,7 @@ Ikoonid imporditi igas komponendis otse `lucide-react`-ist, nii et ükski koht e
 | Lehe poolitus | `SplitIcon` | `Columns2` |
 | Pööra vasakule / paremale | `RotateLeftIcon` / `RotateRightIcon` | `RotateCcw` / `RotateCw` |
 | Eksemplaride kõrvutus | `CompareIcon` | `GalleryHorizontal` |
+| Vesimärk / paber (vaatlused, ADR 0091) | `WatermarkIcon` | `Stamp` |
 | Taasta (prügikastist, ajaloost, originaal) | `RestoreIcon` | `ArchiveRestore` |
 | Lähtesta vaikeväärtustele | `ResetIcon` | `ListRestart` |
 | Võta tagasi (viimane toiming) | `UndoIcon` | `Undo2` |

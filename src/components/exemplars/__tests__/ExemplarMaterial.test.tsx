@@ -10,7 +10,11 @@ vi.mock('react-i18next', () => ({
 }));
 const notify = vi.hoisted(() => vi.fn());
 vi.mock('../../../contexts/FeedbackContext', () => ({ useNotify: () => notify, useConfirm: () => async () => true }));
-const svc = vi.hoisted(() => ({ fetch: vi.fn(), patch: vi.fn(), del: vi.fn() }));
+const svc = vi.hoisted(() => ({ fetch: vi.fn(), patch: vi.fn(), del: vi.fn(), obs: vi.fn() }));
+vi.mock('../../../services/exemplarObservationsService', async (orig) => ({
+  ...(await orig<typeof import('../../../services/exemplarObservationsService')>()),
+  fetchObservations: (...a: unknown[]) => svc.obs(...a),
+}));
 vi.mock('../../../services/exemplarImagesService', async (orig) => ({
   ...(await orig<typeof import('../../../services/exemplarImagesService')>()),
   fetchExemplarImages: (...a: unknown[]) => svc.fetch(...a),
@@ -214,5 +218,36 @@ describe('ExemplarMaterial — piltide haldus valikurežiimis (#888, 2. osa)', (
     fireEvent.click(screen.getByLabelText('exemplarImages.manage.clearSelection'));
     fireEvent.click(thumb('b'));
     expect(screen.queryByTestId('image-delete-go')).toBeNull();
+  });
+});
+
+describe('ExemplarMaterial — vahekaart „Paber" (#696)', () => {
+  const OBS = { revision: 1, observations: [{ id: 'o1', kind: 'watermark' as const, description: 'kroon', source: { kind: 'paber' as const, ref: '7/3', db_id: 85 } }] };
+  const props = (over: Record<string, unknown> = {}) => ({
+    workId: 'w1', selected: 'e1', data, manifest: { revision: 0, imports: {}, images: [] }, canEdit: false,
+    canCompare: false, imageToken: null, authToken: null, onOpen: () => {}, onCompare: () => {},
+    onManifest: () => {}, onImported: () => {}, observationCount: 0, tabParam: null, onTab: vi.fn(), ...over,
+  });
+
+  it('lugeja, pilte pole, vaatlusi on → kaart nähtav, Paber aktiivne, Pildid vahekaarti pole', async () => {
+    svc.obs.mockResolvedValue(OBS);
+    render(<MemoryRouter><ExemplarMaterial {...props({ observationCount: 1 })} /></MemoryRouter>);
+    expect(screen.getByTestId('exemplar-material')).toBeTruthy();
+    expect(screen.queryByText('exemplarPaper.tabImages:{"count":0}')).toBeNull();
+    expect(await screen.findByText('kroon')).toBeTruthy();
+  });
+
+  it('toimetaja: mõlemad vahekaardid, klõps Paber kutsub onTab', () => {
+    const onTab = vi.fn();
+    render(<MemoryRouter><ExemplarMaterial {...props({ canEdit: true, onTab })} /></MemoryRouter>);
+    fireEvent.click(screen.getByText('exemplarPaper.tabPaper:{"count":0}'));
+    expect(onTab).toHaveBeenCalledWith('paper');
+    fireEvent.click(screen.getByText('exemplarPaper.tabImages:{"count":0}'));
+    expect(onTab).toHaveBeenLastCalledWith('images');
+  });
+
+  it('lugeja, pilte ega vaatlusi pole → kaarti pole', () => {
+    const { container } = render(<MemoryRouter><ExemplarMaterial {...props()} /></MemoryRouter>);
+    expect(container.firstChild).toBeNull();
   });
 });

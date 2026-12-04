@@ -353,6 +353,13 @@ vastastikune ühe range `bulk_update_works(all_or_nothing=True)` partiiga — ü
 mitte midagi. Praegu ainult `isVersionOf`. Tühi = võtme puudumine; `label` ei ole tõeallikas.
 Teose kustutus koristab seosed `metadata_lock`-i all enne kausta eemaldamist.
 
+**Vesimärgi vaatlused (ADR 0091)** — `_exemplars/{eid}/observations.json` on GITIS hoitav fail
+(nagu `images.json`; eksemplari kustutus eemaldab mõlemad gitist, `GIT_TRACKED_NAMES`). Kirjutus AINULT
+`server/exemplar_observations.py` kaudu `exemplar_locks` all; import on korduskindel allika identiteedi
+(`source.kind`, `source.db_id`) järgi ja olemasolevat vaatlust EI muuda; commit `rollback_on_error=True`.
+Import kirjutab ainult olemasolevatesse eksemplaridesse (`scripts/paber_import.py`, karm sobitus) —
+eksemplare import ei loo. Paberiandmed on vaatlusel, mitte eksemplaril. Leheviiteid (`pages`) veel ei ole.
+
 **Eksemplari leht (ADR 0079 p 3 täiendus, spets `2026-11-10-eksemplari-leht-design.md`)** —
 `/work/:id/exemplar/:eid?` (`:eid` = id või `pages`). Eksemplari kirje toimetamine käib AINULT
 `ExemplarList`-is (vormi loogika `exemplarDraft.ts`); metaandmete modaalis on ainult viiterida.

@@ -13,6 +13,7 @@ from ..utils import find_directory_by_id
 from ..work_sets_access import load_work_metadata_by_id
 from .. import work_exemplars as we
 from ..exemplar_images import image_previews
+from ..exemplar_observations import observation_counts
 from ..meili_doc import enumerate_page_images
 from .. import exemplar_proposals as epp
 from ..rate_limit import check_rate_limit, get_client_ip
@@ -62,6 +63,8 @@ def _exemplars_view(work_id: str, path: str, meta: dict, user) -> dict:
         "convolutes": we.resolve_convolutes(work_id, meta, user),
         # Eksemplari pildid (ADR 0079): kaardi pildiriba ilma eksemplari kohta eraldi päringuta.
         "images": image_previews(path, [x.get("id") for x in exemplars]),
+        # Vaatlused (#696, ADR 0091): arv eksemplari kohta, ainult vaatlustega eksemplarid.
+        "observations": observation_counts(path, [x.get("id") for x in exemplars]),
         # Pooleli lehestiku asendus (ADR 0089 p 6): „Lõpeta" nupp märgi põhjal.
         "replace_pending": _replace_pending(path),
     }

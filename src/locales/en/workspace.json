@@ -1049,5 +1049,32 @@
     "workspaceTitle": "Exemplar notes",
     "openCompare": "Open comparison",
     "delete": "Delete note"
+  },
+  "exemplarPaper": {
+    "tabImages": "Images ({{count}})",
+    "tabPaper": "Paper ({{count}})",
+    "empty": "No observations",
+    "loadError": "Could not load observations",
+    "kind": {
+      "watermark": "watermark",
+      "unmarked": "unmarked paper"
+    },
+    "locus": "Location",
+    "text": "Text",
+    "placement": "Placement",
+    "comment": "Comment",
+    "paper": "Paper",
+    "source": "paber.ut.ee {{ref}}",
+    "mouldSuffix": "mould",
+    "paperField": {
+      "type": "Paper type",
+      "quality": "Quality",
+      "mould": "Mould",
+      "edge": "Edge",
+      "sheet_size": "Sheet size",
+      "chain_lines": "Chain lines",
+      "laid_lines": "Laid lines",
+      "characterization": "Characterization"
+    }
   }
 }
