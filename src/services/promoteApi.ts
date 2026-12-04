@@ -23,11 +23,15 @@ export interface PromotePreview {
   images: number;
   witness: string | null;
   parts: number;
+  /** Märkusega lähtepildid (#888): vahetus eemaldab need, märge jääb ainult gitti. */
+  noted?: string[];
 }
 
 export interface PromoteConfirmBody {
   unknown_target: string | null;
   confirmed_edited: Record<string, string>;
+  /** Kinnitatud märkusega lähtepildid (= eelvaate `noted`). */
+  confirmed_noted?: string[];
 }
 
 /** Lõpetamise tulemus: `restored` = vana lehestik taastati (vahetust EI toimunud). */
@@ -61,4 +65,6 @@ export async function finishReplace(workId: string, uploadId: string, token: str
 }
 
 /** Asenduse/alguse 409, millele saab vastata uue kinnitusega (detail.detail = värske eelvaade). */
-export const PROMOTE_RECONFIRM_CODES = ['edited_pages_changed', 'origins_changed', 'target_missing'] as const;
+export const PROMOTE_RECONFIRM_CODES = [
+  'edited_pages_changed', 'origins_changed', 'target_missing', 'noted_images_changed',
+] as const;

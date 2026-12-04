@@ -1,23 +1,15 @@
 """Päris API vastu. EI jookse vaikimisi (pytest.ini: addopts = -m "not live").
 
-Käivitamine:
-    VUTT_MEILI_SEARCH_KEY=<võti> .venv/bin/pytest mcp/tests/test_live_smoke.py -m live -v
+Käivitamine (võtmeta = anonüümne režiim, avalik korpus; võtmega = admini vaade):
+    .venv/bin/pytest mcp/tests/test_live_smoke.py -m live -v
 """
-import os
-
 import pytest
 
 from vutt_mcp.client import VuttClient
 from vutt_mcp.config import load_settings
 from vutt_mcp.server import build_server
 
-pytestmark = [
-    pytest.mark.live,
-    pytest.mark.skipif(
-        not os.getenv("VUTT_MEILI_SEARCH_KEY"),
-        reason="VUTT_MEILI_SEARCH_KEY puudub",
-    ),
-]
+pytestmark = [pytest.mark.live]
 
 
 @pytest.fixture

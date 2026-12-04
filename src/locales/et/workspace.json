@@ -840,20 +840,9 @@
       "uploadRef": "Allikas (vabatekst või URL)",
       "dropHint": "Lohista JPEG-, PNG- või TIFF-failid siia (kuni 100 MB faili kohta).",
       "sourceKind": "Allika liik",
-      "sourceRef": "Allikas",
-      "license": "Litsents",
-      "label": "Silt",
-      "page": "Tunnistaja leht (tüvi)",
-      "moveUp": "Liiguta üles",
-      "moveDown": "Liiguta alla",
-      "delete": "Kustuta pilt",
-      "deleteConfirm": "Kas kustutada see pilt? Fail läheb prügikasti.",
-      "save": "Salvesta muudatused",
-      "saved": "Pildid salvestatud",
       "conflict": "Pildiloendit on vahepeal muudetud. Laadisin praeguse seisu; sinu muudatused on alles, kontrolli ja salvesta uuesti.",
       "notCommitted": "Salvestatud, aga versiooniajalukku kirjutamine ebaõnnestus.",
       "error": "Salvestamine ebaõnnestus.",
-      "importOnlyLicense": "ADA-st imporditud pildi allikat muuta ei saa, ainult litsentsi.",
       "kinds": {
         "photo": "Foto",
         "url": "Veebiallikas",
@@ -880,6 +869,21 @@
         "aborted": "Katkestatud",
         "error": "Viga"
       }
+    },
+    "manage": {
+      "addTitle": "Lisa pilte",
+      "select": "Vali",
+      "selectDone": "Valmis",
+      "selected": "{{count}} valitud",
+      "clearSelection": "Tühista valik",
+      "moveLabel": "pildi järele",
+      "anchorInSelection": "Sihtpilt on valikus; ploki lõppu viimiseks kasuta {{end}}.",
+      "changedSummary": "{{count}} pildi asukoht erineb salvestatud järjekorrast",
+      "deleteConfirm": "Kustutada {{count}} pilti? Failid liiguvad prügikasti.",
+      "deleteDone": "Kustutatud {{count}} pilti",
+      "deletePartial": "Kustutati {{done}} pilti, {{left}} jäi kustutamata: {{error}}",
+      "orderSaved": "Järjekord salvestatud",
+      "orderConflict": "Piltide loendit muudeti vahepeal. Järjekorda kohandati — kontrolli ja salvesta uuesti."
     }
   },
   "exemplars": {
@@ -970,7 +974,6 @@
     "showAll": "Näita kõiki",
     "more": "… {{count}} veel",
     "noImages": "Pilte ei ole.",
-    "editImages": "Muuda pilte",
     "ownPages": "Teose lehed",
     "ownImages": "Pildid",
     "pageLabel": "lk {{n}}",
@@ -996,7 +999,8 @@
       "start": "Alusta",
       "confirm": "Kinnita",
       "changed": "Teose lehed muutusid vahepeal — vaata uus seis üle ja kinnita uuesti.",
-      "failed": "Toiming ebaõnnestus."
+      "failed": "Toiming ebaõnnestus.",
+      "notedWarning": "{{count}} pildil on märge; need jäävad ainult ajalukku"
     },
     "replacePending": {
       "text": "Selle teose lehestiku asendus jäi pooleli. Teos on lukus, kuni asendus lõpetatakse.",
@@ -1023,6 +1027,54 @@
     "witnessIs": "alus: {{name}}",
     "witnessUnset": "alus märkimata",
     "unknownOrigin": "päritolu teadmata",
-    "noMaterial": "pilte ei ole"
+    "noMaterial": "pilte ei ole",
+    "realign": "Joonda uuesti",
+    "ctrlHint": "Ctrl + lohista / ratas: liigub ja suureneb ainult see pool"
+  },
+  "exemplarNote": {
+    "add": "Lisa märge",
+    "has": "Märge",
+    "edit": "Muuda",
+    "label": "Silt",
+    "note": "Märge",
+    "serverNow": "Serveris praegu",
+    "overwrite": "Kirjuta üle",
+    "conflict": "Keegi muutis seda vahepeal — võrdle ja otsusta",
+    "pageComments": "Märkmed ({{count}})",
+    "addOnWorkspace": "Lisa märge töölaual",
+    "saved": "Märge salvestatud",
+    "gone": "Pilti enam ei ole",
+    "dot": "Pildil on märge",
+    "pageDot": "Lehel on märkmeid",
+    "workspaceTitle": "Eksemplaride märkmed",
+    "openCompare": "Ava kõrvutus",
+    "delete": "Kustuta märge"
+  },
+  "exemplarPaper": {
+    "tabImages": "Pildid ({{count}})",
+    "tabPaper": "Paber ({{count}})",
+    "empty": "Vaatlusi pole",
+    "loadError": "Vaatluste laadimine ebaõnnestus",
+    "kind": {
+      "watermark": "vesimärk",
+      "unmarked": "vesimärgita paber"
+    },
+    "locus": "Asukoht",
+    "text": "Tekst",
+    "placement": "Paigutus",
+    "comment": "Kommentaar",
+    "paper": "Paber",
+    "source": "paber.ut.ee {{ref}}",
+    "mouldSuffix": "sõel",
+    "paperField": {
+      "type": "Paberi tüüp",
+      "quality": "Kvaliteet",
+      "mould": "Paberisõel",
+      "edge": "Äär",
+      "sheet_size": "Poogna suurus",
+      "chain_lines": "Aheljooned",
+      "laid_lines": "Ribijooned",
+      "characterization": "Iseloomustus"
+    }
   }
 }

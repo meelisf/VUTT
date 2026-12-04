@@ -64,7 +64,7 @@ def _seadista(tmp_path, monkeypatch, *, n_images=1, page_map=None, origins=None,
     s["promote"] = {"exemplar_id": "nnnnnn", "holder": "TÜR", "shelfmark": None,
                     "source_images": [{"page": n, "image_id": iid} for n, iid in enumerate(ids, 1)],
                     "origins": origins or {STEM: "tttttt"}, "unknown_target": None,
-                    "confirmed_edited": {}, "requested_by": "adm", "at": "2026-11-26T00:00:00+00:00"}
+                    "confirmed_edited": {}, "confirmed_noted": [], "requested_by": "adm", "at": "2026-11-26T00:00:00+00:00"}
     _kirjuta_state(upload_id, s)
     return dict(upload_id=upload_id, work_id=work_id, slug=slug, work_dir=work_dir, data_dir=data_dir,
                 repo=repo, ids=ids)
@@ -355,3 +355,43 @@ def test_confirm_kontrollib_teose_kirjutusoigust(tmp_path, monkeypatch):
     with pytest.raises(HTTPException) as e:
         r.promote_confirm(t["upload_id"], {"unknown_target": None, "confirmed_edited": {}}, {"role": "admin"})
     assert e.value.status_code == 403 and nähtud == [t["work_id"]] and kutsutud == []
+
+
+# ── Märkusega lähtepildid (#888) ──────────────────────────────────────────────
+
+def _lisa_marge(t, image_id, note="Lk 5 puudu"):
+    m = ei.read_manifest(str(t["work_dir"]), "nnnnnn")
+    imgs = [{**i, "note": note} if i["id"] == image_id else i for i in m["images"]]
+    ei.patch_images(str(t["work_dir"]), "nnnnnn", m["revision"], imgs, "t")
+
+
+def test_poolitatud_lahtepilt_osaliselt_valja_ei_ole_hulgas(tmp_path, monkeypatch):
+    # Lähtepilt 1 poolitati kaheks, väljund 2 jäeti impordist välja → pilt säilib ja tema
+    # märge ei nõua kinnitust (ADR 0089 p 6: eemaldatakse ainult täielikult imporditud).
+    t = _seadista(tmp_path, monkeypatch, page_map={"1": [1, 2]})
+    _lisa_marge(t, t["ids"][0])
+    _asenda(t)
+    assert [i["id"] for i in _images(t, "nnnnnn")] == [t["ids"][0]]
+
+
+def test_parast_eelvaadet_lisatud_marge_409_ja_uus_kinnitus(tmp_path, monkeypatch):
+    t = _seadista(tmp_path, monkeypatch)
+    _lisa_marge(t, t["ids"][0])
+    with pytest.raises(HTTPException) as e:
+        _asenda(t)
+    assert e.value.status_code == 409 and e.value.detail["code"] == "noted_images_changed"
+    assert e.value.detail["detail"]["noted"] == [t["ids"][0]]
+    assert (t["work_dir"] / f"{STEM}.txt").read_text(encoding="utf-8") == "vana tekst"
+    assert replace_marker.read_marker(t["slug"]) is None
+    promote.confirm(t["upload_id"], None, {}, [t["ids"][0]])
+    _asenda(t)
+    assert _images(t, "nnnnnn") == []
+
+
+def test_kontroll_ja_eemaldus_sama_loend(tmp_path, monkeypatch):
+    # Üks allikas: kui eemaldatavate loend ütleb „mitte midagi", ei kontrollita ega eemaldata.
+    t = _seadista(tmp_path, monkeypatch)
+    _lisa_marge(t, t["ids"][0])
+    monkeypatch.setattr(promote, "removable_source_ids", lambda state, importable: [])
+    _asenda(t)
+    assert [i["id"] for i in _images(t, "nnnnnn")] == [t["ids"][0]]

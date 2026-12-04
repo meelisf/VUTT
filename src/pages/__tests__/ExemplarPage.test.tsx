@@ -13,8 +13,15 @@ vi.mock('react-i18next', () => ({
 vi.mock('../../components/Header', () => ({ default: () => <div data-testid="header" /> }));
 vi.mock('../../components/ImageViewer', () => ({ default: ({ src }: { src: string }) => <img data-testid="viewer" src={src} /> }));
 vi.mock('../../components/UnsavedChangesDialog', () => ({ default: () => null }));
+const guard = vi.hoisted(() => ({
+  opts: null as null | { isDirty: boolean; onSave: () => Promise<boolean> },
+  runGuarded: null as unknown as ReturnType<typeof vi.fn>,
+}));
 vi.mock('../../hooks/useUnsavedChangesGuard', () => ({
-  useUnsavedChangesGuard: () => ({ dialogProps: { open: false }, runGuarded: (fn: () => void) => fn() }),
+  useUnsavedChangesGuard: (opts: { isDirty: boolean; onSave: () => Promise<boolean> }) => {
+    guard.opts = opts;
+    return { dialogProps: { open: false }, runGuarded: guard.runGuarded };
+  },
 }));
 
 const state = { role: null as string | null };
@@ -42,10 +49,12 @@ vi.mock('../../services/workApi', async (orig) => ({
 }));
 const fetchExemplarImages = vi.fn();
 const patchExemplarImages = vi.fn();
+const fetchExemplarNotes = vi.fn();
 vi.mock('../../services/exemplarImagesService', async (orig) => ({
   ...(await orig<typeof import('../../services/exemplarImagesService')>()),
   fetchExemplarImages: (...a: unknown[]) => fetchExemplarImages(...a),
   patchExemplarImages: (...a: unknown[]) => patchExemplarImages(...a),
+  fetchExemplarNotes: (...a: unknown[]) => fetchExemplarNotes(...a),
 }));
 
 import ExemplarPage from '../ExemplarPage';
@@ -87,6 +96,10 @@ beforeEach(() => {
   getWorkExemplars.mockReset();
   fetchExemplarImages.mockReset();
   fetchExemplarImages.mockResolvedValue({ revision: 0, imports: {}, images: [] });
+  fetchExemplarNotes.mockReset();
+  fetchExemplarNotes.mockResolvedValue({ image_notes: {}, page_comments: {} });
+  patchExemplarImages.mockReset();
+  guard.runGuarded = vi.fn((fn: () => void) => fn());
 });
 
 describe('ExemplarPage', () => {
@@ -109,14 +122,22 @@ describe('ExemplarPage', () => {
     expect(within(material).getAllByTestId('material-thumb')).toHaveLength(25);
   });
 
+  it('id-ta URL → alus ka siis, kui teisel eksemplaril on pildid (2026-12-03)', async () => {
+    getWorkExemplars.mockResolvedValue(resp({
+      exemplars: [{ id: 'a1', holder: 'TÜR', text_witness: true }, { id: 'b2', holder: 'UUB' }],
+      images: { b2: { count: 6, preview: [] } },
+    }));
+    renderAt('/work/w1/exemplar');
+    await waitFor(() => expect(screen.getByTestId('loc').textContent).toBe('/work/w1/exemplar/a1'));
+  });
+
   it('3. piltidega eksemplar: 6 kaarti, paarimärk kehtival paaril, rippuval mitte', async () => {
     getWorkExemplars.mockResolvedValue(resp({
       exemplars: [{ id: 'a1', holder: 'TÜR', text_witness: true }, { id: 'b2', holder: 'UUB' }],
       images: { b2: { count: 6, preview: [] } },
     }));
     fetchExemplarImages.mockResolvedValue(manifest);
-    renderAt('/work/w1/exemplar');
-    await waitFor(() => expect(screen.getByTestId('loc').textContent).toBe('/work/w1/exemplar/b2'));
+    renderAt('/work/w1/exemplar/b2');
     const material = await screen.findByTestId('exemplar-material');
     await waitFor(() => expect(within(material).getAllByTestId('material-thumb')).toHaveLength(6));
     const badges = within(material).getAllByTestId('pair-badge');
@@ -289,5 +310,122 @@ describe('ExemplarPage', () => {
     await waitFor(() => expect(writeText).toHaveBeenCalledTimes(2));
     expect(writeText.mock.calls[1][0])
       .toBe(`${window.location.origin}/work/w1/exemplar/b2?cmp=b2%3Aimg001%7Epages%3Aw-003`);
+  });
+
+  it('pildi märge (#888): admin salvestab vaaturis, kirjutus kannab ainult selle pildi märget', async () => {
+    state.role = 'admin';
+    getWorkExemplars.mockResolvedValue(resp({
+      exemplars: [{ id: 'b2', holder: 'UUB' }], images: { b2: { count: 6, preview: [] } },
+    }));
+    fetchExemplarImages.mockResolvedValue(manifest);
+    patchExemplarImages.mockImplementation(async (_w, _e, _rev, images) => ({ ...manifest, revision: 3, images }));
+    renderAt('/work/w1/exemplar/b2?image=img003');
+    const modal = await screen.findByTestId('exemplar-image-modal');
+    fireEvent.click(within(modal).getByTestId('item-note-button'));
+    fireEvent.change(within(modal).getByLabelText('exemplarNote.note'), { target: { value: 'Lk 5–8 puudu' } });
+    fireEvent.click(within(modal).getByText('common:buttons.save'));
+    await waitFor(() => expect(patchExemplarImages).toHaveBeenCalled());
+    const [, eid, rev, imgs, , opts] = patchExemplarImages.mock.calls[0];
+    expect([eid, rev, opts]).toEqual(['b2', 2, { noteImageId: 'img003' }]);
+    expect(imgs.find((i: { id: string }) => i.id === 'img003').note).toBe('Lk 5–8 puudu');
+    await waitFor(() => expect(within(screen.getByTestId('exemplar-image-modal')).getByTestId('item-note-button')
+      .getAttribute('data-has-note')).toBe('true'));
+  });
+
+  it('teose lehe kommentaarid (#888): ruudustikus täpp, vaaturis kommentaar', async () => {
+    getWorkExemplars.mockResolvedValue(resp({}, 3));
+    fetchExemplarNotes.mockResolvedValue({
+      image_notes: {}, page_comments: { 'w-002': [{ id: 'c', text: 'Vaata gratulatsiooni', author: 'A', created_at: '2026-12-03' }] },
+    });
+    renderAt('/work/w1/exemplar/pages?image=w-002');
+    const modal = await screen.findByTestId('exemplar-image-modal');
+    await waitFor(() => expect(within(modal).getByTestId('item-note-button').textContent).toContain('exemplarNote.pageComments'));
+    expect(within(screen.getByTestId('exemplar-material')).getAllByTestId('note-dot')).toHaveLength(1);
+  });
+
+  describe('märke mustand ja valvur (#888 ülevaatus)', () => {
+    const twoExemplars = () => {
+      state.role = 'admin';
+      getWorkExemplars.mockResolvedValue(resp({
+        exemplars: [{ id: 'b2', holder: 'UUB' }, { id: 'c3', holder: 'TÜR' }],
+        images: { b2: { count: 6, preview: [] }, c3: { count: 2, preview: [] } },
+      }));
+      fetchExemplarImages.mockImplementation(async (_w: string, eid: string) => (eid === 'b2' ? manifest
+        : { revision: 1, imports: {}, images: [{ id: 'k1', source: { kind: 'photo' } }, { id: 'k2', source: { kind: 'photo' } }] }));
+      patchExemplarImages.mockImplementation(async (_w, _e, _rev, images) => ({ ...manifest, revision: 3, images }));
+    };
+
+    it('kahe pildipoolega kõrvutus: vasaku poole mustand → valvur on määrdunud ja „Salvesta" kirjutab', async () => {
+      twoExemplars();
+      renderAt('/work/w1/exemplar/b2?cmp=b2:img003~c3:k1');
+      const left = within(await screen.findByTestId('compare-side-left'));
+      await waitFor(() => expect(left.getByTestId('item-note-button')).toBeTruthy());
+      fireEvent.click(left.getByTestId('item-note-button'));
+      fireEvent.change(left.getByLabelText('exemplarNote.note'), { target: { value: 'vasak märge' } });
+      await waitFor(() => expect(guard.opts?.isDirty).toBe(true));
+      await expect(guard.opts!.onSave()).resolves.toBe(true);
+      expect(patchExemplarImages).toHaveBeenCalled();
+      expect(patchExemplarImages.mock.calls[0][1]).toBe('b2');
+    });
+
+    it('mustandiga vaaturi sulgemine → valvur ei jää määrdunuks', async () => {
+      twoExemplars();
+      renderAt('/work/w1/exemplar/b2?image=img003');
+      const modal = within(await screen.findByTestId('exemplar-image-modal'));
+      fireEvent.click(modal.getByTestId('item-note-button'));
+      fireEvent.change(modal.getByLabelText('exemplarNote.note'), { target: { value: 'x' } });
+      await waitFor(() => expect(guard.opts?.isDirty).toBe(true));
+      fireEvent.keyDown(window, { key: 'Escape' });
+      await waitFor(() => expect(screen.queryByTestId('exemplar-image-modal')).toBeNull());
+      await waitFor(() => expect(guard.opts?.isDirty).toBe(false));
+    });
+
+    it('märkemustandita pisipildi avamine ei käi valvurist läbi', async () => {
+      twoExemplars();
+      renderAt('/work/w1/exemplar/b2');
+      const material = await screen.findByTestId('exemplar-material');
+      await waitFor(() => expect(within(material).getAllByTestId('material-thumb')).toHaveLength(6));
+      fireEvent.click(within(material).getAllByTestId('material-thumb')[0]);
+      await waitFor(() => expect(screen.getByTestId('loc').textContent).toContain('?image=img001'));
+      expect(guard.runGuarded).not.toHaveBeenCalled();
+    });
+  });
+
+  it('järjekorra mustand (#888, 2. osa) → valvur määrdunud ja „Salvesta" salvestab järjekorra', async () => {
+    state.role = 'admin';
+    getWorkExemplars.mockResolvedValue(resp({
+      exemplars: [{ id: 'b2', holder: 'UUB' }], images: { b2: { count: 6, preview: [] } },
+    }));
+    fetchExemplarImages.mockResolvedValue(manifest);
+    patchExemplarImages.mockImplementation(async (_w, _e, _rev, images) => ({ ...manifest, revision: 3, images }));
+    renderAt('/work/w1/exemplar/b2');
+    const material = await screen.findByTestId('exemplar-material');
+    await waitFor(() => expect(within(material).getAllByTestId('material-thumb')).toHaveLength(6));
+    fireEvent.click(within(material).getByText('exemplarImages.manage.select'));
+    fireEvent.click(within(material).getAllByTestId('material-thumb')[0]);
+    fireEvent.change(screen.getByLabelText('exemplarImages.manage.moveLabel'), { target: { value: '3' } });
+    fireEvent.click(screen.getByText('manage.move.button'));
+    await waitFor(() => expect(guard.opts?.isDirty).toBe(true));
+    await expect(guard.opts!.onSave()).resolves.toBe(true);
+    expect(patchExemplarImages).toHaveBeenCalled();
+    expect(patchExemplarImages.mock.calls[0][3].map((i: { id: string }) => i.id).slice(0, 3)).toEqual(['img002', 'img003', 'img001']);
+  });
+
+  it('?tab=paper vaatlusteta eksemplaril lugejale → param eemaldatakse (#696)', async () => {
+    getWorkExemplars.mockResolvedValue(resp({
+      exemplars: [{ id: 'b2', holder: 'UUB' }], images: { b2: { count: 6, preview: [] } },
+    }));
+    fetchExemplarImages.mockResolvedValue(manifest);
+    renderAt('/work/w1/exemplar/b2?tab=paper');
+    await screen.findByTestId('exemplar-material');
+    await waitFor(() => expect(screen.getByTestId('loc').textContent).toBe('/work/w1/exemplar/b2'));
+  });
+
+  it('aluse eksemplar: „Pildid (N)" = teose lehed + pildid (#696)', async () => {
+    state.role = 'admin';
+    getWorkExemplars.mockResolvedValue(resp({ exemplars: [{ id: 'a1', holder: 'TÜR', text_witness: true }] }));
+    renderAt('/work/w1/exemplar/a1');
+    await screen.findByTestId('exemplar-material');
+    expect(await screen.findByText('exemplarPaper.tabImages:{"count":25}')).toBeTruthy();
   });
 });

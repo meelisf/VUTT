@@ -784,8 +784,8 @@ def generate_meili_token(user=None, ttl_seconds: int = 3600) -> str:
 def sign_tenant_token(api_key: str, api_key_uid: str, user, expires_at: datetime) -> str:
     """Allkirjastab tenant-tokeni antud Meili võtmega kasutaja ligipääsureegli järgi.
 
-    Eraldi funktsioon, sest ka väline MCP-token (`scripts/mcp_tenant_token.py`)
-    allkirjastatakse OMA võtmega, aga PEAB kandma sama reeglit kui saidi token.
+    Reegel tuleb ALATI `_access_rule`-ist — ka väline MCP-kasutaja kasutab sama
+    anonüümset tokenit (`GET /api/meili-token`, ADR 0090 täiendus 2026-12-04).
     """
     # ÜKS reegel kõigile otsitavatele indeksitele (#526, ADR 0065): kirjad pärivad
     # ligipääsu teoselt, sama filter kahes kohas ei tohi lahku minna. Indeks, mida

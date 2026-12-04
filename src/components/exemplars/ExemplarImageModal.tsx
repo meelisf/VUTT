@@ -10,6 +10,7 @@ import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { CompareIcon } from '../icons';
 import ImageViewer from '../ImageViewer';
 import CopyLinkButton from './CopyLinkButton';
+import { ItemNote, NoteDot, type NoteProps } from './ItemNoteButton';
 import type { Sequence } from './exemplarSequences';
 
 interface ExemplarImageModalProps {
@@ -26,10 +27,12 @@ interface ExemplarImageModalProps {
   sign: (url: string) => string;
   /** Püsiv link avatud pildile (nupp „Kopeeri link"). */
   shareUrl?: string;
+  /** Märge / lehe kommentaarid (#888). */
+  noteProps?: NoteProps;
 }
 
 const ExemplarImageModal: React.FC<ExemplarImageModalProps> = ({
-  title, sequence, index, onIndex, onClose, onCompare, sourceLine, pageNumbers, sign, shareUrl,
+  title, sequence, index, onIndex, onClose, onCompare, sourceLine, pageNumbers, sign, shareUrl, noteProps,
 }) => {
   const { t } = useTranslation(['workspace', 'common']);
   const items = sequence.items;
@@ -38,6 +41,11 @@ const ExemplarImageModal: React.FC<ExemplarImageModalProps> = ({
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      // Märke kastis kirjutamine ei vaheta pilti ega sulge vaaturit (#888).
+      const target = e.target as HTMLElement | null;
+      if (target?.closest?.('[data-testid="item-note-popover"]')) return;
+      const tag = target?.tagName;
+      if (tag === 'TEXTAREA' || tag === 'INPUT' || tag === 'SELECT') return;
       if (e.key === 'Escape') { e.preventDefault(); onClose(); }
       else if (e.key === 'ArrowLeft' && index > 0) { e.preventDefault(); onIndex(index - 1); }
       else if (e.key === 'ArrowRight' && index < items.length - 1) { e.preventDefault(); onIndex(index + 1); }
@@ -63,17 +71,18 @@ const ExemplarImageModal: React.FC<ExemplarImageModalProps> = ({
         <div className="flex items-center gap-3 px-4 py-2.5 border-b border-gray-200">
           <div className="min-w-0">
             <p className="text-sm font-semibold text-gray-900 truncate">{title}</p>
-            <p className="text-xs text-gray-500">
+            <p className="text-xs text-gray-500 flex flex-wrap items-center gap-x-2">
               {label}
               {pairN !== undefined && <span className="ml-2 text-primary-700">⇄ {t('exemplarPage.pageLabel', { n: pairN })}</span>}
               <span className="ml-2">{index + 1} / {items.length}</span>
+              <ItemNote np={noteProps} seq={sequence} item={item} />
             </p>
           </div>
           <div className="ml-auto flex items-center gap-1">
             {shareUrl && <CopyLinkButton url={shareUrl} />}
             {onCompare && (
               <button type="button" onClick={onCompare}
-                className="text-sm px-3 py-1.5 rounded border border-gray-300 bg-white hover:bg-gray-50 inline-flex items-center gap-1">
+                className="text-sm px-3 py-1.5 rounded bg-primary-600 text-white hover:bg-primary-700 inline-flex items-center gap-1">
                 <CompareIcon size={14} />{t('exemplarPage.compare')}
               </button>
             )}
@@ -101,9 +110,10 @@ const ExemplarImageModal: React.FC<ExemplarImageModalProps> = ({
         <div ref={stripRef} className="flex gap-1.5 overflow-x-auto px-4 py-2 border-t border-gray-100">
           {items.map((it, i) => (
             <button key={it.key} type="button" data-index={i} onClick={() => onIndex(i)}
-              className={`shrink-0 rounded-sm ${i === index ? 'outline outline-2 outline-offset-1 outline-primary-600' : ''}`}>
+              className={`relative shrink-0 rounded-sm ${i === index ? 'outline outline-2 outline-offset-1 outline-primary-600' : ''}`}>
               {/* `object-contain`: rõhtne pilt (kaas, köide, topeltleht) jääb tervikuna näha. */}
               <img src={sign(it.thumb)} alt="" loading="lazy" className="h-12 w-9 object-contain rounded-sm bg-gray-200" />
+              <NoteDot item={it} />
             </button>
           ))}
         </div>

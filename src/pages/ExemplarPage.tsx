@@ -9,8 +9,10 @@ import ExemplarMaterial from '../components/exemplars/ExemplarMaterial';
 import ExemplarImageModal from '../components/exemplars/ExemplarImageModal';
 import ExemplarCompareModal, { type CompareSide } from '../components/exemplars/ExemplarCompareModal';
 import {
-  PAGES_KEY, defaultSelection, imagesSequence, materialParts, pagesSequence, type Sequence,
+  PAGES_KEY, defaultSelection, imagesSequence, materialParts, pagesSequence, withPageComments, type Sequence,
 } from '../components/exemplars/exemplarSequences';
+import type { NoteProps, SaveResult } from '../components/exemplars/ItemNoteButton';
+import { runImageMetaSave, type ImageMetaFields } from '../components/exemplars/imageNoteDraft';
 import { orderExemplars } from '../components/exemplars/exemplarCardUtils';
 import { useNotify } from '../contexts/FeedbackContext';
 import { useUser } from '../contexts/UserContext';
@@ -20,16 +22,18 @@ import { useUnsavedChangesGuard } from '../hooks/useUnsavedChangesGuard';
 import { getWorkExemplars, type WorkExemplarsResponse } from '../services/workApi';
 import { finishReplace } from '../services/promoteApi';
 import {
-  ManifestConflictError, fetchExemplarImages, patchExemplarImages, sourceLabel, type ExemplarManifest,
+  ManifestConflictError, fetchExemplarImages, fetchExemplarNotes, patchExemplarImages, sourceLabel,
+  type ExemplarManifest, type ExemplarNotes,
 } from '../services/exemplarImagesService';
 import { apiErrorMessage, apiGet } from '../services/apiClient';
 import { getWorkMetadata } from '../services/workService';
 import { FILE_API_URL } from '../config';
-import { isAtLeast } from '../utils/roleUtils';
+import { canEditWork, isAtLeast } from '../utils/roleUtils';
 import { isManuscriptType } from '../utils/metadataUtils';
 
 type Archives = Record<string, { name: string; url?: string }>;
 const EMPTY_MANIFEST: ExemplarManifest = { revision: 0, images: [], imports: {} };
+const EMPTY_NOTES: ExemplarNotes = { image_notes: {}, page_comments: {} };
 
 /** Kõrvutuse pool URL-is: jada + üksuse viide (pildi id | lehe tüvi | vana indeks). */
 export interface CompareRef { seq: string; ref: string }
@@ -95,6 +99,26 @@ const ExemplarPage: React.FC = () => {
   const [loadError, setLoadError] = useState(false);
   const [title, setTitle] = useState('');
   const [isManuscript, setIsManuscript] = useState(false);
+  // Teose ulatus (kogud) töölaua lingi õiguse jaoks (`canEditWork`, sama mis töölaua readOnly).
+  const [workScope, setWorkScope] = useState<{ collections?: string[] } | null>(null);
+  // Märkmed (#888): paaris piltide märkmed + lehe kommentaarid (kettalt, serverist).
+  const [notes, setNotes] = useState<ExemplarNotes>(EMPTY_NOTES);
+  // Märke mustandid instantsi kaupa (kõrvutuses kaks poolt korraga): võti → salvestus.
+  const noteDrafts = useRef(new Map<string, () => Promise<boolean>>());
+  const [noteDraftCount, setNoteDraftCount] = useState(0);
+  const registerDraft = useCallback((key: string, save: (() => Promise<boolean>) | null) => {
+    const m = noteDrafts.current;
+    if (save) m.set(key, save); else m.delete(key);
+    setNoteDraftCount(m.size);
+  }, []);
+  const noteDirty = noteDraftCount > 0;
+  // Piltide järjekorra mustand (#888, 2. osa): `ExemplarMaterial` registreerib salvestuse.
+  const orderSaveRef = useRef<(() => Promise<boolean>) | null>(null);
+  const [orderDirty, setOrderDirty] = useState(false);
+  const registerOrderDraft = useCallback((save: (() => Promise<boolean>) | null) => {
+    orderSaveRef.current = save;
+    setOrderDirty(!!save);
+  }, []);
   const [archives, setArchives] = useState<Archives>({});
   // Manifest koos eksemplari id-ga: teise eksemplari vana manifest ei tohi vilksatada.
   const [manifestState, setManifestState] = useState<{ eid: string; m: ExemplarManifest } | null>(null);
@@ -103,6 +127,20 @@ const ExemplarPage: React.FC = () => {
   const [listDirty, setListDirty] = useState(false);
   const notify = useNotify();
   const listRef = useRef<ExemplarListHandle>(null);
+
+  // ÜKS valvur (ruuter lubab ühe blockeri): eksemplari kirje mustand JA märke mustandid.
+  // „Salvesta ja jätka" salvestab kõik. Pildi/kõrvutuse vahetus käib `?image=`/`?cmp=` kaudu
+  // sama tee all — blocker seda ei püüa; seda valvatakse AINULT märke mustandi korral (#888),
+  // kirje mustand jääb pildi vaatamise ajal puutumata.
+  const { dialogProps, runGuarded } = useUnsavedChangesGuard({
+    isDirty: listDirty || noteDirty || orderDirty,
+    onSave: async () => {
+      for (const save of [...noteDrafts.current.values()]) if (!(await save())) return false;
+      if (orderSaveRef.current && !(await orderSaveRef.current())) return false;
+      return listDirty ? (listRef.current?.saveDraft() ?? Promise.resolve(true)) : true;
+    },
+  });
+  const guardNote = (fn: () => void) => (noteDirty ? runGuarded(fn) : fn());
 
   const pageParam = searchParams.get('page');
   const backPage = pageParam && /^\d+$/.test(pageParam) ? Number(pageParam) : null;
@@ -145,6 +183,16 @@ const ExemplarPage: React.FC = () => {
 
   useEffect(() => { void loadData(); }, [loadData]);
 
+  // Lehe kommentaarid (kõrvutuse ja vaaturi teose lehtede pool). Tõrge = märkmeteta vaade.
+  useEffect(() => {
+    if (!workId) return;
+    let cancelled = false;
+    fetchExemplarNotes(workId, authToken)
+      .then(n => { if (!cancelled) setNotes({ image_notes: n?.image_notes ?? {}, page_comments: n?.page_comments ?? {} }); })
+      .catch(() => { if (!cancelled) setNotes(EMPTY_NOTES); });
+    return () => { cancelled = true; };
+  }, [workId, authToken]);
+
   useEffect(() => {
     if (!index || !workId) return;
     let cancelled = false;
@@ -152,6 +200,7 @@ const ExemplarPage: React.FC = () => {
       if (cancelled || !w) return;
       setTitle(w.title || '');
       setIsManuscript(isManuscriptType(w.type));
+      setWorkScope({ collections: (w as { collections?: string[] }).collections });
     }).catch(() => {});
     return () => { cancelled = true; };
   }, [index, workId]);
@@ -216,7 +265,7 @@ const ExemplarPage: React.FC = () => {
   }, [!!cmp, missingKey, workId, authToken]);
 
   const compareSeqs: Sequence[] | null = data && cmp && missingManifests.length === 0 ? [
-    pagesSequence(workId, data),
+    withPageComments(pagesSequence(workId, data), notes.page_comments),
     ...orderExemplars(data.exemplars).map(x =>
       imagesSequence(workId, x.id, manifestOf(x.id)?.images ?? [], data.page_numbers)),
   ] : null;
@@ -250,14 +299,14 @@ const ExemplarPage: React.FC = () => {
     const next = new URLSearchParams(searchParams);
     next.delete('image');
     next.set('cmp', compareParam(left, right));
-    setSearchParams(next, { replace: true });
+    guardNote(() => setSearchParams(next, { replace: true }));
   };
 
   const setCompare = (l: CompareSide, r: CompareSide) => {
     if (!compareSeqs) return;
     const next = new URLSearchParams(searchParams);
     next.set('cmp', compareParam(compareRefOf(l, compareSeqs), compareRefOf(r, compareSeqs)));
-    setSearchParams(next, { replace: true });
+    guardNote(() => setSearchParams(next, { replace: true }));
   };
 
   /** Jagatav link: ainult tee + vaate parameeter (`image` või `cmp`). `?page=` on
@@ -269,7 +318,7 @@ const ExemplarPage: React.FC = () => {
   const closeCompare = () => {
     const next = new URLSearchParams(searchParams);
     next.delete('cmp');
-    setSearchParams(next, { replace: true });
+    guardNote(() => setSearchParams(next, { replace: true }));
   };
 
   const storeManifest = (eid: string, m: ExemplarManifest) => {
@@ -299,6 +348,46 @@ const ExemplarPage: React.FC = () => {
     }
   };
 
+  /** Pildi märke/sildi salvestus (#888): värske manifest, väljapõhine võrdlus, märge ainult
+   *  sellel pildil. Konflikt → võrdlus hüpikaknas; kirjutust ei toimu. */
+  const saveImageMeta = async (eid: string, imageId: string, base: ImageMetaFields,
+    draft: ImageMetaFields): Promise<SaveResult> => {
+    try {
+      const r = await runImageMetaSave({
+        fetchFresh: () => fetchExemplarImages(workId, eid, authToken),
+        patch: (rev, images) => patchExemplarImages(workId, eid, rev, images, authToken, { noteImageId: imageId }),
+        imageId, base, draft,
+      });
+      if (r.kind === 'noop') return { ok: true };
+      storeManifest(eid, r.manifest);
+      if (r.kind === 'conflict') return { ok: false, fresh: r.fresh };
+      if (r.kind === 'gone') { notify(t('exemplarNote.gone'), 'warning'); return { ok: true }; }
+      notify(t(r.manifest.git_committed === false ? 'exemplarImages.editor.notCommitted' : 'exemplarNote.saved'),
+        r.manifest.git_committed === false ? 'warning' : 'success');
+      // Töölaua sild ja pisipiltide täpid loevad serverit → värskenda.
+      fetchExemplarNotes(workId, authToken).then(n => setNotes(n)).catch(() => {});
+      return { ok: true };
+    } catch (e) {
+      notify(apiErrorMessage(e, t('exemplarImages.editor.error')), 'error');
+      return { ok: false, error: true };
+    }
+  };
+
+  const imageNotes: Record<string, { note?: string; label?: string }> = {};
+  for (const m of [...Object.values(otherManifests), ...(manifestState ? [manifestState.m] : [])]) {
+    for (const im of m.images) imageNotes[im.id] = { note: im.note, label: im.label };
+  }
+  const noteProps: NoteProps = {
+    canEdit,
+    imageNotes,
+    pageComments: notes.page_comments,
+    workspaceHref: data && canEditWork(user, workScope)
+      ? stem => `/work/${workId}/${data.page_numbers[stem] ?? 1}?notes=add` : undefined,
+    onSave: saveImageMeta,
+    registerDraft,
+    guard: guardNote,
+  };
+
   const seqLabel = (key: string) => {
     if (!data) return { main: key };
     if (key === PAGES_KEY) {
@@ -316,17 +405,23 @@ const ExemplarPage: React.FC = () => {
     };
   };
 
-  const { dialogProps } = useUnsavedChangesGuard({
-    isDirty: listDirty,
-    onSave: () => listRef.current?.saveDraft() ?? Promise.resolve(true),
-  });
+
+  /** Vahekaart URL-is (#696); vahekaardi vahetus mustandeid ei kaota → valvurita. */
+  const setTab = useCallback((tab: 'images' | 'paper' | null) => {
+    setSearchParams(prev => {
+      const next = new URLSearchParams(prev);
+      if (tab) next.set('tab', tab); else next.delete('tab');
+      return next;
+    }, { replace: true });
+  }, [setSearchParams]);
 
   const select = (key: string) => navigate(`/work/${workId}/exemplar/${key}${pageQuery}`);
 
   // Suur pilt: võti otsitakse valitud võtme jadadest (oma pildid, siis teose lehed).
   const parts = data && selected && (selected === PAGES_KEY || selectedExemplar)
     ? materialParts(workId, data, selected, manifest?.images ?? null) : null;
-  const seqs: Sequence[] = parts ? [parts.images, parts.pages].filter((s): s is Sequence => !!s) : [];
+  const seqs: Sequence[] = parts
+    ? [parts.images, withPageComments(parts.pages, notes.page_comments)].filter((s): s is Sequence => !!s) : [];
   const imageKey = searchParams.get('image');
   const open = (() => {
     if (!imageKey) return null;
@@ -340,7 +435,7 @@ const ExemplarPage: React.FC = () => {
   const setImage = (key: string | null) => {
     const next = new URLSearchParams(searchParams);
     if (key) next.set('image', key); else next.delete('image');
-    setSearchParams(next, { replace: true });
+    guardNote(() => setSearchParams(next, { replace: true }));
   };
   const openItem = (seqKey: string, i: number) => {
     const seq = seqs.find(s => s.key === seqKey);
@@ -409,12 +504,16 @@ const ExemplarPage: React.FC = () => {
             {notFound && <p className="text-sm text-gray-600">{t('exemplarImages.notFound')}</p>}
 
             {selected && !notFound && (
-              <ExemplarMaterial workId={workId} selected={selected} data={data} manifest={manifest}
+              <ExemplarMaterial key={selected} registerOrderDraft={registerOrderDraft}
+                observationCount={selected ? data.observations?.[selected] ?? 0 : 0}
+                tabParam={searchParams.get('tab')} onTab={setTab}
+                workId={workId} selected={selected} data={data} manifest={manifest}
                 canEdit={canEdit} canCompare={canCompare} imageToken={imageToken} authToken={authToken}
                 onOpen={openItem}
                 onCompare={(seqKey, i) => openCompare(seqKey, seqs.find(q => q.key === seqKey)?.items[i])}
                 onManifest={m => { if (selectedExemplar) { manifestSeq.current++; setManifestState({ eid: selectedExemplar.id, m }); } void loadData(); }}
-                onImported={() => { if (selectedExemplar) void loadManifest(selectedExemplar.id); void loadData(); }} />
+                onImported={() => { if (selectedExemplar) void loadManifest(selectedExemplar.id); void loadData(); }}
+                pageComments={notes.page_comments} />
             )}
           </div>
         )}
@@ -424,7 +523,7 @@ const ExemplarPage: React.FC = () => {
         <ExemplarImageModal title={modalTitle} sequence={open.seq} index={open.index}
           onIndex={i => setImage(open.seq.items[i]?.key ?? null)} onClose={() => setImage(null)}
           sourceLine={sourceLine} pageNumbers={data.page_numbers} sign={u => withImageToken(u, imageToken)}
-          shareUrl={shareUrl('image', open.seq.items[open.index].key)}
+          shareUrl={shareUrl('image', open.seq.items[open.index].key)} noteProps={noteProps}
           onCompare={canCompare ? () => openCompare(open.seq.kind === 'pages' ? PAGES_KEY : open.seq.key,
             open.seq.items[open.index]) : undefined} />
       )}
@@ -432,7 +531,7 @@ const ExemplarPage: React.FC = () => {
         <ExemplarCompareModal title={title} sequences={compareSeqs} seqLabel={seqLabel}
           left={cmpSides[0]} right={cmpSides[1]} onChange={setCompare} canEdit={canEdit}
           onSavePair={canEdit ? savePair : undefined} onClose={closeCompare}
-          sign={u => withImageToken(u, imageToken)}
+          sign={u => withImageToken(u, imageToken)} noteProps={noteProps}
           shareUrl={shareUrl('cmp', compareParam(compareRefOf(cmpSides[0], compareSeqs),
             compareRefOf(cmpSides[1], compareSeqs)))} />
       )}

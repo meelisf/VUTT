@@ -48,4 +48,22 @@ describe('exemplarImagesService', () => {
     const err = await patchExemplarImages('w1', 'a1b2c3', 2, [], 'tok').catch(e => e);
     expect(err).not.toBeInstanceOf(ManifestConflictError);
   });
+
+  it('märge läheb kaasa AINULT noteImageId pildil (#888)', async () => {
+    apiPatch.mockResolvedValue({ revision: 3, images: [], imports: {} });
+    const imgs = [
+      { id: 'a', note: 'x', source: { kind: 'photo' as const } },
+      { id: 'b', note: 'y', source: { kind: 'photo' as const } },
+    ];
+    await patchExemplarImages('w1', 'e1', 2, imgs, 'tok', { noteImageId: 'b' });
+    const sent = apiPatch.mock.calls[0][1].images;
+    expect('note' in sent[0]).toBe(false);
+    expect(sent[1].note).toBe('y');
+  });
+
+  it('ilma noteImageId-ta ei saadeta ühtki märget', async () => {
+    apiPatch.mockResolvedValue({ revision: 3, images: [], imports: {} });
+    await patchExemplarImages('w1', 'e1', 2, [{ id: 'a', note: 'x', source: { kind: 'photo' } }], 'tok');
+    expect('note' in apiPatch.mock.calls[0][1].images[0]).toBe(false);
+  });
 });

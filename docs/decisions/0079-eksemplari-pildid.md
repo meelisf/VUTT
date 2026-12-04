@@ -94,6 +94,38 @@ kontrollib oma tehtust eraldi ja on korratav; serveri stardil jätkab taastaja. 
 tunnus on `imports[import_id]` + commit'itud manifest + `url_done`, mitte pildikirjete
 olemasolu. Detailid: spetsi jaotis „Avaldamine on taastatav protokoll".
 
+### Täiendus 2026-12-03 — pildi märge (#888)
+
+Pildikirjel on üks avalik lihttekstiline `note` (≤ 2000, kärbitud, tühi = võtit pole);
+muudab sama kirjutusõigus mis pilte (admin + `can_write_work`). Kirjutus käib olemasoleva
+`PATCH …/images` kaudu, kuid **puuduv `note` võti säilitab** salvestatud väärtuse ja
+selgesõnaline tühi kustutab (`_merge_image`) — vana klient ja laetud koopia (paari
+salvestus, vana nimekiri) ei tohi teise kasutaja märget pühkida. Klient saadab `note`-i
+ainult selle pildi kohta, mille märget salvestatakse (`patchExemplarImages(…, { noteImageId })`).
+
+Märke ja sildi samaaegne muutmine: klient seob avamisel nähtud väärtuse iga välja kohta
+eraldi, laeb salvestamisel värske manifesti ja kirjutab ainult muudetud väljad; konflikt
+(võrdlusvaade, kirjutust ei toimu) ainult siis, kui muudetud välja värske väärtus erineb
+baasist (`imageNoteDraft.ts`).
+
+Lugemine: `GET /works/{id}/exemplar-notes` (`server/exemplar_notes.py`) annab töölauale
+paaris piltide märkmed (paar kehtib ainult `enumerate_page_images` tüvele) ja kõrvutusele
+lehe kommentaarid — kettalt, mitte Meilist, ja EI `server/cache.py`-sse (sõltub
+lugemisõigusest). Märge ei lähe Meilisse.
+
+### Täiendus 2026-12-03 — piltide haldus ilma nimekirjata (#888, 2. osa)
+
+„Muuda pilte" nimekiri (`ExemplarImageEditor`) on eemaldatud. Järjestamine ja kustutamine
+käivad eksemplari lehe ruudustikus valikurežiimis (klõps, Shift-vahemik) ja hõljuval
+tegevusribal — SAMA mudel mis teose halduses (`computeBlockMoveOrder`, mustandjärjekord,
+„Salvesta järjekord" / „Tühista muudatused"); uut järjestamisvõtet ei tule. Mustand hoiab
+ainult pildi-ID-sid, salvestus koostab loendi VÄRSKEST manifestist (`exemplarImageOrder.ts`);
+kui pilte on vahepeal lisatud või kustutatud, ei kirjutata, vaid mustand ühtlustatakse.
+Kustutus käib olemasoleva `DELETE …/images/{id}` kaudu järjest revisjoniga, peatub esimesel
+tõrkel ja on salvestamata järjekorra ajal blokeeritud. Silt muutub ainult märke hüpikaknas,
+paar ainult kõrvutuses; litsentsi ja allika käsitsi muutmine on kasutajaliidesest kadunud
+(andmed jäävad). „Lisa pilte" on oma dialoog. Server ei muutunud.
+
 ## Tagajärjed
 
 - `data/.gitignore` peab ignoreerima `_imports/`, `_thumbs/`, `*.pdf`, `*.tif`, `*.tiff`,

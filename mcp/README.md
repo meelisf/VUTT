@@ -14,15 +14,19 @@ backendis eraldi piiratud API; ülejäänud tööriistad kasutavad seniseid pär
 
 ```bash
 pipx install -e mcp/            # → käsk `vutt-mcp` PATH-il
-export VUTT_MEILI_SEARCH_KEY=…  # tootmise otsinguvõti
 ```
 
 | Muutuja | Vaikimisi |
 |---|---|
 | `VUTT_BASE_URL` | `https://vutt.utlib.ut.ee` |
-| `VUTT_MEILI_SEARCH_KEY` | — (kohustuslik) |
+| `VUTT_MEILI_SEARCH_KEY` | — (valikuline; puudumisel anonüümne režiim) |
 
-Võti on repo `.env`-is nime all `MEILI_SEARCH_KEY` (ADR 0021 — üks nimi ühe
+**Võtmeta** (ADR 0090 täiendus 2026-12-04) küsib server ise sama avaliku otsingutokeni,
+mille saab iga sisselogimata veebikülastaja, ja uuendab seda. Näha on avalik korpus ja
+avalikud töökollektsioonid. Seda vajab iga väline kasutaja; saladust ei ole.
+
+**Võtmega** (serveri `MEILI_SEARCH_KEY`, ainult adminile) on näha ka piiratud kogud ja kõik
+töökollektsioonid. Võti on repo `.env`-is nime all `MEILI_SEARCH_KEY` (ADR 0021 — üks nimi ühe
 seade kohta). MCP-server ise loeb `VUTT_MEILI_SEARCH_KEY`; see on teadlik
 erand, sest `vutt-mcp` paigaldatakse pipx-iga globaalselt ega loe repo
 `.env`-i, ja prefiks väldib kollisiooni kasutaja shellis oleva võõra
@@ -30,42 +34,22 @@ erand, sest `vutt-mcp` paigaldatakse pipx-iga globaalselt ega loe repo
 
 ### Teine kasutaja (ilma repota)
 
-Repo on avalik, kloonida pole vaja.
-
-**Väline kasutaja (doktorant, uurija) saab avaliku tenant-tokeni, MITTE serveri
-otsinguvõtit** (ADR 0090). Serveri võti näeb piiratud kogusid ja on saidi
-tokenite allkirjastamisvõti; token näeb ainult avalikku korpust, aegub ise ja
-on eraldi tühistatav. Token tehakse serveris:
-
-```bash
-docker exec vutt-backend python3 scripts/mcp_tenant_token.py create --name doktorant-x --until 2027-06-30 --description "Nimi, projekt"
-docker exec vutt-backend python3 scripts/mcp_tenant_token.py list
-docker exec vutt-backend python3 scripts/mcp_tenant_token.py revoke --name doktorant-x   # token kehtetu
-```
-
-`create` kirjutab stdout-i ainult tokeni — saada see turvalise kanali kaudu.
-Uus token samale nimele = `revoke`, siis `create`.
-
-Kasutaja paigaldab (token läheb samasse muutujasse, mida võti kasutab):
+Repo on avalik, kloonida pole vaja. **Võtit ega tokenit ei anta** — väline kasutaja
+(doktorant, uurija) töötab anonüümses režiimis:
 
 ```bash
 pipx install "git+https://github.com/meelisf/VUTT#subdirectory=mcp"
-claude mcp add --scope user vutt --env VUTT_MEILI_SEARCH_KEY='<token>' -- vutt-mcp
-claude mcp list                  # vutt: ✓ Connected
+claude mcp add --scope user vutt -- vutt-mcp        # Claude Code
+codex mcp add vutt -- vutt-mcp                      # Codex CLI
+gemini mcp add -s user vutt vutt-mcp                # Gemini CLI
+claude mcp list                                     # vutt: ✓ Connected
 ```
 
-Tokeniga töötab kõik lugemine avalikus korpuses; `list_work_sets` näitab ainult
-avalikke kogusid (neist avalikke teoseid). Aegunud/tühistatud token → tööriist
-ütleb „VUTT lükkas võtme tagasi … tõenäoliselt aegunud".
+Tööriistad ilmuvad uues seansis. Uuendus: `pipx reinstall vutt-mcp` (mitte-editable
+install ei järgi `git pull`-i), seejärel uus seanss.
 
-Serveri võtit (`MEILI_SEARCH_KEY`) anna ainult adminile — see annab ligipääsu ka
-piiratud kogudele ja kõigile töökollektsioonidele (`/mcp/work-sets` admini õigustes).
-
-Uuendus: `pipx reinstall vutt-mcp` (mitte-editable install ei järgi `git pull`-i),
-seejärel uus agendiseanss. Codex/Gemini: sama väärtusega järgmise jaotise käsud.
 Ettepanekute tööriistad vajavad agendikoodi (superadmin või agendi õigusega admin,
-`/admin/agents`); kirjanduskogu
-tööriistu ilma oma Zotero indeksita ei teki.
+`/admin/agents`); kirjanduskogu tööriistu ilma oma Zotero indeksita ei teki.
 
 ## Kliendi seadistus
 
@@ -98,11 +82,9 @@ keskkonnamuutuja.
 
 Kontroll: `claude mcp list` / `codex mcp list` / `gemini mcp list`.
 
-`Failed to connect — CONNECTION_CLOSED` tähendab peaaegu alati tühja võtit:
-`claude mcp add` võtab `--env` väärtuse vastu ka siis, kui käsuasendus ei
-leidnud midagi, ja veateade ei vihja võtmele kuidagi. Diagnostika:
-`claude mcp get vutt` näitab, kas `VUTT_MEILI_SEARCH_KEY=` on tühi;
-`vutt-mcp </dev/null` kirjutab konfiguratsioonivea `stderr`-i.
+Tühi käsuasendus ei kuku enam käivitusel: tühi `VUTT_MEILI_SEARCH_KEY` = anonüümne
+režiim. Kui admin näeb ootamatult ainult avalikku korpust, kontrolli `claude mcp get vutt`
+abil, kas `VUTT_MEILI_SEARCH_KEY=` on tühi.
 
 Kolm asja, mis üllatavad:
 

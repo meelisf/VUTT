@@ -260,3 +260,43 @@ def test_muutmata_rippuv_paar_ei_blokeeri_sildi_muutmist(env):
     imgs = [{**cur["images"][0], "label": "kaas"}, cur["images"][1]]
     out = ei.patch_images(env["work_dir"], env["eid"], cur["revision"], imgs, "meelisf")
     assert out["images"][0]["label"] == "kaas"
+
+
+# ── Pildi märge (#888) ──────────────────────────────────────────────────────
+
+def _patch(env, m, **over):
+    imgs = [dict(i) for i in m["images"]]
+    imgs[0].update(over)
+    return ei.patch_images(env["work_dir"], env["eid"], m["revision"], imgs, "meelisf")
+
+
+def test_marge_salvestub_ja_karbitakse(env):
+    m = _patch(env, _add(env), note="  Lk 5–8 puudu  ")
+    assert m["images"][0]["note"] == "Lk 5–8 puudu"
+    assert ei.read_manifest(env["work_dir"], env["eid"])["images"][0]["note"] == "Lk 5–8 puudu"
+
+
+def test_puuduv_marge_voti_sailitab(env):
+    m = _patch(env, _add(env), note="vihje")
+    imgs = [{k: v for k, v in i.items() if k != "note"} for i in m["images"]]
+    m2 = ei.patch_images(env["work_dir"], env["eid"], m["revision"], imgs, "meelisf")
+    assert m2["images"][0]["note"] == "vihje" and m2["revision"] == m["revision"]
+
+
+def test_tuhi_marge_kustutab_votme(env):
+    m = _patch(env, _add(env), note="vihje")
+    m2 = _patch(env, m, note="")
+    assert "note" not in m2["images"][0]
+
+
+def test_liiga_pikk_marge_400(env):
+    with pytest.raises(ei.ExemplarImagesError) as e:
+        _patch(env, _add(env), note="x" * 2001)
+    assert e.value.status == 400
+
+
+def test_marge_ei_muuda_impordi_allikat(env):
+    m = _import_image(env)
+    out = ei.patch_images(env["work_dir"], env["eid"], 1, [{**m["images"][0], "note": "Kaaned puudu"}], "u")
+    assert out["images"][0]["note"] == "Kaaned puudu"
+    assert out["images"][0]["source"] == m["images"][0]["source"]

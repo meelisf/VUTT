@@ -840,20 +840,9 @@
       "uploadRef": "Source (free text or URL)",
       "dropHint": "Drop JPEG, PNG or TIFF files here (up to 100 MB each).",
       "sourceKind": "Source type",
-      "sourceRef": "Source",
-      "license": "Licence",
-      "label": "Label",
-      "page": "Witness page (stem)",
-      "moveUp": "Move up",
-      "moveDown": "Move down",
-      "delete": "Delete image",
-      "deleteConfirm": "Delete this image? The file goes to the trash.",
-      "save": "Save changes",
-      "saved": "Images saved",
       "conflict": "The image list was changed meanwhile. The current state was loaded; your edits are kept — check and save again.",
       "notCommitted": "Saved, but writing to the version history failed.",
       "error": "Saving failed.",
-      "importOnlyLicense": "The source of an image imported from ADA cannot be changed, only its licence.",
       "kinds": {
         "photo": "Photo",
         "url": "Web source",
@@ -880,6 +869,21 @@
         "aborted": "Aborted",
         "error": "Error"
       }
+    },
+    "manage": {
+      "addTitle": "Add images",
+      "select": "Select",
+      "selectDone": "Done",
+      "selected": "{{count}} selected",
+      "clearSelection": "Clear selection",
+      "moveLabel": "after image",
+      "anchorInSelection": "The target image is selected; use {{end}} to move the block to the end.",
+      "changedSummary": "{{count}} images differ from the saved order",
+      "deleteConfirm": "Delete {{count}} images? The files go to the trash.",
+      "deleteDone": "Deleted {{count}} images",
+      "deletePartial": "Deleted {{done}} images, {{left}} were not deleted: {{error}}",
+      "orderSaved": "Order saved",
+      "orderConflict": "The image list changed meanwhile. The order was adjusted — check it and save again."
     }
   },
   "exemplars": {
@@ -970,7 +974,6 @@
     "showAll": "Show all",
     "more": "… {{count}} more",
     "noImages": "No images.",
-    "editImages": "Edit images",
     "ownPages": "Work pages",
     "ownImages": "Images",
     "pageLabel": "p. {{n}}",
@@ -996,7 +999,8 @@
       "start": "Start",
       "confirm": "Confirm",
       "changed": "The work's pages changed meanwhile — review the new state and confirm again.",
-      "failed": "The action failed."
+      "failed": "The action failed.",
+      "notedWarning": "{{count}} images have a note; they will remain only in the history"
     },
     "replacePending": {
       "text": "A page replacement of this work is unfinished. The work is locked until it is finished.",
@@ -1023,6 +1027,54 @@
     "witnessIs": "source: {{name}}",
     "witnessUnset": "source not marked",
     "unknownOrigin": "origin unknown",
-    "noMaterial": "no images"
+    "noMaterial": "no images",
+    "realign": "Realign",
+    "ctrlHint": "Ctrl + drag / wheel: move and zoom only this side"
+  },
+  "exemplarNote": {
+    "add": "Add note",
+    "has": "Note",
+    "edit": "Edit",
+    "label": "Label",
+    "note": "Note",
+    "serverNow": "Currently on server",
+    "overwrite": "Overwrite",
+    "conflict": "Someone changed this meanwhile — compare and decide",
+    "pageComments": "Notes ({{count}})",
+    "addOnWorkspace": "Add a note in the workspace",
+    "saved": "Note saved",
+    "gone": "The image no longer exists",
+    "dot": "This image has a note",
+    "pageDot": "This page has notes",
+    "workspaceTitle": "Exemplar notes",
+    "openCompare": "Open comparison",
+    "delete": "Delete note"
+  },
+  "exemplarPaper": {
+    "tabImages": "Images ({{count}})",
+    "tabPaper": "Paper ({{count}})",
+    "empty": "No observations",
+    "loadError": "Could not load observations",
+    "kind": {
+      "watermark": "watermark",
+      "unmarked": "unmarked paper"
+    },
+    "locus": "Location",
+    "text": "Text",
+    "placement": "Placement",
+    "comment": "Comment",
+    "paper": "Paper",
+    "source": "paber.ut.ee {{ref}}",
+    "mouldSuffix": "mould",
+    "paperField": {
+      "type": "Paper type",
+      "quality": "Quality",
+      "mould": "Mould",
+      "edge": "Edge",
+      "sheet_size": "Sheet size",
+      "chain_lines": "Chain lines",
+      "laid_lines": "Laid lines",
+      "characterization": "Characterization"
+    }
   }
 }

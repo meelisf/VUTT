@@ -123,6 +123,17 @@ Kolm parandusvooru näitasid, et vana seisu git'ist tuletamine ei kata kettal ol
   Käivitusaegne taaste teeb sama (tõrkel server ei käivitu). Ajutise indeksi eemalduse tõrge
   pärast avaldamist on ainult hoiatus.
 
+### Täiendus 2026-12-03 — märkusega lähtepildid (#888)
+
+Aluse vahetus eemaldab lähtepildid koos nende märkmetega; märget uuele lehele EI kanta
+(lõpetamine peab jääma korratavaks), see jääb manifesti git-ajalukku. Eelvaade loendab
+märkusega lähtepildid (`noted`), algus ja uus kinnitus nõuavad `confirmed_noted`-i
+(võrdne eelvaatega, muidu 409 `noted_images_changed`). Eemaldatavate lähtepiltide loend
+on ÜKS funktsioon (`promote.removable_source_ids`) — lõppkontroll (`recheck_locked`) ja
+eemaldus (`progress_extras` → `finish_locked`) kasutavad seda. Lõppkontroll nõuab
+**alamhulka**: eemaldatav märkusega pilt peab olema kinnitatud; väiksem tegelik hulk
+(osaliselt välja jäetud poolitatud lähtepilt säilib) on ohutu.
+
 ## Tagajärjed
 
 - Asendus on aeglasem ja keerukam, aga katkestus ei jäta enam teost poolikusse seisu.

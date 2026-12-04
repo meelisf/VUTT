@@ -334,6 +334,8 @@ export interface WorkExemplarsResponse {
   convolutes: ConvoluteBlock[];
   /** Eksemplari pildid (ADR 0079): ainult piltidega eksemplarid, kuni 6 eelvaate ID-d. */
   images?: Record<string, { count: number; preview: string[] }>;
+  /** Vaatluste arv eksemplari kohta (#696, ADR 0091); ainult vaatlustega eksemplarid. */
+  observations?: Record<string, number>;
   /** Pooleli lehestiku asendus (ADR 0089 p 6): „Lõpeta" nupu jaoks. */
   replace_pending?: { upload_id: string; phase: string | null } | null;
 }

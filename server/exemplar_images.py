@@ -27,14 +27,18 @@ logger = get_logger(__name__)
 ID_RE = re.compile(r"^[a-z0-9]{6}$")
 EXEMPLARS_DIRNAME = "_exemplars"
 MANIFEST_NAME = "images.json"
+# Gitis hoitavad failid eksemplari kaustas: piltide manifest ja vaatlused (ADR 0091).
+OBSERVATIONS_NAME = "observations.json"
+GIT_TRACKED_NAMES = (MANIFEST_NAME, OBSERVATIONS_NAME)
 SERVER_FIELDS = ("import_id", "added_by", "at")
 # Impordipildil on `source`-ist muudetav ainult litsents: viide originaalile ei tohi kaduda.
 IMPORT_IMMUTABLE_SOURCE = True
 UPLOAD_KINDS = frozenset({"url", "photo", "other"})
 # Käsitsi lisatud pildi allika liik, mida toimetaja võib hiljem valida.
 EDIT_KINDS = frozenset({"ada", "url", "photo", "other"})
-_MAX = {"label": 500, "page": 200, "ref": 2000, "license": 500}
-_IMAGE_KEYS = ("id", "original", "label", "page", "source")
+_MAX = {"label": 500, "page": 200, "ref": 2000, "license": 500, "note": 2000}
+# `note` (#888): avalik kirjeldav märge pildi kohta (lihttekst).
+_IMAGE_KEYS = ("id", "original", "label", "page", "note", "source")
 _SOURCE_KEYS = ("kind", "ref", "bitstream", "page", "import_id", "license", "added_by", "at",
                 "stem", "upload_id")
 # Serveri allikaliigid (ADR 0089 p 6): endise transkriptsiooni aluse lehed. Klient ei saa neid
@@ -274,6 +278,9 @@ def _merge_image(stored: dict, incoming: dict) -> dict:
         raise ExemplarImagesError("Vigane pildikirje")
     out = {"id": stored["id"], "original": stored.get("original"),
            "label": _text(incoming.get("label"), "label"), "page": _text(incoming.get("page"), "page")}
+    # Märge: PUUDUV võti säilitab salvestatud väärtuse, selgesõnaline tühi kustutab. Vana klient
+    # (laetud enne `note`-i) ja vananenud koopia ei tohi teise kasutaja märget pühkida (#888).
+    out["note"] = _text(incoming["note"], "note") if "note" in incoming else stored.get("note")
     old = stored.get("source") or {}
     new = incoming.get("source") if isinstance(incoming.get("source"), dict) else {}
     if (old.get("import_id") and IMPORT_IMMUTABLE_SOURCE) or old.get("kind") in INTERNAL_KINDS:
@@ -287,7 +294,7 @@ def _merge_image(stored: dict, incoming: dict) -> dict:
 
 
 def patch_images(work_dir: str, eid: str, revision, images, username: str) -> dict:
-    """Järjekord + `label`/`page`/`source`. Loend peab sisaldama täpselt praegused ID-d."""
+    """Järjekord + `label`/`page`/`note`/`source`. Loend peab sisaldama täpselt praegused ID-d."""
     with exemplar_locks(work_dir):
         require_exemplar(work_dir, eid)
         current = read_manifest(work_dir, eid)
@@ -538,12 +545,12 @@ def original_path(work_dir: str, eid: str, image_id: str) -> tuple[Optional[str]
 # ── Eksemplari ja teose kustutus/taastamine (ADR 0079 tagajärjed) ───────────
 
 def _non_git_files(ex_dir: str) -> list[str]:
-    """Gitist väljas olevad failid: kõik peale manifesti ja impordi staging'u."""
+    """Gitist väljas olevad failid: kõik peale gitis hoitavate (manifest, vaatlused) ja impordi staging'u."""
     out = []
     for root, dirs, files in os.walk(ex_dir):
         dirs[:] = [x for x in dirs if not (root == ex_dir and x == "_imports")]
         out.extend(os.path.join(root, f) for f in files
-                   if not (root == ex_dir and f == MANIFEST_NAME))
+                   if not (root == ex_dir and f in GIT_TRACKED_NAMES))
     return out
 
 
@@ -571,15 +578,17 @@ def remove_exemplar_images_locked(work_dir: str, eid: str, work_id: str, usernam
     lugejad ignoreerivad. Pooleli import katkeb oma protokolli 1. sammus."""
     from .git_ops import delete_file_from_git
     d = exemplar_dir(work_dir, eid)
-    path = os.path.join(d, MANIFEST_NAME)
     if not os.path.isdir(d):
         return
     trash_exemplar_files(work_dir, eid, work_id)
-    if os.path.exists(path):
-        if not delete_file_from_git(path, f"Eksemplar: kustuta pildid [{eid}]", username):
-            logger.warning("Eksemplari %s manifesti ei saanud gitist eemaldada", eid)
-            with contextlib.suppress(OSError):
-                os.remove(path)
+    # Gitis hoitavad failid (piltide manifest, vaatlused — ADR 0091) eemaldatakse gitist.
+    for name, msg in ((MANIFEST_NAME, "pildid"), (OBSERVATIONS_NAME, "vaatlused")):
+        path = os.path.join(d, name)
+        if os.path.exists(path):
+            if not delete_file_from_git(path, f"Eksemplar: kustuta {msg} [{eid}]", username):
+                logger.warning("Eksemplari %s faili %s ei saanud gitist eemaldada", eid, name)
+                with contextlib.suppress(OSError):
+                    os.remove(path)
     # Tühjad kaustad ära; `_imports/` jääb, kuni import selle ise koristab.
     for sub in (os.path.join(d, "_thumbs"), d, os.path.dirname(d)):
         with contextlib.suppress(OSError):

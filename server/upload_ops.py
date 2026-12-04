@@ -765,7 +765,8 @@ def _replace_work_content_locked(upload_id: str, target_work_id: str, metadata_u
     if state.get('promote'):
         from . import promote as _promote
         try:
-            _promote.recheck_locked(work_dir, state['promote'])
+            _promote.recheck_locked(work_dir, state['promote'],
+                                    _promote.removable_source_ids(state, importable))
         except _promote.PromoteError as pe:
             replace_marker.remove_marker(slug)
             page_locks.close()

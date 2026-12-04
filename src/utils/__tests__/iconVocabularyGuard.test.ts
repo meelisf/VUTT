@@ -16,6 +16,7 @@ const VOCABULARY = [
   'StickyNote',
   'Crop', 'Frame', 'Columns2', 'RotateCcw', 'RotateCw',
   'GalleryHorizontal', 'ArchiveRestore', 'ListRestart', 'Undo2',
+  'Stamp',
 ];
 
 // Üldised „muuda/kirjuta" variandid: konkureeriksid igas tähenduses Pencil'iga.

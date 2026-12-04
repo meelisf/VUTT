@@ -53,6 +53,12 @@ def page_list(work_dir: str) -> list[dict]:
             for i, f in enumerate(enumerate_page_images(work_dir))]
 
 
+def noted_image_ids(work_dir: str, eid: str) -> list[str]:
+    """Eksemplari märkusega piltide ID-d manifesti järjekorras (#888)."""
+    return [i["id"] for i in exemplar_images.read_manifest(work_dir, eid).get("images") or []
+            if i.get("note") and i.get("id")]
+
+
 def preview(work_dir: str, eid: str) -> dict:
     """Vahetuse eelvaade. Viskab `PromoteError`, kui vahetust ei saa alustada."""
     from .exemplar_image_files import storable_reason
@@ -85,7 +91,9 @@ def preview(work_dir: str, eid: str) -> dict:
             unstorable.append({"stem": l["stem"], "reason": reason})
     witness = next((x["id"] for x in exemplars if x.get("text_witness")), None)
     return {"pages": pages, "edited": edited, "unknown": unknown, "unstorable": unstorable,
-            "images": len(images), "witness": witness, "parts": len(meta.get("parts") or [])}
+            "images": len(images), "witness": witness, "parts": len(meta.get("parts") or []),
+            # Märkusega lähtepildid (#888): vahetus eemaldab need, märge jääb ainult gitti.
+            "noted": noted_image_ids(work_dir, eid)}
 
 
 # ── Vahetuse algus ────────────────────────────────────────────────────────────
@@ -129,7 +137,7 @@ def _source_file(work_dir: str, eid: str, img: dict) -> str:
 
 
 def start(work_dir: str, work_id: str, eid: str, unknown_target: Optional[str],
-          confirmed_edited: dict, username: str) -> str:
+          confirmed_edited: dict, username: str, confirmed_noted: Optional[list] = None) -> str:
     """Asendusrežiimis üleslaadimine eksemplari piltidest. Teost EI muudeta.
 
     Kaust ehitatakse `UPLOADS_DIR/.staging/{id}` alla ja avaldatakse ÜHE ümbernimetusega:
@@ -155,6 +163,8 @@ def start(work_dir: str, work_id: str, eid: str, unknown_target: Optional[str],
                 raise PromoteError(400, "unknown_target_required", pv["unknown"])
         if (confirmed_edited or {}) != pv["edited"]:
             raise PromoteError(409, "edited_pages_changed", pv)
+        if set(confirmed_noted or []) != set(pv["noted"]):
+            raise PromoteError(409, "noted_images_changed", pv)
         if replace_marker.read_marker(slug) or active_replace_upload(work_id):
             raise PromoteError(409, "replace_in_progress")
 
@@ -191,6 +201,7 @@ def start(work_dir: str, work_id: str, eid: str, unknown_target: Optional[str],
                     "manifest_revision": images.get("revision"),
                     "origins": origins, "unknown_target": unknown_target,
                     "confirmed_edited": dict(confirmed_edited or {}),
+                    "confirmed_noted": list(confirmed_noted or []),
                     "requested_by": username,
                     "at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
                 },
@@ -207,9 +218,26 @@ def start(work_dir: str, work_id: str, eid: str, unknown_target: Optional[str],
 
 # ── Asenduse konksud ja lõpetamine ─────────────────────────────────────────────
 
-def recheck_locked(work_dir: str, pr: dict) -> None:
+def removable_source_ids(state: dict, importable: list) -> list[str]:
+    """Lähtepildid, mille asendus eemaldab: KÕIK `page_map`-i väljundlehed imporditakse.
+
+    ÜKS allikas lõppkontrollile (`recheck_locked`) ja eemaldusele (`progress_extras` →
+    `finish_locked`), #888. Poolitatud lähtepilt, mille üks väljund jäi välja, säilib."""
+    pr = state.get("promote") or {}
+    committed = {int(f["page"]) for f in importable}
+    page_map = (state.get("prepress") or {}).get("page_map") or {}
+    remove = []
+    for si in pr.get("source_images") or []:
+        outs = page_map.get(str(si["page"])) or []
+        if outs and {int(o) for o in outs} <= committed:
+            remove.append(si["image_id"])
+    return remove
+
+
+def recheck_locked(work_dir: str, pr: dict, removable: list[str]) -> None:
     """Lõppkontroll asenduses (vanade lehtede lukud käes, ENNE ühtki muutust): lähteeksemplar ja
-    kõik sihid olemas, toimetatud lehed ja päritolu nagu kinnitatud, vanad pildid salvestatavad."""
+    kõik sihid olemas, toimetatud lehed ja päritolu nagu kinnitatud, vanad pildid salvestatavad,
+    eemaldatavate märkusega lähtepiltide kohta kinnitus olemas (#888)."""
     exemplars = {x.get("id") for x in (_meta(work_dir).get("exemplars") or [])}
     targets = {t for t in (pr.get("origins") or {}).values()}
     missing = {"missing": sorted(t or "?" for t in targets - exemplars)}
@@ -228,18 +256,17 @@ def recheck_locked(work_dir: str, pr: dict) -> None:
         raise PromoteError(409, "origins_changed", pv)
     if pv["edited"] != (pr.get("confirmed_edited") or {}):
         raise PromoteError(409, "edited_pages_changed", pv)
+    # Alamhulk, mitte võrdsus: kinnitus käib kõigi märkusega lähtepiltide kohta (eelvaates ei ole
+    # eemaldatavaid veel teada); väiksem tegelik hulk on ohutu, kinnitamata märge mitte.
+    if (set(removable) & set(pv["noted"])) - set(pr.get("confirmed_noted") or []):
+        raise PromoteError(409, "noted_images_changed", pv)
 
 
 def progress_extras(work_dir: str, state: dict, importable: list, upload_id: str) -> dict:
     """Taasteinfo lisad (märki): kogu lõpetamiseks vajalik — üleslaadimise kaust võib kaduda."""
     pr = state.get("promote") or {}
     committed = sorted(int(f["page"]) for f in importable)
-    page_map = (state.get("prepress") or {}).get("page_map") or {}
-    remove = []
-    for si in pr.get("source_images") or []:
-        outs = page_map.get(str(si["page"])) or []
-        if outs and set(int(o) for o in outs) <= set(committed):
-            remove.append(si["image_id"])
+    remove = removable_source_ids(state, importable)
     return {
         "promote": {"exemplar_id": pr.get("exemplar_id"), "origins": pr.get("origins") or {},
                     "upload_id": upload_id},
@@ -281,7 +308,8 @@ def finish_locked(upload_id: str, work_dir: str, progress: dict, username: str) 
         exemplar_images.remove_images_internal(work_dir, eid, set(progress["remove_source_ids"]), username)
 
 
-def confirm(upload_id: str, unknown_target: Optional[str], confirmed_edited: dict) -> None:
+def confirm(upload_id: str, unknown_target: Optional[str], confirmed_edited: dict,
+            confirmed_noted: Optional[list] = None) -> None:
     """Lõppkontrolli 409 järel uus kinnitus sama üleslaadimise juures (ADR 0089 p 6)."""
     from . import upload_ops
     from .utils import find_directory_by_id
@@ -302,9 +330,12 @@ def confirm(upload_id: str, unknown_target: Optional[str], confirmed_edited: dic
         raise PromoteError(409, "edited_pages_changed", pv)
     if pv["unstorable"]:
         raise PromoteError(400, "old_page_unstorable", pv["unstorable"])
+    if set(confirmed_noted or []) != set(pv["noted"]):
+        raise PromoteError(409, "noted_images_changed", pv)
 
     def fn(s):
         s["promote"].update({"unknown_target": unknown_target,
                              "confirmed_edited": dict(confirmed_edited or {}),
+                             "confirmed_noted": list(confirmed_noted or []),
                              "origins": {p["stem"]: (p["origin"] or unknown_target) for p in pv["pages"]}})
     upload_ops._update_replace_state(upload_id, fn)

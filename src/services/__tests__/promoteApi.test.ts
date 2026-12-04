@@ -8,7 +8,9 @@ vi.mock('../../utils/fetchWithTimeout', () => ({
 }));
 vi.mock('../../config', () => ({ FILE_API_URL: '/api/files', IMAGE_BASE_URL: '/api/images' }));
 
-import { confirmPromote, fetchPromotePreview, finishReplace, startPromote } from '../promoteApi';
+import {
+  PROMOTE_RECONFIRM_CODES, confirmPromote, fetchPromotePreview, finishReplace, startPromote,
+} from '../promoteApi';
 
 const ok = (body: unknown) => fetchMock.mockResolvedValue({
   ok: true, status: 200, headers: new Headers(), json: async () => body, text: async () => JSON.stringify(body),
@@ -39,5 +41,8 @@ describe('promoteApi', () => {
     expect(await finishReplace('w1', 'u9', 't')).toBe('restored');
     expect(String(call()[0])).toContain('/admin/work/w1/replace/finish');
     expect(JSON.parse(call()[1].body)).toEqual({ upload_id: 'u9' });
+  });
+  it('märkuste muutus on uue kinnitusega lahendatav (#888)', () => {
+    expect(PROMOTE_RECONFIRM_CODES).toContain('noted_images_changed');
   });
 });

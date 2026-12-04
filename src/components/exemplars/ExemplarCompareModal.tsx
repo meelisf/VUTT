@@ -6,7 +6,10 @@
  * Lukus (vaikimisi) liigutab üks samm mõlemat poolt; kui kumbki jõuaks
  * piirist välja, ei liigu kumbki (`stepLocked`). Lahtise lukuga liigub ainult
  * see pool (nupud) või pool, mille kohal on hiir (klaviatuur, vaikimisi vasak).
- * „Suurendus koos" annab mõlemale `ImageViewer`-ile ühe suhtelise vaate.
+ * „Suurendus koos" annab mõlemale `ImageViewer`-ile ühe suhtelise vaate. Ctrl+lohistus /
+ * Ctrl+ratas muudab ainult selle poole nihet (`adjust`: suurenduse kordaja + nihe), mis
+ * liigub edasi ühise vaatega kaasa — topeltlehe ühe poole saab üksiklehega joonde.
+ * Nihe jääb lappamisel alles; „Joonda uuesti" ja „suurendus koos" mahavõtmine lähtestavad.
  * Paar on salvestatud joonduspunkt — lahkuminek näidatakse märgina, ei hüpata.
  */
 import React, { useEffect, useRef, useState } from 'react';
@@ -15,6 +18,7 @@ import { ChevronLeft, ChevronRight, Lock, LockOpen, X } from 'lucide-react';
 import ImageViewer, { type ViewState } from '../ImageViewer';
 import { PAGES_KEY, stepLocked, type SeqItem, type Sequence } from './exemplarSequences';
 import CopyLinkButton from './CopyLinkButton';
+import { ItemNote, NoteDot, type NoteProps } from './ItemNoteButton';
 
 export interface CompareSide { seq: string; index: number }
 
@@ -34,18 +38,30 @@ interface ExemplarCompareModalProps {
   sign?: (url: string) => string;
   /** Püsiv link sellele kõrvutusele (nupp „Kopeeri link"). */
   shareUrl?: string;
+  /** Märge / lehe kommentaarid (#888). */
+  noteProps?: NoteProps;
 }
 
 type SideName = 'left' | 'right';
 const DEFAULT_VIEW: ViewState = { scale: 1, x: 0, y: 0 };
+/** Poole eraldi nihe ühise vaate suhtes: suurenduse kordaja `k` ja nihe (konteineri osades). */
+interface Adjust { k: number; x: number; y: number }
+const NO_ADJUST: Adjust = { k: 1, x: 0, y: 0 };
+const NO_ADJUSTS: Record<SideName, Adjust> = { left: NO_ADJUST, right: NO_ADJUST };
+const isAdjusted = (a: Adjust) => a.k !== 1 || a.x !== 0 || a.y !== 0;
 
 const ExemplarCompareModal: React.FC<ExemplarCompareModalProps> = ({
   title, sequences, seqLabel, left, right, onChange, canEdit, onSavePair, onClose, sign = u => u, shareUrl,
+  noteProps,
 }) => {
   const { t } = useTranslation(['workspace', 'common']);
   const [locked, setLocked] = useState(true);
   const [zoomTogether, setZoomTogether] = useState(true);
   const [view, setView] = useState<ViewState>(DEFAULT_VIEW);
+  const [adjust, setAdjust] = useState<Record<SideName, Adjust>>(NO_ADJUSTS);
+  // Ctrl hoitakse refis: `ImageViewer` annab vaate muutuse ilma sündmuseta.
+  const ctrlRef = useRef(false);
+  const rootRef = useRef<HTMLDivElement>(null);
   const [saving, setSaving] = useState(false);
   const hovered = useRef<SideName>('left');
 
@@ -87,9 +103,51 @@ const ExemplarCompareModal: React.FC<ExemplarCompareModalProps> = ({
   closeRef.current = onClose;
 
   useEffect(() => {
+    const track = (e: KeyboardEvent | MouseEvent) => { ctrlRef.current = e.ctrlKey; };
+    // Ctrl+ratas on brauseris lehe suum — kõrvutuse peal tähendab see ühe poole suurendust.
+    const onWheel = (e: WheelEvent) => {
+      ctrlRef.current = e.ctrlKey;
+      if (e.ctrlKey && rootRef.current?.contains(e.target as Node)) e.preventDefault();
+    };
+    const opts = { capture: true } as const;
+    window.addEventListener('keydown', track, opts);
+    window.addEventListener('keyup', track, opts);
+    window.addEventListener('mousedown', track, opts);
+    window.addEventListener('mousemove', track, opts);
+    window.addEventListener('wheel', onWheel, { capture: true, passive: false });
+    return () => {
+      window.removeEventListener('keydown', track, opts);
+      window.removeEventListener('keyup', track, opts);
+      window.removeEventListener('mousedown', track, opts);
+      window.removeEventListener('mousemove', track, opts);
+      window.removeEventListener('wheel', onWheel, opts);
+    };
+  }, []);
+
+  /** Poole vaade = ühine vaade + selle poole nihe. */
+  const sideView = (name: SideName): ViewState => {
+    const a = adjust[name];
+    return { scale: view.scale * a.k, x: view.x + a.x, y: view.y + a.y };
+  };
+  /** Ctrl all: muutus läheb ainult selle poole nihkesse; muidu ühisesse vaatesse. */
+  const onSideView = (name: SideName) => (v: ViewState) => {
+    const a = adjust[name];
+    if (ctrlRef.current) {
+      setAdjust(prev => ({ ...prev, [name]: { k: v.scale / view.scale, x: v.x - view.x, y: v.y - view.y } }));
+    } else {
+      setView({ scale: v.scale / a.k, x: v.x - a.x, y: v.y - a.y });
+    }
+  };
+  const adjusted = isAdjusted(adjust.left) || isAdjusted(adjust.right);
+
+  useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') { e.preventDefault(); closeRef.current(); return; }
-      const tag = (e.target as HTMLElement | null)?.tagName;
+      // Märke hüpikaknas ei sulge Escape vaaturit (#888); suumi/jada juhtelementidel sulgeb.
+      const target = e.target as HTMLElement | null;
+      if (e.key === 'Escape' && !target?.closest?.('[data-testid="item-note-popover"]')) {
+        e.preventDefault(); closeRef.current(); return;
+      }
+      const tag = target?.tagName;
       if (tag === 'SELECT' || tag === 'INPUT' || tag === 'TEXTAREA') return;
       if (e.key === 'ArrowRight') { e.preventDefault(); stepRef.current(1); }
       else if (e.key === 'ArrowLeft') { e.preventDefault(); stepRef.current(-1); }
@@ -149,6 +207,7 @@ const ExemplarCompareModal: React.FC<ExemplarCompareModalProps> = ({
             })}
           </select>
           <span className="font-medium text-gray-800">{itemLabel(seq, item)}</span>
+          <ItemNote np={noteProps} seq={seq} item={item} />
           {pairN !== undefined && (pairHere ? (
             <span className="text-[11px] px-1.5 rounded-full border border-primary-300 text-primary-800">
               ⇄ {t('exemplarPage.pageLabel', { n: pairN })}
@@ -173,7 +232,7 @@ const ExemplarCompareModal: React.FC<ExemplarCompareModalProps> = ({
         </div>
         <div className="flex-1 min-h-0 relative bg-slate-900">
           {item && (zoomTogether
-            ? <ImageViewer src={sign(item.url)} view={view} onViewChange={setView} />
+            ? <ImageViewer src={sign(item.url)} view={sideView(name)} onViewChange={onSideView(name)} />
             : <ImageViewer key={`free-${name}`} src={sign(item.url)} />)}
         </div>
         <Strip seq={seq} index={side.index} onPick={go} sign={sign} />
@@ -182,7 +241,7 @@ const ExemplarCompareModal: React.FC<ExemplarCompareModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-[1300] flex items-center justify-center overflow-hidden bg-black/70 p-2 sm:p-4"
+    <div ref={rootRef} className="fixed inset-0 z-[1300] flex items-center justify-center overflow-hidden bg-black/70 p-2 sm:p-4"
       role="dialog" aria-modal="true" data-testid="exemplar-compare-modal">
       <div className="bg-white rounded-xl shadow-2xl w-full h-full flex flex-col overflow-hidden">
         <div className="flex flex-wrap items-center gap-3 px-4 py-2.5 border-b border-gray-200">
@@ -195,11 +254,17 @@ const ExemplarCompareModal: React.FC<ExemplarCompareModalProps> = ({
               {locked ? <Lock size={14} /> : <LockOpen size={14} />}
               {locked ? t('compare.locked') : t('compare.unlocked')}
             </button>
-            <label className="inline-flex items-center gap-1.5 text-gray-700">
+            <label className="inline-flex items-center gap-1.5 text-gray-700" title={t('compare.ctrlHint')}>
               <input type="checkbox" checked={zoomTogether} aria-label={t('compare.zoomTogether')}
-                onChange={e => setZoomTogether(e.target.checked)} />
+                onChange={e => { setZoomTogether(e.target.checked); setAdjust(NO_ADJUSTS); }} />
               {t('compare.zoomTogether')}
             </label>
+            {zoomTogether && adjusted && (
+              <button type="button" onClick={() => setAdjust(NO_ADJUSTS)}
+                className="px-2.5 py-1 rounded border border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100">
+                {t('compare.realign')}
+              </button>
+            )}
             <input type="range" min={1} max={8} step={0.1} value={view.scale} disabled={!zoomTogether}
               aria-label={t('compare.zoomLevel')} className="w-28 disabled:opacity-40"
               onChange={e => setView(v => ({ ...v, scale: Number(e.target.value) }))} />
@@ -218,7 +283,8 @@ const ExemplarCompareModal: React.FC<ExemplarCompareModalProps> = ({
 
         <div className="flex flex-wrap items-center gap-3 px-4 py-2 border-t border-gray-200 text-sm text-gray-600">
           {locked
-            ? <span>← → · {t('compare.now', { left: itemLabel(lSeq, lItem), right: itemLabel(rSeq, rItem) })}</span>
+            ? <span>← → · {t('compare.now', { left: itemLabel(lSeq, lItem), right: itemLabel(rSeq, rItem) })}
+              {zoomTogether && <span className="ml-3 text-gray-400">{t('compare.ctrlHint')}</span>}</span>
             : <span>{t('compare.alignHint')}</span>}
           {canEdit && onSavePair && pair && (pair.saved ? (
             <span className="ml-auto text-primary-700">{t('compare.pairSaved')}</span>
@@ -248,9 +314,10 @@ const Strip: React.FC<{ seq?: Sequence; index: number; onPick: (i: number) => vo
     <div ref={ref} className="flex gap-1.5 overflow-x-auto px-3 py-2 border-t border-gray-100">
       {seq.items.map((it, i) => (
         <button key={it.key} type="button" data-index={i} onClick={() => onPick(i)}
-          className={`shrink-0 rounded-sm ${i === index ? 'outline outline-2 outline-offset-1 outline-primary-600' : ''}`}>
+          className={`relative shrink-0 rounded-sm ${i === index ? 'outline outline-2 outline-offset-1 outline-primary-600' : ''}`}>
           {/* `object-contain`: rõhtne pilt jääb tervikuna näha (nagu halduse PageCard). */}
           <img src={sign(it.thumb)} alt="" loading="lazy" className="h-12 w-9 object-contain rounded-sm bg-gray-200" />
+          <NoteDot item={it} />
         </button>
       ))}
     </div>

@@ -13,6 +13,7 @@ from ..utils import find_directory_by_id
 from ..work_sets_access import load_work_metadata_by_id
 from .. import work_exemplars as we
 from ..exemplar_images import image_previews
+from ..exemplar_observations import observation_counts
 from ..meili_doc import enumerate_page_images
 from .. import exemplar_proposals as epp
 from ..rate_limit import check_rate_limit, get_client_ip
@@ -62,6 +63,8 @@ def _exemplars_view(work_id: str, path: str, meta: dict, user) -> dict:
         "convolutes": we.resolve_convolutes(work_id, meta, user),
         # Eksemplari pildid (ADR 0079): kaardi pildiriba ilma eksemplari kohta eraldi päringuta.
         "images": image_previews(path, [x.get("id") for x in exemplars]),
+        # Vaatlused (#696, ADR 0091): arv eksemplari kohta, ainult vaatlustega eksemplarid.
+        "observations": observation_counts(path, [x.get("id") for x in exemplars]),
         # Pooleli lehestiku asendus (ADR 0089 p 6): „Lõpeta" nupp märgi põhjal.
         "replace_pending": _replace_pending(path),
     }
@@ -97,7 +100,8 @@ def promote_start(work_id: str, eid: str, body: dict = Body(...), user=Depends(r
     from .. import promote
     path = _writable(work_id, user)
     uid = _promote_call(promote.start, path, work_id, eid, body.get("unknown_target"),
-                        body.get("confirmed_edited") or {}, user["username"])
+                        body.get("confirmed_edited") or {}, user["username"],
+                        confirmed_noted=body.get("confirmed_noted") or [])
     return {"upload_id": uid}
 
 
@@ -124,7 +128,8 @@ def promote_confirm(upload_id: str, body: dict = Body(...), user=Depends(require
         raise HTTPException(status_code=404, detail={"code": "no_promote"})
     # Kirjutusõigus sihtteosele (ADR 0031) — roll üksi ei piisa.
     _writable(st["replace_work_id"], user)
-    _promote_call(promote.confirm, upload_id, body.get("unknown_target"), body.get("confirmed_edited") or {})
+    _promote_call(promote.confirm, upload_id, body.get("unknown_target"), body.get("confirmed_edited") or {},
+                  body.get("confirmed_noted") or [])
     return {"status": "ok"}
 
 
@@ -261,3 +266,17 @@ def exemplar_proposals_decide(work_id: str, background_tasks: BackgroundTasks,
     return _epp(epp.decide, work_id, path, user["username"], picks, (body or {}).get("action"),
                 background_tasks=background_tasks)
 
+
+
+@router.get("/works/{work_id}/exemplar-notes")
+def list_exemplar_notes(work_id: str, user=Depends(optional_user)):
+    """Paaris eksemplari piltide märkmed (töölaud) ja lehe kommentaarid (kõrvutus), #888.
+
+    Sync `def` (ADR 0002: kettalt lugemine). Vastus sõltub lugemisõigusest → EI lähe
+    `server/cache.py`-sse.
+    """
+    from ..exemplar_notes import collect_work_notes
+    path, meta = _dir_and_meta(work_id)
+    if not can_read_work(meta, user):
+        raise HTTPException(status_code=403, detail="Puudub ligipääs")
+    return collect_work_notes(path, meta)

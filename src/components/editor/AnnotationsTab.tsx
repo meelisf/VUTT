@@ -13,6 +13,9 @@ import WorkPartsPanel from './WorkPartsPanel';
 import { canEditWork, isAtLeast } from '../../utils/roleUtils';
 import TextAnnotationsPanel from './TextAnnotationsPanel';
 import AnnotationsGuide, { type GuideKey } from './AnnotationsGuide';
+import ExemplarNotesBlock from './ExemplarNotesBlock';
+import { useExemplarNotes } from './useExemplarNotes';
+import { pageStem } from './useTextProposal';
 
 interface AnnotationsTabProps {
   work?: Work;
@@ -67,7 +70,14 @@ const AnnotationsTab: React.FC<AnnotationsTabProps> = ({
   onDeleteTextAnnotation,
 }) => {
   const location = useLocation();
-  const highlightedCommentId = new URLSearchParams(location.search).get('comment');
+  const query = new URLSearchParams(location.search);
+  const highlightedCommentId = query.get('comment');
+  const notesParam = query.get('notes');
+
+  // Selle lehega paaris eksemplari piltide märkmed (#888) — ainult lugemiseks.
+  const workId = work?.work_id ?? _page.work_id;
+  const stem = pageStem(_page);
+  const exemplarNotes = useExemplarNotes(workId, authToken)[stem] ?? [];
 
 
   useEffect(() => {
@@ -95,11 +105,21 @@ const AnnotationsTab: React.FC<AnnotationsTabProps> = ({
       if (key === 'addNote') target?.querySelector<HTMLTextAreaElement>('textarea')?.focus({ preventScroll: true });
     });
   };
+  // `?notes=add` (kõrvutuse link „Lisa märge töölaual"): üks kord kommentaarikasti juurde.
+  const notesJumped = useRef(false);
+  useEffect(() => {
+    if (notesParam !== 'add' || notesJumped.current) return;
+    notesJumped.current = true;
+    jump('addNote');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [notesParam]);
+
   const guide = (
     <AnnotationsGuide
       counts={{
         toc: partsCount, workSets: setsCount, workTags: work?.tags?.length ?? 0,
-        textAnnotations: textAnnotations.length, pageTags: page_tags.length, pageNotes: comments.length,
+        textAnnotations: textAnnotations.length, pageTags: page_tags.length,
+        pageNotes: comments.length + exemplarNotes.length,
       }}
       canAddNote={!readOnly && !!user}
       onJump={jump}
@@ -170,6 +190,7 @@ const AnnotationsTab: React.FC<AnnotationsTabProps> = ({
           user={user}
           highlightedCommentId={highlightedCommentId}
         />
+        {workId && <ExemplarNotesBlock workId={workId} stem={stem} notes={exemplarNotes} />}
       </div>
 
       <CommentHistoryPanel

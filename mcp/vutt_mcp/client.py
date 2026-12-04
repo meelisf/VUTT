@@ -3,7 +3,10 @@
 Ühekordse koodiga ettepaneku esitamine käib siit ilma editori sessioonita.
 Autoriteetse isikukaardi kirjutust MCP ei tee.
 """
+import base64
+import json
 import logging
+import threading
 import time
 from urllib.parse import quote
 
@@ -18,18 +21,42 @@ MEILI_INDEX = "teosed"
 TIMEOUT_SECONDS = 20.0
 RETRY_STATUSES = {429, 500, 502, 503, 504}
 MAX_RETRY_SLEEP = 5.0
+ANON_TOKEN_PATH = "/api/meili-token"
+# Token uuendatakse enne aegumist; `exp`-ita tokenit hoitakse lühikest aega.
+ANON_TOKEN_MARGIN = 120
+ANON_TOKEN_FALLBACK_TTL = 600
 
 
 class VuttClient:
     def __init__(self, settings: Settings, transport: httpx.BaseTransport | None = None):
         self._settings = settings
         self._http = httpx.Client(timeout=TIMEOUT_SECONDS, transport=transport)
+        # Anonüümse režiimi token (ADR 0090 täiendus 2026-12-04); lukk, sest
+        # tööriistad võivad joosta paralleelsetes lõimedes.
+        self._anon_token: str | None = None
+        self._anon_valid_until = 0.0
+        self._anon_lock = threading.Lock()
 
     # ── avalik pind ────────────────────────────────────────────────────────
     def meili_search(self, body: dict) -> dict:
         url = f"{self._settings.base_url}/meili/indexes/{MEILI_INDEX}/search"
-        headers = {"Authorization": f"Bearer {self._settings.meili_key}"}
-        return self._request("POST", url, headers=headers, json=body)
+        key = self._settings.meili_key
+        if key:
+            headers = {"Authorization": f"Bearer {key}"}
+            return self._request("POST", url, headers=headers, json=body)
+        # Anonüümne: 401/403 tähendab tavaliselt aegunud tokenit (nt arvuti
+        # ärkas unest) — küsi üks kord uus ja korda.
+        for attempt in (1, 2):
+            headers = {"Authorization": f"Bearer {self._public_token(force=attempt == 2)}"}
+            try:
+                return self._request("POST", url, headers=headers, json=body)
+            except VuttConfigError:
+                if attempt == 2:
+                    raise VuttTemporaryError(
+                        "VUTT lükkas avaliku otsingutokeni tagasi ka pärast uuendust. "
+                        "Proovi hiljem uuesti."
+                    ) from None
+        raise AssertionError("kättesaamatu")
 
     def api_get(self, path: str, params: dict | None = None) -> dict | list:
         url = f"{self._settings.base_url}/api/files{path}"
@@ -42,7 +69,9 @@ class VuttClient:
         surnud tokenit ja 401-t.
         """
         url = f"{self._settings.base_url}/api/files{path}"
-        headers = {"X-Vutt-Search-Key": self._settings.meili_key}
+        # Võtmeta päring = anonüümne vaade (avalikud kogud, ADR 0090 p 3).
+        key = self._settings.meili_key
+        headers = {"X-Vutt-Search-Key": key} if key else {}
         return self._request("GET", url, headers=headers)
 
     def api_post(self, path: str, json_body: dict) -> dict | list:
@@ -55,6 +84,25 @@ class VuttClient:
         return self._request("POST", url, json=json_body, retry=False)
 
     # ── sisemine ───────────────────────────────────────────────────────────
+    def _public_token(self, force: bool = False) -> str:
+        """Sama avalik tenant-token, mille saab iga sisselogimata veebikülastaja."""
+        with self._anon_lock:
+            if not force and self._anon_token and time.time() < self._anon_valid_until:
+                return self._anon_token
+            data = self.api_get(ANON_TOKEN_PATH)
+            token = data.get("token") if isinstance(data, dict) else None
+            if not token:
+                raise VuttTemporaryError(
+                    "VUTT ei andnud avalikku otsingutokenit. Proovi hiljem uuesti."
+                )
+            exp = _jwt_exp(token)
+            now = time.time()
+            self._anon_valid_until = (
+                exp - ANON_TOKEN_MARGIN if exp else now + ANON_TOKEN_FALLBACK_TTL
+            )
+            self._anon_token = token
+            return token
+
     def image_get(self, path: str) -> tuple[bytes, str]:
         """Loeb indeksi pilditee samast VUTT-ist, ilma otsinguvõtit saatmata."""
         path = path.lstrip("/")
@@ -115,15 +163,13 @@ class VuttClient:
         if code == 200:
             return response.json()
         if code in (401, 403):
-            # Kaks võtmeliiki (mcp/README.md): admini otsinguvõti või välise
-            # kasutaja aeguv tenant-token. Viimase tavaline tõrge on aegumine —
-            # teade peab selle välja ütlema, muidu otsib kasutaja viga mujalt.
+            # Anonüümne režiim püüab selle `meili_search`-is ja uuendab tokeni;
+            # siia jõuab sõnum ainult seatud VUTT_MEILI_SEARCH_KEY korral.
             raise VuttConfigError(
-                f"VUTT lükkas võtme tagasi (HTTP {code}). Kui VUTT_MEILI_SEARCH_KEY "
-                f"on sulle antud token, on see tõenäoliselt aegunud või tühistatud — "
-                f"küsi VUTT-i administraatorilt uus. Muidu kontrolli, kas võti on "
-                f"tootmisest ja kehtiv. Pärast võtme vahetust registreeri server "
-                f"uuesti ja ava uus seanss."
+                f"VUTT lükkas võtme tagasi (HTTP {code}). VUTT_MEILI_SEARCH_KEY on "
+                f"kehtetu, aegunud või tühistatud. Avaliku korpuse jaoks võtit ei "
+                f"vaja: registreeri server ilma selleta uuesti ja ava uus seanss. "
+                f"Muidu kontrolli, kas võti on tootmisest ja kehtiv."
             )
         if code == 404:
             raise VuttNotFound(f"Ressurssi ei leitud: {response.request.url.path}")
@@ -138,3 +184,14 @@ class VuttClient:
         if isinstance(detail, str) and detail:
             raise VuttError(f"VUTT vastas veaga (HTTP {code}): {detail[:1000]}")
         raise VuttError(f"VUTT vastas veaga (HTTP {code}): {response.text[:200]}")
+
+
+def _jwt_exp(token: str) -> float | None:
+    """JWT `exp` (sekundid) ilma allkirja kontrollita — ainult uuenduse ajastuseks."""
+    try:
+        payload = token.split(".")[1]
+        payload += "=" * (-len(payload) % 4)
+        exp = json.loads(base64.urlsafe_b64decode(payload)).get("exp")
+        return float(exp) if isinstance(exp, (int, float)) else None
+    except (IndexError, ValueError, AttributeError):
+        return None

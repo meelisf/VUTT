@@ -1,6 +1,6 @@
 # 0090 — Väline MCP-kasutaja saab avaliku tenant-tokeni, mitte serveri otsinguvõtit
 
-**Staatus:** vastu võetud, teostatud (2026-11-30).
+**Staatus:** vastu võetud, teostatud (2026-11-30); otsuse p 1–2 asendatud täiendusega 2026-12-04.
 
 ## Kontekst
 
@@ -38,3 +38,20 @@ vahetus puudutab kogu saiti; ühe inimese ligipääsu ei saa eraldi tühistada.
   tühistus `/admin`-is) on eraldi projekt.
 - Ettepanekute tööriistad (`submit_*`, `get_page_source`) vajavad endiselt agendikoodi
   (ADR 0058); kood on seotud selle loonud kasutajaga.
+
+## Täiendus 2026-12-04: väline kasutaja ei vaja tokenit
+
+Nimeline token (p 1) osutus asjatuks: ta kandis SAMA reeglit (`_access_rule(None)`) kui
+token, mille sait annab igale sisselogimata külastajale (`GET /api/files/api/meili-token`,
+1 h). Tühistus ei kaitsnud midagi — tühistatud kasutaja saab samad andmed veebist. Pikka
+tokenit oli aga vaja tavakanali kaudu edasi anda ja kopeerida.
+
+1. **`VUTT_MEILI_SEARCH_KEY` on valikuline.** Võtmeta käivitub MCP anonüümses režiimis:
+   klient küsib avaliku tokeni ise, hoiab seda JWT `exp`-ini (2 min varuga) ja küsib 401/403
+   järel ühe korra uue (`mcp/vutt_mcp/client.py`). `/mcp/work-sets` saab päise
+   `X-Vutt-Search-Key`-ta päringu → anonüümne (p 3 kehtib).
+2. **`scripts/mcp_tenant_token.py` on eemaldatud** (ainus loodud võti `mcp-doktorant-ove`
+   tühistati enne). Backendi ei muudetud.
+3. Serveri võti jääb adminile (piiratud kogud, kõik töökollektsioonid).
+
+Kasutajapõhine MCP-ligipääs (oma õigused, liikmete-kogud) on endiselt eraldi projekt.
