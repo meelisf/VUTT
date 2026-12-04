@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type MutableRefObject } from 'react';
-import { EditorView, keymap, lineNumbers } from '@codemirror/view';
+import { EditorView, highlightActiveLineGutter, keymap, lineNumbers } from '@codemirror/view';
 import { proposalDiffExtension } from './proposalDiffExtension';
 import { Compartment, EditorState } from '@codemirror/state';
 import { defaultKeymap, history, historyKeymap } from '@codemirror/commands';
@@ -81,6 +81,9 @@ export function useCodeMirrorLifecycle({
         doc: page.text_content || '',
         extensions: [
           lineNumbers(),
+          // Annab aktiivse rea numbrile `.cm-activeLineGutter` klassi — rea järgimise
+          // esiletõst (#897, index.css `.vutt-line-follow`) vajab seda; muidu hele hall (VuttTheme).
+          highlightActiveLineGutter(),
           history(),
           keymap.of([
             ...defaultKeymap,
