@@ -485,7 +485,22 @@
         "ok": "Reakastid üle vaadatud: sobivad",
         "bad": "Reakastid märgitud vigaseks"
       },
-      "confirmRedo": "Valitud lehtede olemasolevad reakastid asendatakse ja ülevaatuse märge kustub."
+      "confirmRedo": "Valitud lehtede olemasolevad reakastid asendatakse ja ülevaatuse märge kustub.",
+      "review": {
+        "title": "Reakastide ülevaatus",
+        "ok": "Sobib",
+        "bad": "Vigane",
+        "onlyPending": "Ainult üle vaatamata",
+        "empty": "Ülevaatamist vajavaid lehti pole.",
+        "changed": "Pilt on muutunud, tuvasta uuesti.",
+        "none": "Sellel lehel pole reakaste.",
+        "loading": "Laen…",
+        "loadError": "Kastide laadimine ebaõnnestus.",
+        "incomplete": "Mittetäielik: kõigile ridadele pole kasti, „Sobib\" pole lubatud.",
+        "conflict": "Kirje muutus vahepeal; laadisin uuesti, vaata üle ja otsusta uuesti.",
+        "error": "Ülevaatuse salvestamine ebaõnnestus."
+      },
+      "openReview": "Vaata üle"
     }
   },
   "metadata": {

@@ -69,7 +69,9 @@ import type { Exemplar } from '../types';
 import ExemplarProposalsTab from './manage/exemplars/ExemplarProposalsTab';
 import { listExemplarProposals } from '../services/exemplarProposalsApi';
 import { bumpWorkImageEpoch } from '../utils/workImageEpoch';
+import { IMAGE_BASE_URL } from '../config';
 import { LineBoxesIcon } from '../components/icons';
+import LineBoxReviewModal from './manage/lineBoxes/LineBoxReviewModal';
 import {
   LineBoxSummary, cancelLineBoxes, estimateLineBoxes, getLineBoxSummary, lineBoxRunBody, startLineBoxes,
 } from '../services/lineBoxApi';
@@ -174,6 +176,7 @@ const WorkManage: React.FC = () => {
   const [lineBoxSummary, setLineBoxSummary] = useState<LineBoxSummary | null>(null);
   const [lineBoxProgress, setLineBoxProgress] = useState<{ done: number; total: number } | null>(null);
   const [lineBoxBusy, setLineBoxBusy] = useState(false);
+  const [lineBoxReviewOpen, setLineBoxReviewOpen] = useState(false);
 
   // Hulgivalik + liigutamine
   const [selectedFiles, setSelectedFiles] = useState<Set<string>>(new Set());
@@ -1214,6 +1217,17 @@ const WorkManage: React.FC = () => {
                     </button>
                   )
                 )}
+                {/* Ülevaatus: nähtav, kui mõnel lehel on tuvastus (olek ≠ missing). */}
+                {isAdmin && !lineBoxProgress && pages.some((p) => {
+                  const st = lineBoxSummary?.pages[p.filename]?.state;
+                  return st && st !== 'missing';
+                }) && (
+                  <button type="button" onClick={() => setLineBoxReviewOpen(true)}
+                    data-testid="line-boxes-review-open"
+                    className="px-2 py-1 text-xs border border-gray-300 text-gray-600 rounded hover:bg-gray-50">
+                    {t('manage.lineBoxes.openReview')}
+                  </button>
+                )}
                 {pages.length > 0 && (
                   <button onClick={handleSelectNoText}
                     className="px-2 py-1 text-xs border border-amber-300 text-amber-700 rounded hover:bg-amber-50">
@@ -1762,6 +1776,24 @@ const WorkManage: React.FC = () => {
           onAdjustClear={handleEditorAdjustClear}
           // Järjekorra mustandi ajal on lehetoimingud blokeeritud (ADR 0050) — siis teed ei pakuta.
           onApplyAll={hasReorderChanges || pageOpsSaving ? undefined : () => { setEditorTarget(null); setPageOpsConfirmOpen(true); }}
+        />
+      )}
+
+      {/* Reakastide ülevaatus (#897): sama URL hashimiseks ja <img src>-iks. */}
+      {lineBoxReviewOpen && workId && lineBoxSummary && (
+        <LineBoxReviewModal
+          workId={workId}
+          files={[...pages].sort((a, b) => a.page_num - b.page_num)
+            .map((p) => p.filename)
+            .filter((f) => (lineBoxSummary.pages[f]?.state ?? 'missing') !== 'missing')}
+          states={Object.fromEntries(Object.entries(lineBoxSummary.pages).map(([f, v]) => [f, v.state]))}
+          imageUrlOf={(f) => {
+            const img = pages.find((p) => p.filename === f)?.lehekylje_pilt.split('/').pop() ?? f;
+            return `${IMAGE_BASE_URL}/${workId}/${img}${imageToken ? `?exp=${imageToken.exp}&sig=${imageToken.sig}` : ''}`;
+          }}
+          onClose={() => setLineBoxReviewOpen(false)}
+          onReviewed={(f, state) => setLineBoxSummary((s) => s && s.pages[f]
+            ? { ...s, pages: { ...s.pages, [f]: { ...s.pages[f], state } } } : s)}
         />
       )}
 

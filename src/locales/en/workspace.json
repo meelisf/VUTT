@@ -485,7 +485,22 @@
         "ok": "Line boxes reviewed: correct",
         "bad": "Line boxes marked as wrong"
       },
-      "confirmRedo": "Existing line boxes of the selected pages will be replaced and their review mark cleared."
+      "confirmRedo": "Existing line boxes of the selected pages will be replaced and their review mark cleared.",
+      "review": {
+        "title": "Line box review",
+        "ok": "Fits",
+        "bad": "Faulty",
+        "onlyPending": "Unreviewed only",
+        "empty": "No pages need review.",
+        "changed": "The image has changed, detect again.",
+        "none": "This page has no line boxes.",
+        "loading": "Loading…",
+        "loadError": "Failed to load boxes.",
+        "incomplete": "Incomplete: not every row has a box, \"Fits\" is not allowed.",
+        "conflict": "The entry changed meanwhile; reloaded, review and decide again.",
+        "error": "Failed to save the review."
+      },
+      "openReview": "Review"
     }
   },
   "metadata": {
