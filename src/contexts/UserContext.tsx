@@ -5,6 +5,7 @@ import { setSessionExpiredHandler } from '../services/apiClient';
 import i18n from '../i18n';
 import { useMeilisearch } from './MeilisearchContext';
 import { useVisibleInterval } from '../hooks/useVisibleInterval';
+import { AuthTokenContext } from './authTokenContext';
 
 export type ResultsPage = 'works' | 'persons';
 export type ResultsView = 'cards' | 'list';
@@ -275,7 +276,9 @@ export const UserProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
   return (
     <UserContext.Provider value={value}>
-      {children}
+      <AuthTokenContext.Provider value={authToken}>
+        {children}
+      </AuthTokenContext.Provider>
     </UserContext.Provider>
   );
 };

@@ -1,0 +1,18 @@
+[
+  {"name": "tavaline kaks rida", "text": "esimene rida\nteine rida",
+   "rows": [{"text": "esimene rida", "doc_line": 1, "kind": "main"}, {"text": "teine rida", "doc_line": 2, "kind": "main"}]},
+  {"name": "ainult pb rida", "text": "<pb/>", "rows": []},
+  {"name": "marginaalia põhirea sees", "text": "a <m>x</m> b <m>y</m>",
+   "rows": [{"text": "a b", "doc_line": 1, "kind": "main"}, {"text": "x", "doc_line": 1, "kind": "marg"}, {"text": "y", "doc_line": 1, "kind": "marg"}]},
+  {"name": "marginaalia sees märgend", "text": "<m><i>z</i></m>",
+   "rows": [{"text": "z", "doc_line": 1, "kind": "marg"}]},
+  {"name": "tühi marginaalia", "text": "<m></m>", "rows": []},
+  {"name": "crlf", "text": "rida1\r\nrida2",
+   "rows": [{"text": "rida1", "doc_line": 1, "kind": "main"}, {"text": "rida2", "doc_line": 2, "kind": "main"}]},
+  {"name": "fraktuur", "text": "<f>Fraktur</f> text",
+   "rows": [{"text": "Fraktur text", "doc_line": 1, "kind": "main"}]},
+  {"name": "tühi rida keskel", "text": "üks\n\nkolm",
+   "rows": [{"text": "üks", "doc_line": 1, "kind": "main"}, {"text": "kolm", "doc_line": 3, "kind": "main"}]},
+  {"name": "marginaalia ilma põhitekstita", "text": "<m>küljel</m>\nkeha",
+   "rows": [{"text": "küljel", "doc_line": 1, "kind": "marg"}, {"text": "keha", "doc_line": 2, "kind": "main"}]}
+]

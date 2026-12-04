@@ -39,6 +39,7 @@ from .routers.mcp_read import router as mcp_read_router
 from .routers.work_parts import router as work_parts_router
 from .routers.work_relations import router as work_relations_router
 from .routers.work_exemplars import router as work_exemplars_router
+from .routers.line_boxes import router as line_boxes_router
 from .routers.exemplar_images import router as exemplar_images_router
 from .routers.page_text_proposals import router as page_text_proposals_router
 from .routers.agent_proposals import router as agent_proposals_router
@@ -105,6 +106,9 @@ async def lifespan(app: FastAPI):
     # seda kaasa võtta enne taastet (PR #881). Tavaliselt märke pole → kohe edasi.
     from .upload import replace_recovery
     await run_in_threadpool(replace_recovery.recover_all)
+    # Reakastide hoidla (#897): commitimata `_line_boxes.json` → HEAD (tõde = commititud seis).
+    from . import line_boxes as _line_boxes
+    await run_in_threadpool(_line_boxes.recover_uncommitted_all, BASE_DIR)
     from . import promote as _promote
     await run_in_threadpool(_promote.cleanup_staging)
     # Tervikluse kontroll ja ajalooindeksi hooldus ei pea API käivitumist blokeerima.
@@ -183,6 +187,7 @@ app.include_router(mcp_read_router)
 app.include_router(work_parts_router)
 app.include_router(work_relations_router)
 app.include_router(work_exemplars_router)
+app.include_router(line_boxes_router)
 app.include_router(exemplar_images_router)
 app.include_router(page_text_proposals_router)
 app.include_router(agent_proposals_router)

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type MutableRefObject } from 'react';
 import { EditorView, keymap, lineNumbers } from '@codemirror/view';
+import { cursorLineHighlight } from './cursorLine';
 import { proposalDiffExtension } from './proposalDiffExtension';
 import { Compartment, EditorState } from '@codemirror/state';
 import { defaultKeymap, history, historyKeymap } from '@codemirror/commands';
@@ -12,6 +13,7 @@ import { vuttTheme } from './VuttTheme';
 import { createVuttSearchPanel } from './VuttSearchPanel';
 import { isPageSwapUpdate } from './editorAnnotations';
 import { applyMacron } from './combiningMarkCommand';
+import { publishEditorState } from '../lineFollow/lineFollowStore';
 import { scriptModeExtension, scriptModeField, toggleScriptMode, type PageScript } from './scriptMode';
 
 interface UseCodeMirrorLifecycleParams {
@@ -80,6 +82,10 @@ export function useCodeMirrorLifecycle({
         doc: page.text_content || '',
         extensions: [
           lineNumbers(),
+          // `.cm-activeLine` + `.cm-activeLineGutter` kursori reale (#897): rea järgimisel
+          // märgib neid index.css `.vutt-line-follow` (tekst + number, ka marginaaliaveerus);
+          // muidu nähtamatud. Rida = `cursorLineNumber`, sama mis pildi vööl.
+          cursorLineHighlight(),
           history(),
           keymap.of([
             ...defaultKeymap,
@@ -111,6 +117,8 @@ export function useCodeMirrorLifecycle({
             // muudatus — muidu küsitaks lahkumisel salvestamist ilma et kasutaja
             // oleks midagi teinud (vt editorAnnotations.ts).
             if (update.docChanged && !isPageSwapUpdate(update.transactions)) setIsDirty(true);
+            // Rea järgimine pildil (#897): ka lehevahetuse tehing (pageSwap) uuendab poodi
+            if (update.docChanged || update.selectionSet) publishEditorState(update.state);
             const count = update.state.field(marginaliaField).blocks.length;
             setMarginaliaCount(prev => (prev === count ? prev : count));
             const sm = update.state.field(scriptModeField);
@@ -123,6 +131,7 @@ export function useCodeMirrorLifecycle({
     });
 
     viewRef.current = view;
+    publishEditorState(view.state);
     setMarginaliaCount(view.state.field(marginaliaField).blocks.length);
     setScriptMode(view.state.field(scriptModeField));
 

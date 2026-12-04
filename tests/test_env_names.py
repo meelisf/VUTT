@@ -41,6 +41,15 @@ def _reload_config(monkeypatch, env: dict, dotenv_text=None, tmp_path=None):
     else:
         monkeypatch.setenv("VUTT_DOTENV_DIR", str(tmp_path or PROJECT_ROOT / "nonexistent"))
 
+    # Testi lõpus PEAB algne moodul tagasi tulema (sys.modules JA paketi atribuut):
+    # muidu jääb `from server import config` osutama uuele objektile, samas kui
+    # juba laetud moodulid (`from . import config`) hoiavad vana — monkeypatch
+    # ühel ei jõua teiseni (#897 test_line_box_jobs kukkus järjekorrast sõltuvalt).
+    import server
+    if "server.config" in sys.modules:
+        monkeypatch.setitem(sys.modules, "server.config", sys.modules["server.config"])
+    if hasattr(server, "config"):
+        monkeypatch.setattr(server, "config", server.config)
     sys.modules.pop("server.config", None)
     return importlib.import_module("server.config")
 

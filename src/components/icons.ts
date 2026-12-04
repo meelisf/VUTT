@@ -37,6 +37,7 @@ export {
   // Muu
   GalleryHorizontal as CompareIcon, // eksemplaride kõrvutus
   Stamp as WatermarkIcon, // vesimärk / paber (vaatlused, ADR 0091)
+  Rows3 as LineBoxesIcon, // reakastid: tuvastus ja lehe olek (#897)
   ArchiveRestore as RestoreIcon, // taasta prügikastist, ajaloost, originaal
   ListRestart as ResetIcon, // lähtesta vaikeväärtustele
   Undo2 as UndoIcon, // võta viimane toiming tagasi

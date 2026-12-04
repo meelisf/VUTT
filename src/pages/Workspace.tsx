@@ -16,6 +16,9 @@ import TextEditor from '../components/TextEditor';
 import UnsavedChangesDialog from '../components/UnsavedChangesDialog';
 import LanguageSwitcher from '../components/LanguageSwitcher';
 import { useUser } from '../contexts/UserContext';
+import { useLineFollowEnabled } from '../components/lineFollow/useLineFollowEnabled';
+import { useLineFollowToggle } from '../components/lineFollow/lineFollowStore';
+import { imageFileFromUrl } from '../components/lineFollow/useLineBoxes';
 import { useImageToken, withImageToken } from '../contexts/ImageTokenContext';
 import { getWorkImageEpoch, withWorkImageEpoch } from '../utils/workImageEpoch';
 import { getViewerToken, type ViewerTokenResponse } from '../services/workApi';
@@ -40,6 +43,9 @@ const Workspace: React.FC = () => {
   const { t } = useTranslation(['workspace', 'common', 'auth']);
   const { user, authToken, logout, sessionExpired, clearSessionExpired, isLoading: authInitializing } = useUser();
   const isAdmin = isAtLeast(user?.role, 'admin');
+  // Rea järgimine (#897): redaktori aktiivse rea gutteri aktsent, kui lüliti on sees
+  const lineFollowAllowed = useLineFollowEnabled();
+  const [lineFollowOn] = useLineFollowToggle();
   const { collections, selection, setSelectedCollection } = useCollection();
   const index = useMeiliIndex();
   const [viewerToken, setViewerToken] = useState<string | null>(null);
@@ -692,6 +698,8 @@ const Workspace: React.FC = () => {
               onNavigate={(dir) => navigatePage(dir === 'next' ? 1 : -1)}
               isAdmin={isAdmin}
               onManage={() => navigate(buildManageLink(workId!, page.page_number))}
+              workId={workId}
+              imageFile={imageFileFromUrl(page.image_url)}
             />
           ) : (
             <div className="flex items-center justify-center h-full text-white/50">
@@ -716,7 +724,7 @@ const Workspace: React.FC = () => {
 
         {/* Right: Text Editor */}
         <div className="w-full h-1/2 md:w-1/2 md:h-full bg-white relative flex flex-col">
-          <div className="flex-1 min-h-0">
+          <div className={`flex-1 min-h-0${lineFollowAllowed && lineFollowOn ? ' vutt-line-follow' : ''}`}>
           <TextEditor
             page={page}
             work={work}

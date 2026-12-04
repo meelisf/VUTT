@@ -1,7 +1,12 @@
-import React, { useState, useRef, useEffect, useCallback } from 'react';
+import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ZoomIn, ZoomOut, Maximize2, Download, LayoutGrid } from 'lucide-react';
-import { PageEditorIcon } from './icons';
+import { LineBoxesIcon, PageEditorIcon } from './icons';
+import LineFollowOverlay from './lineFollow/LineFollowOverlay';
+import { useLineFollowSnapshot, useLineFollowToggle } from './lineFollow/lineFollowStore';
+import { useLineFollowEnabled } from './lineFollow/useLineFollowEnabled';
+import { useLineBoxes } from './lineFollow/useLineBoxes';
+import { activeBox, focusOffset } from './lineFollow/focus';
 import { fetchWithTimeout } from '../utils/fetchWithTimeout';
 import { panOffsetForTop } from '../utils/imageViewerGeometry';
 import { imageFadeStyle, FADE_OUT_MS } from '../utils/imageFadeTransition';
@@ -43,13 +48,20 @@ interface ImageViewerProps {
   onNavigate?: (direction: 'prev' | 'next') => void;
   isAdmin?: boolean;
   onManage?: () => void;
+  /** Rea järgimine pildil (#897): mõlemad antud (töölaud) → lüliti on saadaval. */
+  workId?: string;
+  /** Lehe pildi failinimi (kastide võti serveris). */
+  imageFile?: string;
 }
+
+/** Automaatse fookusnihke kestus (ms). */
+const FOCUS_TRANSITION_MS = 200;
 
 /** Juhitud režiimi suurenduse piirid (kõrvutuse liugur 1–8). */
 const CONTROLLED_MIN_SCALE = 0.5;
 const CONTROLLED_MAX_SCALE = 8;
 
-const ImageViewer: React.FC<ImageViewerProps> = ({ src, pageNum, skipFade = false, onGridView, onNavigate, isAdmin, onManage, view, onViewChange }) => {
+const ImageViewer: React.FC<ImageViewerProps> = ({ src, pageNum, skipFade = false, onGridView, onNavigate, isAdmin, onManage, view, onViewChange, workId, imageFile }) => {
   const [innerScale, setInnerScale] = useState(1);
   const [innerPosition, setInnerPosition] = useState({ x: 0, y: 0 });
   const [isDragging, setIsDragging] = useState(false);
@@ -173,6 +185,63 @@ const ImageViewer: React.FC<ImageViewerProps> = ({ src, pageNum, skipFade = fals
     return () => clearTimeout(timer);
   }, [isImageLoading]);
 
+  // ── Rea järgimine pildil (#897) ───────────────────────────────────────
+  // Juhitud režiimis (kõrvutus) väljas — ei kakle `onViewChange`-iga.
+  const lineFollowAllowed = useLineFollowEnabled();
+  const [lineFollowToggle, setLineFollowToggle] = useLineFollowToggle();
+  const lineFollowAvailable = lineFollowAllowed && !controlled && !!workId && !!imageFile;
+  const following = lineFollowAvailable && lineFollowToggle;
+  const followSnap = useLineFollowSnapshot();
+  const { entry: lineEntry, settled: lineBoxesSettled } = useLineBoxes(workId, imageFile, src, following);
+  // Lüliti on sees, aga sellel lehel kehtivaid kaste pole → tuhm nupp + vihje.
+  const noLineBoxes = following && lineBoxesSettled && !lineEntry;
+  const active = useMemo(
+    () => (following && lineEntry && !isImageLoading
+      ? activeBox(lineEntry, followSnap.docTexts, followSnap.curDocLine)
+      : null),
+    [following, lineEntry, isImageLoading, followSnap.docTexts, followSnap.curDocLine],
+  );
+
+  // Fookus käivitub AINULT aktiivse vöö muutusel — mitte suurenduse ega asendi
+  // muutusel, et kasutaja lohistus/suum ei hüppaks tagasi. Muu loetakse refidest.
+  const activeBand = active?.box ?? null;
+  const bandKey = activeBand ? activeBand.join(',') : '';
+  const activeBandRef = useRef(activeBand);
+  activeBandRef.current = activeBand;
+  const innerScaleRef = useRef(innerScale);
+  innerScaleRef.current = innerScale;
+  const [autoFocusing, setAutoFocusing] = useState(false);
+  useEffect(() => {
+    if (!bandKey || controlled) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    // rAF: lehevahetusel registreerib pildi laadimine ülaserva-nihke rAF-i enne
+    // seda effecti — fookus peab tulema pärast seda, muidu kirjutataks üle.
+    const raf = requestAnimationFrame(() => {
+      const band = activeBandRef.current;
+      const img = imgRef.current, container = containerRef.current;
+      if (!band || !img || !container) return;
+      setAutoFocusing(true);
+      setInnerPosition(pos => focusOffset({
+        band,
+        img: { w: img.clientWidth, h: img.clientHeight },
+        container: { w: container.clientWidth, h: container.clientHeight },
+        scale: innerScaleRef.current,
+        pos,
+      }));
+      timer = setTimeout(() => setAutoFocusing(false), FOCUS_TRANSITION_MS);
+    });
+    return () => {
+      cancelAnimationFrame(raf);
+      if (timer) clearTimeout(timer);
+    };
+  }, [bandKey, controlled]);
+
+  const wrapperTransition = isDragging
+    ? 'none'
+    : autoFocusing
+      ? (reducedMotion ? 'none' : `transform ${FOCUS_TRANSITION_MS}ms ease-out`)
+      : 'transform 0.1s ease-out';
+
   // Puuteekraani pinch-to-zoom ja drag tugi
   const touchStateRef = useRef<{
     lastDist: number;
@@ -234,6 +303,7 @@ const ImageViewer: React.FC<ImageViewerProps> = ({ src, pageNum, skipFade = fals
   };
 
   const handleMouseDown = (e: React.MouseEvent) => {
+    setAutoFocusing(false);
     setIsDragging(true);
     setDragStart({ x: e.clientX - position.x, y: e.clientY - position.y });
   };
@@ -267,6 +337,7 @@ const ImageViewer: React.FC<ImageViewerProps> = ({ src, pageNum, skipFade = fals
   });
 
   const handleTouchStart = (e: React.TouchEvent) => {
+    setAutoFocusing(false);
     const ts = touchStateRef.current;
     if (e.touches.length === 1) {
       // Ühe sõrmega lohistamine
@@ -375,6 +446,17 @@ const ImageViewer: React.FC<ImageViewerProps> = ({ src, pageNum, skipFade = fals
             </button>
           )}
           <div className="w-px bg-white/20 mx-1"></div>
+          {lineFollowAvailable && (
+            <button
+              onClick={() => setLineFollowToggle(!lineFollowToggle)}
+              className={`p-2 rounded transition-colors ${lineFollowToggle ? 'bg-white/30 text-white hover:bg-white/40' : 'text-white hover:bg-white/20'} ${noLineBoxes ? 'opacity-50' : ''}`}
+              title={noLineBoxes ? t('imageViewer.lineFollowNoBoxes') : t('imageViewer.lineFollow')}
+              aria-label={noLineBoxes ? t('imageViewer.lineFollowNoBoxes') : t('imageViewer.lineFollow')}
+              aria-pressed={lineFollowToggle}
+            >
+              <LineBoxesIcon size={20} />
+            </button>
+          )}
           <button
             onClick={handleDownload}
             className="p-2 text-white hover:bg-white/20 rounded transition-colors"
@@ -402,10 +484,10 @@ const ImageViewer: React.FC<ImageViewerProps> = ({ src, pageNum, skipFade = fals
         <div
           style={{
             transform: `translate(${position.x}px, ${position.y}px) scale(${scale})`,
-            transition: isDragging ? 'none' : 'transform 0.1s ease-out',
+            transition: wrapperTransition,
             transformOrigin: 'center center'
           }}
-          className="will-change-transform"
+          className="will-change-transform relative"
         >
           <img
             ref={imgRef}
@@ -426,6 +508,7 @@ const ImageViewer: React.FC<ImageViewerProps> = ({ src, pageNum, skipFade = fals
             // keerlema. Katkise pildi käsitleb <img> ise (alt-tekst).
             onError={() => setLoadedSrc(src)}
           />
+          {following && <LineFollowOverlay band={activeBand} rowNumber={active?.rowNumber ?? null} />}
         </div>
       </div>
 

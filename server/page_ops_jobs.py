@@ -6,8 +6,8 @@ jätkus, aga UI näitas viga). Nüüd: POST käivitab lõime, klient pollib olek
 
 Register on `server/jobs.py` (olek protsessi mälus). Serveri restart keset
 tööd → olek „idle"; klient laeb siis nimekirja uuesti ja näeb, mis kettale
-jõudis. Teose kohta korraga üks töö sõltumata liigist (`page_ops`, `add_pdf`)
-— teine start saab 409.
+jõudis. Teose kohta korraga üks töö sõltumata liigist (`page_ops`, `add_pdf`,
+`line_boxes`) — teine start saab 409. Katkestatav on töö oma liigi järgi.
 """
 from .admin_page_ops import PageOpsPartialError, apply_page_ops
 from .jobs import JobRegistry
@@ -17,11 +17,22 @@ get_status = _registry.get_status
 _reset_for_tests = _registry._reset_for_tests
 
 
+def cancel_job(work_id: str, kind: str) -> bool:
+    """Katkestab teose töö. True ainult siis, kui käib SAMA liigi töö (#897)."""
+    return _registry.cancel(work_id, kind)
+
+
+def is_cancelled(work_id: str) -> bool:
+    return _registry.is_cancelled(work_id)
+
+
 def start_job(work_id: str, kind: str, total: int, username: str, fn, on_error=None) -> bool:
     """Käivitab teose taustatöö. False = selle teose MISTAHES liigi töö juba käib.
 
-    Teose kohta on korraga üks töö sõltumata liigist (`page_ops`, `add_pdf`):
-    mõlemad võtavad `work_lock`-i ja muudavad failinimede loendit. `kind` on
+    Teose kohta on korraga üks töö sõltumata liigist (`page_ops`, `add_pdf`,
+    `line_boxes`): `page_ops` ja `add_pdf` võtavad `work_lock`-i ja muudavad
+    failinimede loendit; `line_boxes` (reatuvastus, #897) `work_lock`-i EI võta
+    (kestab minuteid), aga registri välistus hoiab ta lehetoimingutest lahus. `kind` on
     olekus, et klient jälgiks ainult oma liiki tööd ja käsitleks lõppu õigesti —
     PDF-töö lõpp ei tohi tühjendada ootel lehetoimingute plaani.
 

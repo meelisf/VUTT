@@ -9,6 +9,8 @@ normaliseeritud usage-kuju — Google on API kuju vahetanud ja teeb seda uuesti.
 import base64
 import io
 import json
+import re
+import threading
 import time
 from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
@@ -16,7 +18,8 @@ import requests
 from PIL import Image
 
 from ..config import (
-    GEMINI_API_KEY, GEMINI_MAX_REQUEST_BYTES, GEMINI_MAX_RETRIES,
+    GEMINI_ALIGN_THINKING_LEVEL, GEMINI_API_KEY, GEMINI_MAX_INFLIGHT_REQUESTS,
+    GEMINI_MAX_REQUEST_BYTES, GEMINI_MAX_RETRIES,
     GEMINI_OCR_MODEL, GEMINI_REQUEST_TIMEOUT, GEMINI_THINKING_LEVEL, GEMINI_TITLE_TIMEOUT,
     get_logger,
 )
@@ -211,23 +214,11 @@ def _cancelled(should_cancel: Optional[Callable[[], bool]]) -> bool:
     return should_cancel is not None and should_cancel()
 
 
-def transcribe(image_bytes: bytes, instruction: str,
-               few_shot: Sequence[Tuple[bytes, str]] = (),
-               should_cancel: Optional[Callable[[], bool]] = None
-               ) -> Tuple[str, Dict[str, int]]:
-    """Pilt + juhis (+ (pilt, tekst) näited) → (tekst, normaliseeritud usage).
-
-    `should_cancel` on kutsuja katkestuslipp. Üksik HTTP-kutse EI OLE katkestatav
-    (requests ei paku selleks pidet), aga KORDUSED on: lippu kontrollitakse iga
-    katse ees ja iga tagasilöögi-une järel. Ilma selleta võtab kordustega päring
-    kuni `(GEMINI_MAX_RETRIES + 1) * GEMINI_REQUEST_TIMEOUT` + tagasilöögid, mis
-    on kordi rohkem kui katkestamise 30 s join-aken (ADR 0018) — ja just 429-de
-    ajal, mil admin katkestamise nupule vajutabki.
-
-    Vaikimisi `None` = senine käitumine muutumatult.
-    """
-    payload = _fit_payload(image_bytes, instruction, few_shot,
-                           GEMINI_OCR_MODEL, GEMINI_THINKING_LEVEL)
+def _post_with_retries(payload: dict,
+                       should_cancel: Optional[Callable[[], bool]] = None) -> dict:
+    """POST + korduste tsükkel → 200-vastuse JSON. Ühine `transcribe`-le ja
+    `align_lines`-ile. Katkestuslippu kontrollitakse iga katse ees ja iga
+    tagasilöögi-une järel (vt `transcribe`)."""
     headers = {"x-goog-api-key": _api_key(), "Content-Type": "application/json"}
 
     viimane = ""
@@ -250,8 +241,7 @@ def transcribe(image_bytes: bytes, instruction: str,
                     raise GeminiError(
                         "Gemini vastus (200) ei ole loetav JSON: {}".format(
                             type(e).__name__))
-                return (strip_model_output(_extract_text(data)),
-                        _normalize_usage(data.get("usage")))
+                return data
             viimane = _error_summary(response)
             logger.warning("Gemini päring ebaõnnestus: %s", viimane)
             if _error_status(response) == CONTENT_BLOCKED:
@@ -269,6 +259,28 @@ def transcribe(image_bytes: bytes, instruction: str,
             if _cancelled(should_cancel):
                 raise GeminiError(CANCELLED_MSG)
     raise GeminiError("Gemini päring ebaõnnestus: {}".format(viimane))
+
+
+def transcribe(image_bytes: bytes, instruction: str,
+               few_shot: Sequence[Tuple[bytes, str]] = (),
+               should_cancel: Optional[Callable[[], bool]] = None
+               ) -> Tuple[str, Dict[str, int]]:
+    """Pilt + juhis (+ (pilt, tekst) näited) → (tekst, normaliseeritud usage).
+
+    `should_cancel` on kutsuja katkestuslipp. Üksik HTTP-kutse EI OLE katkestatav
+    (requests ei paku selleks pidet), aga KORDUSED on: lippu kontrollitakse iga
+    katse ees ja iga tagasilöögi-une järel. Ilma selleta võtab kordustega päring
+    kuni `(GEMINI_MAX_RETRIES + 1) * GEMINI_REQUEST_TIMEOUT` + tagasilöögid, mis
+    on kordi rohkem kui katkestamise 30 s join-aken (ADR 0018) — ja just 429-de
+    ajal, mil admin katkestamise nupule vajutabki.
+
+    Vaikimisi `None` = senine käitumine muutumatult.
+    """
+    payload = _fit_payload(image_bytes, instruction, few_shot,
+                           GEMINI_OCR_MODEL, GEMINI_THINKING_LEVEL)
+    data = _post_with_retries(payload, should_cancel)
+    return (strip_model_output(_extract_text(data)),
+            _normalize_usage(data.get("usage")))
 
 
 # Kindlad vasted, mis on pärisnimede reeglist tähtsamad. Ilma selleta jättis
@@ -331,3 +343,139 @@ def translate_title(eestikeelne: str) -> Optional[str]:
         # transcribe()-s (vt rida 221, 232) pärast 2026-07-14 võtme leket.
         logger.warning("Pealkirja tõlge kukkus: %s", type(e).__name__)
         return None
+
+
+# =========================================================
+# REA JÄRGIMINE (#897): Gemini joondab transkriptsiooniread lehe pildil kastidega
+# =========================================================
+
+ALIGN_PROMPT_VERSION = 1
+ALIGN_MAX_PX = 1600
+
+# Spike `vlm_lines.py` PROMPT_STD sõna-sõnalt. Muutmisel tõsta ALIGN_PROMPT_VERSION.
+ALIGN_PROMPT = """This is a scanned page of an early modern book or manuscript. Below is the diplomatic transcription of the page, one physical line per numbered row (marginal notes, headers, catchwords and signatures may be included as separate rows).
+
+For EVERY numbered row, locate that line of writing on the image and return its bounding box.
+Ignore ornaments, initials, show-through from the other side of the paper and anything that is not in the transcription.
+If several rows lie on the same physical line (e.g. a table row), give each row the box of its own part.
+
+Return ONLY a JSON array, one object per row, in row order:
+[{{"i": <row number>, "box": [ymin, xmin, ymax, xmax]}}, ...]
+Coordinates are normalized to 0-1000 relative to the image (0,0 = top-left).
+
+Transcription:
+{lines}"""
+
+# Semafor on OCR-iga JAGATUD (üks piir Google'i poole kutsete arvule). Lagi kehtib
+# TÖÖDE ÜLESELT; protsessi-lokaalne, nagu RENDER_SEMAPHORE. `max(1, ...)`: seade
+# tuleb valideerimata env-int'ist, 0 lukustaks iga Gemini-töö vaikselt igaveseks.
+_GEMINI_SEMAPHORE = threading.Semaphore(max(1, GEMINI_MAX_INFLIGHT_REQUESTS))
+
+# Kui tihti kontrollida katkestuslippu semafori järjekorras seistes.
+_GEMINI_SLOT_POLL = 1.0
+
+
+def acquire_slot(should_cancel: Optional[Callable[[], bool]]) -> bool:
+    """Võtab semafori KATKESTATAVALT. Tagastab False, kui töö katkestati ootel.
+
+    `Semaphore.acquire()` ilma timeout'ita ei ole katkestatav: täis semafori taga
+    ootav töö ei reageeriks katkestuslipule enne, kui mõni eelnev lõpeb —
+    `_quiesce_upload` 30 s join aeguks ja töö jääks igavesti `cancelling`-uks
+    (ADR 0018). Seepärast lühike timeout + lipu kontroll ringi peal.
+    """
+    while True:
+        if _cancelled(should_cancel):
+            return False
+        if _GEMINI_SEMAPHORE.acquire(timeout=_GEMINI_SLOT_POLL):
+            return True
+
+
+def release_slot() -> None:
+    _GEMINI_SEMAPHORE.release()
+
+
+def scale_for_alignment(image_bytes: bytes) -> bytes:
+    """Joonduspilt: RGB, pikem külg <= ALIGN_MAX_PX (LANCZOS), JPEG q90.
+
+    PEAB andma täpselt samad pikslid kui varasem partii-eksport — hilisem
+    impordiskript võrdleb pilte piksli kaupa.
+    """
+    im = Image.open(io.BytesIO(image_bytes)).convert("RGB")
+    w, h = im.size
+    if max(w, h) > ALIGN_MAX_PX:
+        s = ALIGN_MAX_PX / max(w, h)
+        im = im.resize((round(w * s), round(h * s)), Image.LANCZOS)
+    buf = io.BytesIO()
+    im.save(buf, "JPEG", quality=90)
+    return buf.getvalue()
+
+
+_OBJ_RE = re.compile(r"\{[^{}]*\}")
+_NUM_RE = re.compile(r"-?\d+(?:\.\d+)?")
+
+
+def _to_box(ymin: float, xmin: float, ymax: float, xmax: float) -> List[float]:
+    """[ymin,xmin,ymax,xmax]/1000 → [x0,y0,x1,y1] vahemikus 0–1, 3 kohta."""
+    def c(v: float) -> float:
+        return round(min(1.0, max(0.0, v / 1000.0)), 3)
+    return [c(xmin), c(ymin), c(xmax), c(ymax)]
+
+
+def parse_alignment(raw: str, n_rows: int) -> Tuple[List[Optional[List[float]]], int]:
+    """Mudeli toorvastus → (kastid pikkusega n_rows, dropped).
+
+    Tolerantne: mudel jätab vahel `"box":` ära (`{"i": 96, 387, 122, 914]}`) või
+    lekitab ymin-i `i` kohale (`{"i": 98, "box": [98, 82, 126, 610]}`). Seepärast
+    loetakse objektist ARVUD, mitte JSON-it:
+    - 5 arvu = i + kast; kui i on vahemikust väljas või juba nähtud, kasutatakse
+      varuindeksit (viimane vastu võetud i)+1, kui see on vahemikus ja tühi;
+      muidu objekt kukub maha (`dropped`);
+    - 4 arvu = kast, i = viimane vastu võetud i + 1 (sama varureegel);
+    - muu arv arve = maha (`dropped`); arvudeta objekt ei loe.
+    """
+    boxes: List[Optional[List[float]]] = [None] * n_rows
+    dropped = 0
+    prev = 0
+
+    def vaba(j: int) -> bool:
+        return 1 <= j <= n_rows and boxes[j - 1] is None
+
+    for m in _OBJ_RE.finditer(raw or ""):
+        nums = [float(x) for x in _NUM_RE.findall(m.group(0))]
+        if not nums:
+            continue
+        if len(nums) == 5:
+            i, kast = int(nums[0]), nums[1:]
+            if not vaba(i):
+                i = prev + 1
+        elif len(nums) == 4:
+            i, kast = prev + 1, nums
+        else:
+            dropped += 1
+            continue
+        if not vaba(i):
+            dropped += 1
+            continue
+        boxes[i - 1] = _to_box(*kast)
+        prev = i
+    return boxes, dropped
+
+
+def align_lines(image_bytes: bytes, rows: List[str],
+                should_cancel: Optional[Callable[[], bool]] = None
+                ) -> Tuple[List[Optional[List[float]]], int, Dict[str, int]]:
+    """Pilt (juba `scale_for_alignment`-iga skaleeritud) + read → (kastid, dropped, usage).
+
+    Semafori hoiab KUTSUJA (`acquire_slot`/`release_slot`), nagu OCR-is.
+    """
+    lines = "\n".join("{}. {}".format(i, t) for i, t in enumerate(rows, start=1))
+    payload = {
+        "model": GEMINI_OCR_MODEL,
+        "store": False,
+        "generation_config": {"thinking_level": GEMINI_ALIGN_THINKING_LEVEL},
+        "input": [_image_block(image_bytes),
+                  {"type": "text", "text": ALIGN_PROMPT.format(lines=lines)}],
+    }
+    data = _post_with_retries(payload, should_cancel)
+    boxes, dropped = parse_alignment(_extract_text(data), len(rows))
+    return boxes, dropped, _normalize_usage(data.get("usage"))

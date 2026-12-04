@@ -2,13 +2,14 @@ import React from 'react';
 import { useAdminImageTicket } from '../../hooks/useAdminImageTicket';
 import { useTranslation } from 'react-i18next';
 import { Check, Loader2, FileCheck2, AlertCircle } from 'lucide-react';
-import { CropIcon, PageEditorIcon, RotateRightIcon, SplitIcon } from '../../components/icons';
+import { CropIcon, LineBoxesIcon, PageEditorIcon, RotateRightIcon, SplitIcon } from '../../components/icons';
 import PageThumbnail from '../../components/PageThumbnail';
 import { useUser } from '../../contexts/UserContext';
 import { ReocrState } from '../../utils/reocrStatus';
 import { cardLineLeftPercent } from '../../components/pagePrep/geometry';
 import { PendingPageOp, effectiveSplitX, showsCardLine } from './pageOpsPlan';
 import { manageThumb } from './pageThumb';
+import type { LineBoxPageState } from '../../services/lineBoxApi';
 
 interface PageCardProps {
   workId: string;
@@ -32,7 +33,19 @@ interface PageCardProps {
   splitX: number;
   /** Äsja PDF-ist lisatud leht (ADR 0074) — vaate olek, ei salvestata. */
   isHighlighted?: boolean;
+  /** Reakastide olek (#897); `missing`/puudub = märki ei näidata. */
+  lineBoxState?: LineBoxPageState;
 }
+
+// Reakastide märgi värv oleku järgi: roheline = kinnitatud, punane = vigane,
+// merevaik = vajab tähelepanu (aegunud/mittetäielik), hall = üle vaatamata.
+const lineBoxColor: Record<Exclude<LineBoxPageState, 'missing'>, string> = {
+  ok: 'bg-green-100 text-green-700 border-green-300',
+  bad: 'bg-red-100 text-red-700 border-red-300',
+  stale: 'bg-amber-100 text-amber-700 border-amber-300',
+  incomplete: 'bg-amber-100 text-amber-700 border-amber-300',
+  unreviewed: 'bg-white/90 text-gray-600 border-gray-400',
+};
 
 const statusColor = (status: string) => {
   switch (status) {
@@ -110,6 +123,17 @@ const PageCard = React.forwardRef<HTMLDivElement, PageCardProps>((p, ref) => {
           <span className="absolute top-1 right-1 z-10 p-1 rounded bg-red-100 border border-red-300 shadow-sm"
             title={t('manage.reocr.badge.error')}>
             <AlertCircle size={12} className="text-red-600" />
+          </span>
+        )}
+        {/* Reakastide märk — üleval, valikuruudu kõrval (nurgad on valikul ja OCR-il). */}
+        {p.lineBoxState && p.lineBoxState !== 'missing' && (
+          <span
+            data-testid="page-card-line-boxes"
+            className={`absolute top-1 left-7 z-10 p-0.5 rounded border shadow-sm ${lineBoxColor[p.lineBoxState]}`}
+            title={t(`manage.lineBoxes.badge.${p.lineBoxState}`)}
+            aria-label={t(`manage.lineBoxes.badge.${p.lineBoxState}`)}
+          >
+            <LineBoxesIcon size={12} />
           </span>
         )}
         <PageThumbnail

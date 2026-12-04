@@ -71,3 +71,17 @@ describe('PageCard esiletõst (ADR 0074)', () => {
     expect(screen.getByTestId('page-card-new')).toBeTruthy();
   });
 });
+
+describe('PageCard reakastide märk (#897)', () => {
+  it('missing või puudub → märki ei ole', () => {
+    const { rerender } = render(<PageCard {...base} />);
+    expect(screen.queryByTestId('page-card-line-boxes')).toBeNull();
+    rerender(<PageCard {...base} lineBoxState="missing" />);
+    expect(screen.queryByTestId('page-card-line-boxes')).toBeNull();
+  });
+
+  it('olek → märk oleku tiitliga', () => {
+    render(<PageCard {...base} lineBoxState="stale" />);
+    expect(screen.getByTestId('page-card-line-boxes').getAttribute('title')).toBe('manage.lineBoxes.badge.stale');
+  });
+});

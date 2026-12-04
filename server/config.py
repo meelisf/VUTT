@@ -356,6 +356,26 @@ GEMINI_MAX_REQUEST_BYTES = int(env("GEMINI_MAX_REQUEST_BYTES", str(15 * 1024 * 1
 GEMINI_MAX_PROMPT_BYTES = int(env("GEMINI_MAX_PROMPT_BYTES", "8192"))
 GEMINI_MAX_FEW_SHOT = int(env("GEMINI_MAX_FEW_SHOT", "3"))
 
+# Rea järgimine (#897): Gemini joondab transkriptsiooniread lehe pildil kastidega.
+# Mõtlemistase "medium": mõõdetud 2026-12-04 partii 1 15 lehel Interactions API kaudu —
+# low 13/15 täielikku lehte (mõtlemistokeneid 0), medium 15/15 (mõtlemine ~pooltel
+# lehtedel, keskmiselt ~660 tokenit lehe kohta).
+GEMINI_ALIGN_THINKING_LEVEL = env("GEMINI_ALIGN_THINKING_LEVEL", "medium")
+# Joondus jagab semafori OCR-iga; üks pesa jäetakse OCR-ile.
+GEMINI_ALIGN_PARALLEL = int(env("GEMINI_ALIGN_PARALLEL",
+                                str(max(1, GEMINI_MAX_INFLIGHT_REQUESTS - 1))))
+# Hinnang USD / 1M tokenit (kulu näitamiseks): Google'i standardhind
+# gemini-3.8-flash-ile alates 2027-01-01 (sissejuhatav 0.75/3.75 kuni 2026-12-31;
+# partii 1: 8.12 $ / 1011 lehte klappis sissejuhatava hinnaga).
+# Allikas ai.google.dev/pricing, kontrollitud 2026-12-04.
+GEMINI_PRICE_INPUT_PER_M = float(env("GEMINI_PRICE_INPUT_PER_M", "1.5"))
+GEMINI_PRICE_OUTPUT_PER_M = float(env("GEMINI_PRICE_OUTPUT_PER_M", "7.5"))
+# Kasutajale näidatakse eurosid: Google'i hinnakiri on USD-s, arve tuleb EUR-is.
+# Ligikaudne kurss — hinnang on niikuinii ligikaudne; muuda env-iga, kui kurss nihkub.
+GEMINI_EUR_PER_USD = float(env("GEMINI_EUR_PER_USD", "0.86"))
+# Minimaalne roll rea järgimise käivitamiseks
+LINE_FOLLOW_MIN_ROLE = "admin"
+
 # Tõlkemudel omas env-nimes (ADR 0021: üks nimi ühe seade kohta). Võti, timeout
 # ja korduste arv jagatakse OCR-poolega — need on pakkuja, mitte kasutuskoha seaded.
 GEMINI_TRANSLATE_MODEL = env("GEMINI_TRANSLATE_MODEL", "gemini-3.8-flash")

@@ -107,6 +107,8 @@ Kaks eraldi kausta serveril, mõlemad Dockerisse mountitud. Teed tulevad `server
 | `~/VUTT/data/` | `/data` | Teosed + leheküljed; `data/config/` konfiguratsioon | jah (`data/` oma sisemine git) |
 | `~/VUTT/state/` | `/app/state` | Runtime: `users.json`, `sessions.json` (püsisessioonid, ADR 0081), tokenid, `reocr_log.json`, `ocr_run_reaps.json`, `client_errors.json`, `usage_stats.json` (kasutusstatistika, kirjutab HOSTI cron, ADR 0087), `user_settings/`, `notifications/`, MCP agendikood (`agent_handoff.sqlite3`) ja ettepanekud (`prosopo_enrichment_proposals.sqlite3`, `work_part_proposals.sqlite3`, `page_text_proposals.sqlite3`, `exemplar_proposals.sqlite3`) | ei |
 
+Teose kaustas on lisaks `_line_boxes.json` (reakastid, gitis, ADR 0092).
+
 `data/config/` sisu: `collections.json`, `vocabularies.json`, `places.json`, `origin_groups.json`,
 `labels.json` (Q-kood → label), `person_aliases.json`, `archives.json`, **`occupations.json`**, **`institutions.json`**
 (ameti- ja asutuseregister, ADR 0059), **`work_sets/{id}.json`**, **`prosopography/{nanoid}.json`**
@@ -250,6 +252,13 @@ Kutsuja õigused tulevad **sessioonist** (ADR 0046): `get_user` ja `optional_use
 annavad sama kasutaja, tokenit loeb AINULT `deps.py`. Seepärast PEAB iga
 `allowed_collections`/`edit_collections` kirjutus kutsuma `delete_user_sessions`-it
 (valvur `test_oigusvalja_kirjutus_katkestab_sessiooni.py`).
+
+**Reakastid (ADR 0092)** — `data/{slug}/_line_boxes.json` on eraldi hoidla gitis (`server/line_boxes.py`, oma
+teosepõhine lukk), EI ela lehe JSON-is ega puuduta `/save`-i. Aegumine pildi räsi järgi LUGEMISEL (teksti muutus
+ei aegu; sidumine teksti järgi). Ridade reegel on kahes keeles (`server/line_rows.py` + `lineFollow/lineRows.ts`)
+ja mõlemat kontrollib `tests/fixtures/line_rows_cases.json` — muuda mõlemat. `line_follow_enabled` tuleb SERVERIST
+(`LINE_FOLLOW_MIN_ROLE`), klient rolli ise ei arvuta. Tuvastus on `page_ops_jobs` registris liigina `line_boxes`;
+Gemini semafor on OCR-iga jagatud.
 
 **Marginaalia (ADR 0003, 0009)** — iga sisuline füüsiline marginaaliarida on eraldi `<m>…</m>`
 plokk; `<m>` on VÄLIMINE täg ega sisalda reavahetust. Järjestikused plokid koondatakse üheks

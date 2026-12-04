@@ -462,7 +462,47 @@
     "pairsRemoved_other": "{{count}} exemplar image pairings were removed because pages changed.",
     "scanOrigin": "Scan:",
     "scanOriginUnset": "source not marked",
-    "scanOriginMark": "Mark source…"
+    "scanOriginMark": "Mark source…",
+    "lineBoxes": {
+      "detect": "Detect lines",
+      "detectHint": "Links transcription lines to the lines in the image (Gemini). With a selection the selected pages are detected again (existing results are replaced), otherwise all pages without a valid result.",
+      "cancel": "Cancel detection",
+      "progress": "Detecting lines: {{done}} / {{total}} pages",
+      "confirmTitle": "Detect lines",
+      "confirm_one": "{{count}} page, approx. €{{eur}}. The result is stored with the work and can be reviewed later.",
+      "confirm_other": "{{count}} pages, approx. €{{eur}}. The result is stored with the work and can be reviewed later.",
+      "confirmEmpty": "Of these without text (not detected, no cost): {{count}}.",
+      "confirmGo": "Start",
+      "nothingToDo": "No pages to detect: all pages already have a valid result. Select pages to detect them again.",
+      "done": "Line detection finished: {{done}} pages ({{empty}} without text, {{incomplete}} incomplete); {{blocked}} skipped, {{failed}} failed.",
+      "cancelled": "Line detection was cancelled. Saved: {{done}} pages ({{empty}} without text, {{incomplete}} incomplete); {{blocked}} skipped, {{failed}} failed.",
+      "error": "Line detection failed",
+      "cancelError": "Could not cancel the detection (the job may have already finished).",
+      "geminiDisabled": "Gemini is not configured on the server.",
+      "badge": {
+        "stale": "Line boxes outdated (the image has changed)",
+        "incomplete": "Line boxes incomplete",
+        "unreviewed": "Line boxes present, not reviewed",
+        "ok": "Line boxes reviewed: correct",
+        "bad": "Line boxes marked as wrong"
+      },
+      "confirmRedo": "Existing line boxes of the selected pages will be replaced and their review mark cleared.",
+      "review": {
+        "title": "Line box review",
+        "ok": "Fits",
+        "bad": "Faulty",
+        "onlyPending": "Unreviewed only",
+        "empty": "No pages need review.",
+        "changed": "The image has changed, detect again.",
+        "none": "This page has no line boxes.",
+        "loading": "Loading…",
+        "loadError": "Failed to load boxes.",
+        "incomplete": "Incomplete: not every row has a box, \"Fits\" is not allowed.",
+        "conflict": "The entry changed meanwhile; reloaded, review and decide again.",
+        "error": "Failed to save the review."
+      },
+      "openReview": "Review"
+    }
   },
   "metadata": {
     "title": "Metadata",
@@ -747,7 +787,9 @@
     "allPages": "All pages",
     "managePage": "Manage page",
     "downloadImage": "Download image",
-    "facsimileAlt": "Facsimile"
+    "facsimileAlt": "Facsimile",
+    "lineFollow": "Follow line on image",
+    "lineFollowNoBoxes": "Follow line on image — no line boxes on this page"
   },
   "thumbnails": {
     "smaller": "Smaller thumbnails",

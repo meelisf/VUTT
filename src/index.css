@@ -152,6 +152,19 @@ body:has(.workspace-container) {
   cursor: default;
 }
 
+/* --- Rea järgimine pildil (#897): aktiivse rea number nähtavaks ---
+   Kolm klassi, et võita vuttTheme'i `.ͼxx .cm-activeLineGutter` (runtime-süstitud, hiljem). */
+.vutt-line-follow .cm-gutters .cm-activeLineGutter {
+  color: #4f46e5;
+  font-weight: 700;
+}
+/* Kursori rea tekst samas toonis — ühtmoodi ka marginaaliaveerus, kus reanumbrid on
+   peidus (.vutt-has-margin). Märgendite oma värvid (fraktuur, marginaalia) jäävad
+   oma span'idel alles. */
+.vutt-line-follow .cm-activeLine {
+  color: #4338ca;
+}
+
 /* --- Marginaalia veerg (MarginaliaExtension) --- */
 
 /* Veerg: sisu saab vasaku paddingu, gutter peidetakse, read positsioneeritavad */
