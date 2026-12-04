@@ -165,3 +165,32 @@ def test_recover_uncommitted_kustutab_jalgimata(line_box_work):
         f.write("{}")
     assert line_boxes.recover_uncommitted_all(line_box_work["data"]) == [path]
     assert not os.path.exists(path)
+
+
+def test_put_entries_muutuseta_noop(line_box_work):
+    wd = line_box_work["work_dir"]
+    line_boxes.put_entries(wd, {"p-001.jpg": _entry()}, "esimene", "t")
+    head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=line_box_work["data"],
+                          capture_output=True, text=True).stdout
+    line_boxes.put_entries(wd, {}, "y", "t", drop_orphans={"puudub.jpg"})
+    line_boxes.put_entries(wd, {"p-001.jpg": _entry()}, "sama", "t")
+    assert subprocess.run(["git", "rev-parse", "HEAD"], cwd=line_box_work["data"],
+                          capture_output=True, text=True).stdout == head
+    # tühi hoidla ilma failita ei loo faili
+    other = os.path.join(line_box_work["data"], "teine")
+    os.makedirs(other)
+    line_boxes.put_entries(other, {}, "z", "t")
+    assert not os.path.exists(os.path.join(other, line_boxes.FILENAME))
+
+
+def test_set_review_sama_olek_noop(line_box_work):
+    wd = line_box_work["work_dir"]
+    line_boxes.put_entries(wd, {"p-001.jpg": _entry()}, "x", "t")
+    line_boxes.set_review(wd, "p-001.jpg", "e1", None, "t", "h1")  # juba tühi
+    first = line_boxes.set_review(wd, "p-001.jpg", "e1", "ok", "t", "h1")
+    head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=line_box_work["data"],
+                          capture_output=True, text=True).stdout
+    again = line_boxes.set_review(wd, "p-001.jpg", "e1", "ok", "u", "h1")
+    assert again["review"] == first["review"]
+    assert subprocess.run(["git", "rev-parse", "HEAD"], cwd=line_box_work["data"],
+                          capture_output=True, text=True).stdout == head

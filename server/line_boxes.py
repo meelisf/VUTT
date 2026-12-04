@@ -105,8 +105,19 @@ def _dump(data: dict) -> str:
     return json.dumps(data, ensure_ascii=False, indent=1) + "\n"
 
 
+def _unchanged(path: str, data: dict) -> bool:
+    """Muutusteta salvestus on no-op (ADR 0012): sama sisu või tühi hoidla ilma failita."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            return f.read() == _dump(data)
+    except OSError:
+        return not data["pages"]
+
+
 def _write_locked(work_dir: str, data: dict, message: str, username: str) -> None:
     path = _path(work_dir)
+    if _unchanged(path, data):
+        return
     try:
         git_ops.commit_add_and_remove([(path, _dump(data))], [], message, username)
     except BaseException:
@@ -145,6 +156,9 @@ def set_review(work_dir: str, filename: str, entry_id: str, state: str | None,
             raise ConflictError("stale")
         if state == "ok" and not entry.get("complete"):
             raise ConflictError("incomplete")
+        current = (entry.get("review") or {}).get("state")
+        if current == state:
+            return entry  # sama olek (või juba tühi märge) → no-op, ajatempel ei liigu
         if state is None:
             entry["review"] = None
         else:
