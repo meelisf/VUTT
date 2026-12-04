@@ -462,7 +462,30 @@
     "pairsRemoved_other": "{{count}} eksemplari pildipaari eemaldati, sest lehed muutusid.",
     "scanOrigin": "Skaneering:",
     "scanOriginUnset": "alus märkimata",
-    "scanOriginMark": "Märgi alus…"
+    "scanOriginMark": "Märgi alus…",
+    "lineBoxes": {
+      "detect": "Tuvasta read",
+      "detectHint": "Seob transkriptsiooni read pildi ridadega (Gemini). Valikuga ainult valitud lehed, muidu kõik lehed, millel kehtivat tulemust pole.",
+      "cancel": "Katkesta tuvastus",
+      "progress": "Tuvastan read: {{done}} / {{total}} lehte",
+      "confirmTitle": "Tuvasta read",
+      "confirm": "{{pages}} lehte, u {{usd}} $. Tulemus salvestatakse teose juurde ja on hiljem üle vaadatav.",
+      "confirmEmpty": "Neist tekstita (tuvastust ei tehta, ei maksa): {{count}}.",
+      "confirmGo": "Käivita",
+      "nothingToDo": "Tuvastamiseks pole ühtki lehte: kõigil on kehtiv tulemus juba olemas.",
+      "done": "Reatuvastus valmis: {{done}} lehte (neist tekstita {{empty}}, mittetäielikke {{incomplete}}); vahele jäi {{blocked}}, ebaõnnestus {{failed}}.",
+      "cancelled": "Reatuvastus katkestati. Salvestatud: {{done}} lehte (neist tekstita {{empty}}, mittetäielikke {{incomplete}}); vahele jäi {{blocked}}, ebaõnnestus {{failed}}.",
+      "error": "Reatuvastus ebaõnnestus",
+      "cancelError": "Tuvastust ei õnnestunud katkestada (töö võis juba lõppeda).",
+      "geminiDisabled": "Gemini ei ole serveris seadistatud.",
+      "badge": {
+        "stale": "Reakastid aegunud (pilt on muutunud)",
+        "incomplete": "Reakastid mittetäielikud",
+        "unreviewed": "Reakastid olemas, üle vaatamata",
+        "ok": "Reakastid üle vaadatud: sobivad",
+        "bad": "Reakastid märgitud vigaseks"
+      }
+    }
   },
   "metadata": {
     "title": "Metaandmed",

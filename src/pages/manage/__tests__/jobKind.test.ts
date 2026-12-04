@@ -28,4 +28,11 @@ describe('jobKind (ADR 0074): teose taustatöö jälgitakse liigi järgi', () =>
     expect(resumeFollower({ state: 'done', kind: 'add_pdf' })).toBeNull();
     expect(resumeFollower({ state: 'idle' })).toBeNull();
   });
+
+  it('reatuvastus (#897) on oma liik: lehetoimingute 409 ei hakka seda jälgima', () => {
+    expect(jobConflictAction({ state: 'running', kind: 'line_boxes' }, 'page_ops')).toBe('other');
+    expect(jobConflictAction({ state: 'running', kind: 'line_boxes' }, 'line_boxes')).toBe('follow');
+    expect(resumeFollower({ state: 'running', kind: 'line_boxes' })).toBe('line_boxes');
+    expect(resumeFollower({ state: 'cancelled', kind: 'line_boxes' })).toBeNull();
+  });
 });

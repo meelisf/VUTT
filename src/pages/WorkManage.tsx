@@ -11,7 +11,7 @@ import UnsavedChangesDialog from '../components/UnsavedChangesDialog';
 import { useUnsavedChangesGuard } from '../hooks/useUnsavedChangesGuard';
 import PageImageEditorModal from '../components/PageImageEditorModal';
 import { useUser } from '../contexts/UserContext';
-import { useNotify } from '../contexts/FeedbackContext';
+import { useConfirm, useNotify } from '../contexts/FeedbackContext';
 import { useImageToken } from '../contexts/ImageTokenContext';
 import { ApiError } from '../services/apiClient';
 import {
@@ -69,6 +69,10 @@ import type { Exemplar } from '../types';
 import ExemplarProposalsTab from './manage/exemplars/ExemplarProposalsTab';
 import { listExemplarProposals } from '../services/exemplarProposalsApi';
 import { bumpWorkImageEpoch } from '../utils/workImageEpoch';
+import { LineBoxesIcon } from '../components/icons';
+import {
+  LineBoxSummary, cancelLineBoxes, estimateLineBoxes, getLineBoxSummary, startLineBoxes,
+} from '../services/lineBoxApi';
 
 const CHUNK_MAX_FILES = 20;
 const CHUNK_MAX_BYTES = 200 * 1024 * 1024;
@@ -81,6 +85,7 @@ type ActiveTab = ManageTab;
 const WorkManage: React.FC = () => {
   const { t } = useTranslation(['workspace', 'common']);
   const notify = useNotify();
+  const askConfirm = useConfirm();
   // Lehetoiming eemaldas rippuvad eksemplari pildipaarid (ADR 0079 p 3) — ütle seda.
   const notifyPairsRemoved = (count?: number) => {
     if (count && count > 0) notify(t('manage.pairsRemoved', { count }), 'warning');
@@ -164,6 +169,11 @@ const WorkManage: React.FC = () => {
   const pageOpsPollAlive = useRef(true);
   useEffect(() => { pageOpsPollAlive.current = true; return () => { pageOpsPollAlive.current = false; }; }, []);
   const pollJob = useJobPoll();
+
+  // Reatuvastus (#897): koondvaade laetakse lehe avamisel ja töö lõpus (mitte igal renderdusel).
+  const [lineBoxSummary, setLineBoxSummary] = useState<LineBoxSummary | null>(null);
+  const [lineBoxProgress, setLineBoxProgress] = useState<{ done: number; total: number } | null>(null);
+  const [lineBoxBusy, setLineBoxBusy] = useState(false);
 
   // Hulgivalik + liigutamine
   const [selectedFiles, setSelectedFiles] = useState<Set<string>>(new Set());
@@ -283,6 +293,13 @@ const WorkManage: React.FC = () => {
   useEffect(() => {
     if (isAdmin) loadPages();
   }, [workId, authToken, isAdmin]);
+
+  const loadLineBoxSummary = useCallback(() => {
+    if (!workId || !authToken || !isAdmin) return;
+    // Viga ei takista haldust: nupp ja märgid lihtsalt puuduvad.
+    getLineBoxSummary(workId, authToken).then(setLineBoxSummary).catch(() => {});
+  }, [workId, authToken, isAdmin]);
+  useEffect(() => { loadLineBoxSummary(); }, [loadLineBoxSummary]);
 
   // Agendi eksemplari-ettepanekud (#703, agendi õigusega): vahekaart on nähtav, kui
   // teosel on ettepanekuid; nupul kinnitatavate ridade arv (olek tuleb serverist).
@@ -611,10 +628,13 @@ const WorkManage: React.FC = () => {
   const followJob = async (kind: WorkJobKind, total: number): Promise<boolean> => {
     if (!workId || !authToken) return false;
     const isPdf = kind === 'add_pdf';
+    const isLines = kind === 'line_boxes';
     if (isPdf) {
       setAddingPage(true);
       setUploadProgress(null);
       setPdfProgress({ done: 0, total });
+    } else if (isLines) {
+      setLineBoxProgress({ done: 0, total });
     } else {
       setPageOpsSaving(true);
       setPageOpsProgress({ done: 0, total });
@@ -629,7 +649,9 @@ const WorkManage: React.FC = () => {
         onStatus: (st) => {
           if (st.state !== 'running') return;
           const p = { done: st.done ?? 0, total: st.total ?? total };
-          if (isPdf) setPdfProgress(p); else setPageOpsProgress(p);
+          if (isPdf) setPdfProgress(p);
+          else if (isLines) setLineBoxProgress(p);
+          else setPageOpsProgress(p);
         },
         intervalMs: 1000,
       });
@@ -649,6 +671,26 @@ const WorkManage: React.FC = () => {
             : (st.error || t('manage.addPageError')));
         } else {
           setAddPageError(lost);
+        }
+      } else if (isLines) {
+        // Katkestus ei ole viga: tehtud lehed on salvestatud — näita, mis jõudis valmis.
+        if (st?.state === 'done' || st?.state === 'cancelled') {
+          const r = st.result ?? {};
+          const counts = {
+            done: r.done ?? 0, empty: r.empty ?? 0, incomplete: r.incomplete ?? 0,
+            blocked: r.blocked?.length ?? 0, failed: r.failed?.length ?? 0,
+          };
+          const clean = counts.incomplete + counts.blocked + counts.failed === 0;
+          if (st.state === 'done') {
+            notify(t('manage.lineBoxes.done', counts), clean ? 'success' : 'warning');
+            ok = true;
+          } else {
+            notify(t('manage.lineBoxes.cancelled', counts), 'warning');
+          }
+        } else if (st?.state === 'error') {
+          notify(st.error || t('manage.lineBoxes.error'));
+        } else {
+          notify(lost);
         }
       } else if (st?.state === 'done') {
         const r = st.result ?? {};
@@ -674,6 +716,11 @@ const WorkManage: React.FC = () => {
           }
           setPdfProgress(null);
           setAddingPage(false);
+        } else if (isLines) {
+          // Reatuvastus ei muuda lehti ega pilte: ootel plaani, valikut ja
+          // pisipilte EI puudutata — ainult märgid värskendatakse.
+          loadLineBoxSummary();
+          setLineBoxProgress(null);
         } else {
           // Vea korral jääb tegemata osa plaanist alles (server ütleb, mis tehti) —
           // sadade lehtede uuesti märkimine oli 2026-10-12 tegelik kahju. Kui
@@ -684,6 +731,8 @@ const WorkManage: React.FC = () => {
           handleClearSelection();
           await loadPages();
           markImagesChanged();
+          // Pööre/kärbe/poolitus muudab pilte → reakastide märgid võivad aeguda.
+          loadLineBoxSummary();
           setPageOpsProgress(null);
           setPageOpsSaving(false);
         }
@@ -713,6 +762,63 @@ const WorkManage: React.FC = () => {
       }
       setPageOpsError(e?.message || t('manage.pageOps.error'));
       return false;
+    }
+  };
+
+  /**
+   * „Tuvasta read" (#897): valikuga valitud lehed, muidu kõik. Server jätab
+   * kehtiva tulemusega lehed ise vahele; kinnitus näitab hinnangut enne kulu.
+   */
+  const handleDetectLines = async (retried = false): Promise<void> => {
+    if (!workId || !authToken) return;
+    const body = selectedFiles.size > 0 ? { pages: Array.from(selectedFiles) } : {};
+    setLineBoxBusy(true);
+    try {
+      if (!retried) {
+        const est = await estimateLineBoxes(workId, authToken, body);
+        if (est.pages === 0) {
+          notify(t('manage.lineBoxes.nothingToDo'), 'warning');
+          return;
+        }
+        const message = [
+          t('manage.lineBoxes.confirm', { pages: est.pages, usd: est.estimate_usd.toFixed(2) }),
+          est.empty > 0 ? t('manage.lineBoxes.confirmEmpty', { count: est.empty }) : '',
+        ].filter(Boolean).join(' ');
+        const yes = await askConfirm({
+          title: t('manage.lineBoxes.confirmTitle'), message, confirmText: t('manage.lineBoxes.confirmGo'),
+        });
+        if (!yes) return;
+      }
+      const r = await startLineBoxes(workId, authToken, body);
+      setLineBoxBusy(false);
+      await followJob('line_boxes', r.total);
+    } catch (e: any) {
+      if (e instanceof ApiError && e.status === 409) {
+        // Teose töö juba käib (teine sakk) — jälgi ainult oma liiki.
+        const st = await getWorkPageOpsStatus(workId, authToken).catch(() => null);
+        const action = st ? jobConflictAction(st, 'line_boxes') : 'other';
+        if (action === 'follow') { setLineBoxBusy(false); await followJob('line_boxes', st?.total ?? 0); return; }
+        if (action === 'retry' && !retried) { await handleDetectLines(true); return; }
+        notify(t('manage.jobs.otherRunning'));
+        return;
+      }
+      if (e instanceof ApiError && e.status === 400 && e.message === 'gemini_disabled') {
+        notify(t('manage.lineBoxes.geminiDisabled'));
+        return;
+      }
+      notify(e?.message || t('manage.lineBoxes.error'));
+    } finally {
+      setLineBoxBusy(false);
+    }
+  };
+
+  const handleCancelLines = async () => {
+    if (!workId || !authToken) return;
+    try {
+      await cancelLineBoxes(workId, authToken);
+      // Lõpu (olek `cancelled`) ja teate annab followJob.
+    } catch {
+      notify(t('manage.lineBoxes.cancelError'), 'warning');
     }
   };
 
@@ -1084,6 +1190,29 @@ const WorkManage: React.FC = () => {
                     {t('manage.select.all')}
                   </button>
                 )}
+                {/* Reatuvastus (#897): admin + Gemini seadistatud. Käimas → katkestus. */}
+                {pages.length > 0 && lineBoxSummary?.gemini_enabled && (
+                  lineBoxProgress ? (
+                    <span className="flex items-center gap-2 text-xs text-gray-600">
+                      <Loader2 size={13} className="animate-spin" />
+                      {t('manage.lineBoxes.progress', lineBoxProgress)}
+                      <button type="button" onClick={handleCancelLines}
+                        data-testid="line-boxes-cancel"
+                        className="px-2 py-1 border border-gray-300 text-gray-600 rounded hover:bg-red-50 hover:text-red-700">
+                        {t('manage.lineBoxes.cancel')}
+                      </button>
+                    </span>
+                  ) : (
+                    <button type="button" onClick={() => { void handleDetectLines(); }}
+                      data-testid="line-boxes-detect"
+                      disabled={lineBoxBusy || pageOpsSaving || addingPage}
+                      title={t('manage.lineBoxes.detectHint')}
+                      className="flex items-center gap-1 px-2 py-1 text-xs border border-gray-300 text-gray-600 rounded hover:bg-gray-50 disabled:opacity-50">
+                      {lineBoxBusy ? <Loader2 size={13} className="animate-spin" /> : <LineBoxesIcon size={13} />}
+                      {t('manage.lineBoxes.detect')}
+                    </button>
+                  )
+                )}
                 {pages.length > 0 && (
                   <button onClick={handleSelectNoText}
                     className="px-2 py-1 text-xs border border-amber-300 text-amber-700 rounded hover:bg-amber-50">
@@ -1293,6 +1422,7 @@ const WorkManage: React.FC = () => {
                         pendingOp={pendingOps[page.filename]}
                         splitX={splitX}
                         isHighlighted={highlightedFiles.has(page.filename)}
+                        lineBoxState={lineBoxSummary?.pages[page.filename]?.state}
                       />
                     );
                   })}

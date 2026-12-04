@@ -4,6 +4,7 @@ import type { PageOpsStatus, WorkJobKind } from '../../services/workApi';
  * Teose taustatöid on mitut liiki (ADR 0074), aga teose kohta käib korraga üks.
  * Klient jälgib ainult OMA liiki tööd: lehetoimingute lõpp tühjendab ootel
  * plaani ja kui PDF-töö satuks sinna, kaoks rakendamata pööre/kärbe.
+ * Reatuvastus (`line_boxes`, #897) on kolmas liik: lehti ega plaani ei muuda.
  */
 
 /** Vana server ei kanna liiki — siis oli ainus töö lehetoimingud. */

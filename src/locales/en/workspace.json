@@ -462,7 +462,30 @@
     "pairsRemoved_other": "{{count}} exemplar image pairings were removed because pages changed.",
     "scanOrigin": "Scan:",
     "scanOriginUnset": "source not marked",
-    "scanOriginMark": "Mark source…"
+    "scanOriginMark": "Mark source…",
+    "lineBoxes": {
+      "detect": "Detect lines",
+      "detectHint": "Links transcription lines to the lines in the image (Gemini). With a selection only the selected pages, otherwise all pages without a valid result.",
+      "cancel": "Cancel detection",
+      "progress": "Detecting lines: {{done}} / {{total}} pages",
+      "confirmTitle": "Detect lines",
+      "confirm": "{{pages}} pages, approx. ${{usd}}. The result is stored with the work and can be reviewed later.",
+      "confirmEmpty": "Of these without text (not detected, no cost): {{count}}.",
+      "confirmGo": "Start",
+      "nothingToDo": "No pages to detect: all of them already have a valid result.",
+      "done": "Line detection finished: {{done}} pages ({{empty}} without text, {{incomplete}} incomplete); {{blocked}} skipped, {{failed}} failed.",
+      "cancelled": "Line detection was cancelled. Saved: {{done}} pages ({{empty}} without text, {{incomplete}} incomplete); {{blocked}} skipped, {{failed}} failed.",
+      "error": "Line detection failed",
+      "cancelError": "Could not cancel the detection (the job may have already finished).",
+      "geminiDisabled": "Gemini is not configured on the server.",
+      "badge": {
+        "stale": "Line boxes outdated (the image has changed)",
+        "incomplete": "Line boxes incomplete",
+        "unreviewed": "Line boxes present, not reviewed",
+        "ok": "Line boxes reviewed: correct",
+        "bad": "Line boxes marked as wrong"
+      }
+    }
   },
   "metadata": {
     "title": "Metadata",

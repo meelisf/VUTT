@@ -5,6 +5,7 @@ import { ApiRequestOptions, apiDelete, apiGet, apiPost, apiPut } from './apiClie
 import { FILE_API_URL } from '../config';
 import type { PageOpRequest } from '../pages/manage/pageOpsPlan';
 import type { PageAdjust } from '../pages/upload/types';
+import type { LineBoxJobResult } from './lineBoxApi';
 
 // Teoste ja haldusvaate backend API abifunktsioonid. Komponendid peaksid siin
 // kasutama domeenimeetodeid, mitte otse URL-e kokku panema.
@@ -265,17 +266,19 @@ export interface PageOpsResult {
 }
 
 /** Teose taustatöö liik (ADR 0074): teose kohta käib korraga üks, liigist sõltumata. */
-export type WorkJobKind = 'page_ops' | 'add_pdf';
+export type WorkJobKind = 'page_ops' | 'add_pdf' | 'line_boxes';
 
 /** Taustatöö olek (#431). `idle` = tööd ei ole (või server taaskäivitus). */
 export interface PageOpsStatus {
-  state: 'idle' | 'running' | 'done' | 'error';
+  /** `cancelled` = katkestatud (#897, reatuvastus); tehtud osa on salvestatud. */
+  state: 'idle' | 'running' | 'done' | 'error' | 'cancelled';
   kind?: WorkJobKind;
   /** Vea kood, nt `anchor_missing` (PDF-i sisestuskoha leht kadus vahepeal). */
   code?: string;
   done?: number;
   total?: number;
-  result?: PageOpsResult;
+  /** Liigi järgi: lehetoimingud/PDF → `PageOpsResult`, reatuvastus → `LineBoxJobResult`. */
+  result?: PageOpsResult & Partial<LineBoxJobResult>;
   error?: string;
   /** Vea korral: täielikult tehtud lehed. Puudub = teadmata (plaan tühjaks). */
   applied?: string[];
