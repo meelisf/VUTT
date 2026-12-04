@@ -175,3 +175,50 @@ def test_loppkommit_eemaldab_orvud(line_box_work, fake_gemini):
     os.remove(os.path.join(wd, "p-002.jpg"))
     _run(wd, redo=True)
     assert list(line_boxes.load(wd)["pages"]) == ["p-001.jpg"]
+
+
+def test_ebaonnestunud_leht_kordus_uks_kord(line_box_work, fake_gemini, monkeypatch):
+    wd = line_box_work["work_dir"]
+    orig = gemini.align_lines
+    n = {"c": 0}
+
+    def align(image_bytes, rows, should_cancel=None):
+        n["c"] += 1
+        if n["c"] == 1:
+            raise gemini.GeminiError("Gemini päring ebaõnnestus: 503")
+        return orig(image_bytes, rows, should_cancel)
+
+    monkeypatch.setattr(gemini, "align_lines", align)
+    st = _run(wd, pages=["p-001.jpg"])
+    assert n["c"] == 2
+    assert st["result"]["failed"] == [] and st["result"]["done"] == 1
+    assert line_boxes.load(wd)["pages"]["p-001.jpg"]["complete"] is True
+
+
+def test_ebaonnestunud_kaks_korda_failed(line_box_work, fake_gemini):
+    wd = line_box_work["work_dir"]
+    fake_gemini["error"] = gemini.GeminiError("Gemini päring ebaõnnestus: 503")
+    st = _run(wd, pages=["p-001.jpg"])
+    assert len(fake_gemini["calls"]) == 2
+    assert st["result"]["failed"] == ["p-001.jpg"]
+    assert line_boxes.load(wd)["pages"] == {}
+
+
+def test_katkestus_korduse_ajal_hoiab_esimese(line_box_work, fake_gemini, monkeypatch):
+    from server import config
+    monkeypatch.setattr(config, "GEMINI_ALIGN_PARALLEL", 1)
+    wd = line_box_work["work_dir"]
+
+    def boxes(rows, n):
+        # 1. kutse: mittetäielik + katkestus → kordus ei jõua Geminini
+        assert page_ops_jobs.cancel_job("w1", "line_boxes") is True
+        return [None for _ in rows]
+
+    fake_gemini["boxes_fn"] = boxes
+    st = _run(wd)
+    assert st["state"] == "cancelled"
+    assert len(fake_gemini["calls"]) == 1
+    pages = line_boxes.load(wd)["pages"]
+    assert list(pages) == ["p-001.jpg"]
+    assert pages["p-001.jpg"]["complete"] is False
+    assert st["result"]["incomplete"] == 1

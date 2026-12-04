@@ -128,17 +128,29 @@ def _detect_page(work_dir: str, filename: str, username: str, should_cancel) -> 
         if rows:
             scaled = gemini.scale_for_alignment(raw)   # samad baidid, mis räsiti
             texts = [r["text"] for r in rows]
-            boxes, dropped, u = _align_once(scaled, texts, should_cancel)
-            _add_usage(usage, u)
-            if _box_count(boxes) < len(rows):
-                # Mittetäielik → üks kordus; alles jääb rohkemate kastidega tulemus.
-                try:
-                    boxes2, dropped2, u2 = _align_once(scaled, texts, should_cancel)
-                    _add_usage(usage, u2)
-                    if _box_count(boxes2) > _box_count(boxes):
-                        boxes, dropped = boxes2, dropped2
-                except gemini.GeminiError as e:
-                    logger.warning("line_boxes: kordus ebaõnnestus (%s): %s", filename, e)
+            try:
+                boxes, dropped, u = _align_once(scaled, texts, should_cancel)
+                _add_usage(usage, u)
+            except gemini.GeminiError as e:
+                # Ebaõnnestunud leht → üks kordus (spets §3); sisufilter ei kordu.
+                if str(e).startswith(gemini.CONTENT_BLOCKED):
+                    raise
+                logger.warning("line_boxes: Gemini viga, kordan (%s): %s", filename, e)
+                boxes, dropped, u = _align_once(scaled, texts, should_cancel)
+                _add_usage(usage, u)
+            else:
+                if _box_count(boxes) < len(rows):
+                    # Mittetäielik → üks kordus; alles jääb rohkemate kastidega tulemus.
+                    # Katkestus või viga korduse ajal ei kaota esimest (makstud) tulemust.
+                    try:
+                        boxes2, dropped2, u2 = _align_once(scaled, texts, should_cancel)
+                        _add_usage(usage, u2)
+                        if _box_count(boxes2) > _box_count(boxes):
+                            boxes, dropped = boxes2, dropped2
+                    except _Cancelled:
+                        pass
+                    except gemini.GeminiError as e:
+                        logger.warning("line_boxes: kordus ebaõnnestus (%s): %s", filename, e)
         else:
             boxes = []
     except _Cancelled:
