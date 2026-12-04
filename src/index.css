@@ -158,6 +158,12 @@ body:has(.workspace-container) {
   color: #4f46e5;
   font-weight: 700;
 }
+/* Kursori rea tekst samas toonis — ühtmoodi ka marginaaliaveerus, kus reanumbrid on
+   peidus (.vutt-has-margin). Märgendite oma värvid (fraktuur, marginaalia) jäävad
+   oma span'idel alles. */
+.vutt-line-follow .cm-activeLine {
+  color: #4338ca;
+}
 
 /* --- Marginaalia veerg (MarginaliaExtension) --- */
 

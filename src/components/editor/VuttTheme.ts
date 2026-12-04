@@ -45,6 +45,9 @@ export const vuttTheme = EditorView.theme({
   '.cm-activeLineGutter': {
     backgroundColor: 'transparent',
   },
+  '.cm-activeLine': {
+    backgroundColor: 'transparent',
+  },
   '.cm-selectionBackground': {
     backgroundColor: '#dbeafe !important',
   },
