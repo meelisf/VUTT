@@ -82,7 +82,7 @@ export function useCodeMirrorLifecycle({
         extensions: [
           lineNumbers(),
           // Annab aktiivse rea numbrile `.cm-activeLineGutter` klassi — rea järgimise
-          // esiletõst (#897, index.css `.vutt-line-follow`) vajab seda; muidu hele hall (VuttTheme).
+          // esiletõst (#897, index.css `.vutt-line-follow`) vajab seda; muidu nähtamatu.
           highlightActiveLineGutter(),
           history(),
           keymap.of([

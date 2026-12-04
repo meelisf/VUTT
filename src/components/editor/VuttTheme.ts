@@ -40,8 +40,10 @@ export const vuttTheme = EditorView.theme({
   '.cm-lineNumbers .cm-gutterElement': {
     fontSize: '18px',
   },
+  // Taust ainult reanumbri veerus mõjus poolikuna; aktiivset rida märgib (rea
+  // järgimisel) ainult numbri värv — index.css `.vutt-line-follow`.
   '.cm-activeLineGutter': {
-    backgroundColor: '#f3f4f6',
+    backgroundColor: 'transparent',
   },
   '.cm-selectionBackground': {
     backgroundColor: '#dbeafe !important',

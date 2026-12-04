@@ -157,7 +157,6 @@ body:has(.workspace-container) {
 .vutt-line-follow .cm-gutters .cm-activeLineGutter {
   color: #4f46e5;
   font-weight: 700;
-  background-color: #e0e7ff;
 }
 
 /* --- Marginaalia veerg (MarginaliaExtension) --- */
