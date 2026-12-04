@@ -94,7 +94,7 @@ def line_boxes_estimate(work_id: str, body: _RunBody = Body(default_factory=_Run
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     return {"pages": len(p["pages"]), "empty": len(p["empty"]),
-            "estimate_usd": p["estimate_usd"]}
+            "estimate_eur": p["estimate_eur"]}
 
 
 @router.post("/admin/work/{work_id}/line-boxes")

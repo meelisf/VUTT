@@ -787,7 +787,7 @@ const WorkManage: React.FC = () => {
           return;
         }
         const message = [
-          t('manage.lineBoxes.confirm', { count: est.pages, usd: est.estimate_usd.toLocaleString(i18n.language, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }),
+          t('manage.lineBoxes.confirm', { count: est.pages, eur: est.estimate_eur.toLocaleString(i18n.language, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }),
           est.empty > 0 ? t('manage.lineBoxes.confirmEmpty', { count: est.empty }) : '',
           body.redo ? t('manage.lineBoxes.confirmRedo') : '',
         ].filter(Boolean).join(' ');

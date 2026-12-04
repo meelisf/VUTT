@@ -93,7 +93,7 @@ def test_estimate_ok(env, admin, monkeypatch):
     monkeypatch.setattr(config, "GEMINI_API_KEY", "x")
     r = env["client"].post("/admin/work/w1/line-boxes/estimate", json={"redo": True}, headers=admin)
     assert r.status_code == 200
-    assert r.json()["pages"] == 2 and r.json()["estimate_usd"] > 0
+    assert r.json()["pages"] == 2 and r.json()["estimate_eur"] > 0
 
 
 def test_start_ok(env, admin, monkeypatch):

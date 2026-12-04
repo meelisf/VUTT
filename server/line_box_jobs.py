@@ -46,13 +46,14 @@ def _read_image(work_dir: str, filename: str) -> bytes:
         return f.read()
 
 
-def _estimate_usd(n_calls: int) -> float:
-    return n_calls * (AVG_INPUT_TOKENS * config.GEMINI_PRICE_INPUT_PER_M
-                      + AVG_OUTPUT_TOKENS * config.GEMINI_PRICE_OUTPUT_PER_M) / 1e6
+def _estimate_eur(n_calls: int) -> float:
+    usd = n_calls * (AVG_INPUT_TOKENS * config.GEMINI_PRICE_INPUT_PER_M
+                     + AVG_OUTPUT_TOKENS * config.GEMINI_PRICE_OUTPUT_PER_M) / 1e6
+    return usd * config.GEMINI_EUR_PER_USD
 
 
 def plan(work_dir: str, pages: Optional[list[str]], redo: bool) -> dict:
-    """Mis lehti tuvastus puudutaks: `{"pages", "empty", "estimate_usd"}`.
+    """Mis lehti tuvastus puudutaks: `{"pages", "empty", "estimate_eur"}`.
 
     `pages=None` → kõik teose lehed. Ilma `redo`-ta jäetakse alles ainult lehed,
     mis vajavad tuvastust (`needs_detection`) — ka valitud lehtede puhul.
@@ -82,7 +83,7 @@ def plan(work_dir: str, pages: Optional[list[str]], redo: bool) -> dict:
         if n_rows == 0:
             empty.append(name)
     return {"pages": selected, "empty": empty,
-            "estimate_usd": _estimate_usd(len(selected) - len(empty))}
+            "estimate_eur": _estimate_eur(len(selected) - len(empty))}
 
 
 def _box_count(boxes: list) -> int:

@@ -102,8 +102,8 @@ def test_plan_redo_votab_koik(line_box_work, fake_gemini):
     assert p["pages"] == ["p-001.jpg", "p-002.jpg"]
     config = line_box_jobs.config   # objekt, mida kood tegelikult loeb
     oodatav = 2 * (1845 * config.GEMINI_PRICE_INPUT_PER_M
-                   + 1773 * config.GEMINI_PRICE_OUTPUT_PER_M) / 1e6
-    assert p["estimate_usd"] == pytest.approx(oodatav)
+                   + 1773 * config.GEMINI_PRICE_OUTPUT_PER_M) / 1e6 * config.GEMINI_EUR_PER_USD
+    assert p["estimate_eur"] == pytest.approx(oodatav)
 
 
 def test_plan_tundmatu_fail_valueerror(line_box_work):

@@ -370,6 +370,9 @@ GEMINI_ALIGN_PARALLEL = int(env("GEMINI_ALIGN_PARALLEL",
 # Allikas ai.google.dev/pricing, kontrollitud 2026-12-04.
 GEMINI_PRICE_INPUT_PER_M = float(env("GEMINI_PRICE_INPUT_PER_M", "1.5"))
 GEMINI_PRICE_OUTPUT_PER_M = float(env("GEMINI_PRICE_OUTPUT_PER_M", "7.5"))
+# Kasutajale näidatakse eurosid: Google'i hinnakiri on USD-s, arve tuleb EUR-is.
+# Ligikaudne kurss — hinnang on niikuinii ligikaudne; muuda env-iga, kui kurss nihkub.
+GEMINI_EUR_PER_USD = float(env("GEMINI_EUR_PER_USD", "0.86"))
 # Minimaalne roll rea järgimise käivitamiseks
 LINE_FOLLOW_MIN_ROLE = "admin"
 

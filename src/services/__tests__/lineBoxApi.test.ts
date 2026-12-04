@@ -49,7 +49,7 @@ describe('lineBoxApi', () => {
     await getLineBoxSummary('w', 't');
     expect(String(call()[0])).toBe('/api/files/admin/work/w/line-boxes');
 
-    respond(200, { pages: 2, empty: 0, estimate_usd: 0.1 });
+    respond(200, { pages: 2, empty: 0, estimate_eur: 0.1 });
     await estimateLineBoxes('w', 't', { pages: ['p-001.jpg'] });
     expect(String(call()[0])).toBe('/api/files/admin/work/w/line-boxes/estimate');
     expect(JSON.parse(call()[1].body)).toEqual({ pages: ['p-001.jpg'] });

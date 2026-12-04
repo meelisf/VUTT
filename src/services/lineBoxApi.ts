@@ -48,7 +48,7 @@ export interface LineBoxEstimate {
   pages: number;
   /** Lehed, millel pole ühtki rida (tuvastust ei tehta, ei maksa). */
   empty: number;
-  estimate_usd: number;
+  estimate_eur: number;
 }
 
 export interface LineBoxReviewBody {
