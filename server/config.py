@@ -357,9 +357,10 @@ GEMINI_MAX_PROMPT_BYTES = int(env("GEMINI_MAX_PROMPT_BYTES", "8192"))
 GEMINI_MAX_FEW_SHOT = int(env("GEMINI_MAX_FEW_SHOT", "3"))
 
 # Rea järgimine (#897): Gemini joondab transkriptsiooniread lehe pildil kastidega.
-# Mõtlemistase "low" on ESIALGNE vaikimisi — ootab mõõtmist (low vs medium, 15 lehte,
-# eesmärk >= 99 % täielikke lehti); tulemus kirjutatakse siia.
-GEMINI_ALIGN_THINKING_LEVEL = env("GEMINI_ALIGN_THINKING_LEVEL", "low")
+# Mõtlemistase "medium": mõõdetud 2026-12-04 partii 1 15 lehel Interactions API kaudu —
+# low 13/15 täielikku lehte (mõtlemistokeneid 0), medium 15/15 (mõtlemine ~pooltel
+# lehtedel, keskmiselt ~660 tokenit lehe kohta).
+GEMINI_ALIGN_THINKING_LEVEL = env("GEMINI_ALIGN_THINKING_LEVEL", "medium")
 # Joondus jagab semafori OCR-iga; üks pesa jäetakse OCR-ile.
 GEMINI_ALIGN_PARALLEL = int(env("GEMINI_ALIGN_PARALLEL",
                                 str(max(1, GEMINI_MAX_INFLIGHT_REQUESTS - 1))))
