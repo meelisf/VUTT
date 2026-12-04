@@ -4,6 +4,7 @@
  * Lehevahetus ei monteeri redaktorit maha (ADR 0010) — uus doc tuleb pageSwap-
  * tehingust `docChanged`-ina sama tee kaudu.
  */
+import { cursorLineNumber } from '../editor/cursorLine';
 import { useSyncExternalStore } from 'react';
 import type { EditorState } from '@codemirror/state';
 
@@ -45,7 +46,7 @@ export function publishEditorState(state: EditorState): void {
     docTexts = [];
     for (let i = 1; i <= state.doc.lines; i++) docTexts.push(state.doc.line(i).text);
   }
-  const curDocLine = state.doc.lineAt(state.selection.main.head).number;
+  const curDocLine = cursorLineNumber(state);
   if (docTexts === snap.docTexts && curDocLine === snap.curDocLine) return;
   snap = { docTexts, curDocLine };
   emit();

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type MutableRefObject } from 'react';
-import { EditorView, highlightActiveLine, highlightActiveLineGutter, keymap, lineNumbers } from '@codemirror/view';
+import { EditorView, keymap, lineNumbers } from '@codemirror/view';
+import { cursorLineHighlight } from './cursorLine';
 import { proposalDiffExtension } from './proposalDiffExtension';
 import { Compartment, EditorState } from '@codemirror/state';
 import { defaultKeymap, history, historyKeymap } from '@codemirror/commands';
@@ -81,12 +82,10 @@ export function useCodeMirrorLifecycle({
         doc: page.text_content || '',
         extensions: [
           lineNumbers(),
-          // Annab aktiivse rea numbrile `.cm-activeLineGutter` klassi — rea järgimise
-          // esiletõst (#897, index.css `.vutt-line-follow`) vajab seda; muidu nähtamatu.
-          highlightActiveLineGutter(),
-          // `.cm-activeLine` — rea järgimisel märgib kursori rida teksti värv (index.css),
-          // ka marginaaliaveerus, kus reanumbrid on peidus. Taust on VuttTheme-is maas.
-          highlightActiveLine(),
+          // `.cm-activeLine` + `.cm-activeLineGutter` kursori reale (#897): rea järgimisel
+          // märgib neid index.css `.vutt-line-follow` (tekst + number, ka marginaaliaveerus);
+          // muidu nähtamatud. Rida = `cursorLineNumber`, sama mis pildi vööl.
+          cursorLineHighlight(),
           history(),
           keymap.of([
             ...defaultKeymap,
