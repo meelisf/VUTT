@@ -2,8 +2,9 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse
 from starlette.concurrency import run_in_threadpool
 
-from ..auth import (create_session, delete_session, load_users, normalize_email,
+from ..auth import (create_session, delete_session, is_at_least, load_users, normalize_email,
                     require_token, set_own_email, verify_user)
+from .. import config
 from ..config import get_logger
 from ..deps import get_json_data, get_user
 from ..rate_limit import (
@@ -81,7 +82,9 @@ def get_account(user=Depends(get_user)):
     """Kasutaja enda konto andmed seadete jaoks. E-post ei ole sessioonis."""
     andmed = load_users().get(user["username"], {})
     return {"username": user["username"], "name": andmed.get("name", ""),
-            "email": andmed.get("email", "")}
+            "email": andmed.get("email", ""),
+            # Server annab valmis tõeväärtuse — klient ei dubleeri rollireeglit (#897).
+            "line_follow_enabled": is_at_least(user.get("role", "contributor"), config.LINE_FOLLOW_MIN_ROLE)}
 
 
 @router.post("/account/email")
