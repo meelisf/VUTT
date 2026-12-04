@@ -10,10 +10,15 @@ vi.mock('../../services/apiClient', async (importOriginal) => ({
 }));
 
 import ImageViewer from '../ImageViewer';
+import { ApiError } from '../../services/apiClient';
 import { AuthTokenContext } from '../../contexts/authTokenContext';
 import { resetLineFollowEnabledCache } from '../lineFollow/useLineFollowEnabled';
+import { setLineFollowToggle } from '../lineFollow/lineFollowStore';
 
-afterEach(() => { cleanup(); apiGet.mockReset(); resetLineFollowEnabledCache(); });
+afterEach(() => {
+  cleanup(); apiGet.mockReset(); resetLineFollowEnabledCache();
+  setLineFollowToggle(false);
+});
 
 const toggle = (c: HTMLElement) => c.querySelector('button[aria-pressed]');
 
@@ -54,5 +59,20 @@ describe('ImageViewer — rea järgimise lüliti (#897)', () => {
     cleanup(); apiGet.mockReset();
     render(<ImageViewer src="/a.jpg" workId="w1" imageFile="a.jpg" />);
     expect(apiGet).not.toHaveBeenCalled();
+  });
+
+  it('lüliti sees, lehel kaste pole (404) → tuhm nupp ja vihje', async () => {
+    setLineFollowToggle(true);
+    apiGet.mockImplementation((url: string) => (url.includes('/line-boxes/')
+      ? Promise.reject(new ApiError('Not found', 404))
+      : Promise.resolve({ line_follow_enabled: true })));
+    const { container } = render(
+      <AuthTokenContext.Provider value="tok3">
+        <ImageViewer src="/a.jpg" workId="w1" imageFile="a.jpg" />
+      </AuthTokenContext.Provider>,
+    );
+    await waitFor(() => expect(toggle(container)?.getAttribute('title'))
+      .toBe('imageViewer.lineFollowNoBoxes'));
+    expect(toggle(container)?.className).toContain('opacity-50');
   });
 });

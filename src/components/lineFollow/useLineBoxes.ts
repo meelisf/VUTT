@@ -20,12 +20,22 @@ export function imageFileFromUrl(url: string | undefined | null): string | undef
   }
 }
 
+/**
+ * `settled` = selle lehe päring on lõppenud. `settled && !entry` tähendab, et lehel
+ * kehtivaid kaste ei ole (puudub, aegunud või pilt ei klapi) — lüliti annab sellest
+ * märku, muidu jääks sisse lülitatud järgimine vaikselt tummaks.
+ */
+export interface LineBoxesState {
+  entry: LineBoxEntry | null;
+  settled: boolean;
+}
+
 export function useLineBoxes(
   workId: string | undefined,
   imageFile: string | undefined,
   imageSrc: string,
   active: boolean,
-): LineBoxEntry | null {
+): LineBoxesState {
   const token = useAuthToken();
   const key = `${workId}\u0000${imageFile}\u0000${imageSrc}`;
   const [result, setResult] = useState<{ key: string; entry: LineBoxEntry | null } | null>(null);
@@ -49,5 +59,6 @@ export function useLineBoxes(
     return () => { cancelled = true; };
   }, [active, workId, imageFile, imageSrc, token, key]);
 
-  return active && result?.key === key ? result.entry : null;
+  if (!active || result?.key !== key) return { entry: null, settled: false };
+  return { entry: result.entry, settled: true };
 }

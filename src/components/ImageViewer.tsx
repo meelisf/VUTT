@@ -192,7 +192,9 @@ const ImageViewer: React.FC<ImageViewerProps> = ({ src, pageNum, skipFade = fals
   const lineFollowAvailable = lineFollowAllowed && !controlled && !!workId && !!imageFile;
   const following = lineFollowAvailable && lineFollowToggle;
   const followSnap = useLineFollowSnapshot();
-  const lineEntry = useLineBoxes(workId, imageFile, src, following);
+  const { entry: lineEntry, settled: lineBoxesSettled } = useLineBoxes(workId, imageFile, src, following);
+  // Lüliti on sees, aga sellel lehel kehtivaid kaste pole → tuhm nupp + vihje.
+  const noLineBoxes = following && lineBoxesSettled && !lineEntry;
   const active = useMemo(
     () => (following && lineEntry && !isImageLoading
       ? activeBox(lineEntry, followSnap.docTexts, followSnap.curDocLine)
@@ -447,9 +449,9 @@ const ImageViewer: React.FC<ImageViewerProps> = ({ src, pageNum, skipFade = fals
           {lineFollowAvailable && (
             <button
               onClick={() => setLineFollowToggle(!lineFollowToggle)}
-              className={`p-2 rounded transition-colors ${lineFollowToggle ? 'bg-white/30 text-white hover:bg-white/40' : 'text-white hover:bg-white/20'}`}
-              title={t('imageViewer.lineFollow')}
-              aria-label={t('imageViewer.lineFollow')}
+              className={`p-2 rounded transition-colors ${lineFollowToggle ? 'bg-white/30 text-white hover:bg-white/40' : 'text-white hover:bg-white/20'} ${noLineBoxes ? 'opacity-50' : ''}`}
+              title={noLineBoxes ? t('imageViewer.lineFollowNoBoxes') : t('imageViewer.lineFollow')}
+              aria-label={noLineBoxes ? t('imageViewer.lineFollowNoBoxes') : t('imageViewer.lineFollow')}
               aria-pressed={lineFollowToggle}
             >
               <LineBoxesIcon size={20} />

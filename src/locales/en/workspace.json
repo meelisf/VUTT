@@ -787,7 +787,8 @@
     "managePage": "Manage page",
     "downloadImage": "Download image",
     "facsimileAlt": "Facsimile",
-    "lineFollow": "Follow line on image"
+    "lineFollow": "Follow line on image",
+    "lineFollowNoBoxes": "Follow line on image — no line boxes on this page"
   },
   "thumbnails": {
     "smaller": "Smaller thumbnails",

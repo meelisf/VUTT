@@ -787,7 +787,8 @@
     "managePage": "Halda lehte",
     "downloadImage": "Lae pilt alla",
     "facsimileAlt": "Faksiimile",
-    "lineFollow": "Järgi rida pildil"
+    "lineFollow": "Järgi rida pildil",
+    "lineFollowNoBoxes": "Järgi rida pildil — sellel lehel reakaste pole"
   },
   "thumbnails": {
     "smaller": "Väiksemad pisipildid",
