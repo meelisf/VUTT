@@ -36,7 +36,9 @@ def fake_gemini(monkeypatch):
             boxes = st["boxes_fn"](rows, len(st["calls"]))
         else:
             boxes = [[0.1, 0.1, 0.9, 0.2] for _ in rows]
-        return boxes, 0, {"input": 10, "output": 5}
+        # Päris `gemini._normalize_usage` kuju — vale kuju peitis kord kulu nullimise.
+        return boxes, 0, {"input_tokens": 10, "output_tokens": 5, "thought_tokens": 2,
+                          "cached_tokens": 0, "total_tokens": 17}
 
     monkeypatch.setattr(gemini, "scale_for_alignment", scale)
     monkeypatch.setattr(gemini, "align_lines", align)
@@ -75,6 +77,12 @@ def test_tuhi_leht_ei_kutsu_geminit(line_box_work, fake_gemini):
     assert pages["p-001.jpg"]["rows"] == [] and pages["p-001.jpg"]["complete"] is True
     assert st["result"]["empty"] == 2 and st["result"]["done"] == 2
     assert _log(wd)[0] == "Reakastid: 2 lehte"
+
+
+def test_kokkuvote_loeb_tokenid(line_box_work, fake_gemini):
+    """Kahe lehe kulu summeerub; mõtlemine (thought) läheb väljundi alla."""
+    st = _run(line_box_work["work_dir"], pages=["p-001.jpg", "p-002.jpg"])
+    assert st["result"]["usage"] == {"input": 20, "output": 14}
 
 
 def test_plan_jatab_kehtiva_vahele(line_box_work, fake_gemini):

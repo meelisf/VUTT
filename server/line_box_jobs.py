@@ -90,8 +90,11 @@ def _box_count(boxes: list) -> int:
 
 
 def _add_usage(total: dict, usage: dict) -> None:
-    total["input"] += int(usage.get("input", 0) or 0)
-    total["output"] += int(usage.get("output", 0) or 0)
+    """`gemini._normalize_usage` kuju → töö kokkuvõte. Mõtlemine arveldub väljundi
+    hinnaga, seepärast `thought_tokens` liitub väljundile."""
+    total["input"] += int(usage.get("input_tokens", 0) or 0)
+    total["output"] += (int(usage.get("output_tokens", 0) or 0)
+                        + int(usage.get("thought_tokens", 0) or 0))
 
 
 class _Cancelled(Exception):
@@ -235,7 +238,8 @@ def _run(work_id: str, work_dir: str, pages: list[str], username: str, progress)
         for fut in as_completed(futures):
             name = futures[fut]
             r = fut.result()
-            _add_usage(result["usage"], r["usage"])
+            for k in ("input", "output"):          # lehe kokkuvõte on juba töö kujul
+                result["usage"][k] += r["usage"][k]
             status = r["status"]
             if "entry" in r:
                 pending[name] = r["entry"]
