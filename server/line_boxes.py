@@ -12,6 +12,7 @@ import os
 import subprocess
 import threading
 from datetime import datetime, timezone
+from typing import Optional
 
 from . import git_ops
 from .config import get_logger
@@ -65,7 +66,7 @@ def text_sha256(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
-def page_state(entry: dict | None, current_image_sha: str | None) -> str:
+def page_state(entry: Optional[dict], current_image_sha: Optional[str]) -> str:
     """missing | stale | ok | bad | incomplete | unreviewed."""
     if not entry:
         return "missing"
@@ -79,7 +80,7 @@ def page_state(entry: dict | None, current_image_sha: str | None) -> str:
     return "unreviewed"
 
 
-def needs_detection(entry: dict | None, current_image_sha: str, current_rows: int) -> bool:
+def needs_detection(entry: Optional[dict], current_image_sha: str, current_rows: int) -> bool:
     """Puudub VÕI aegunud VÕI tühi leht, mille tekst annab nüüd ≥ 1 rea."""
     if not entry or entry.get("image_sha256") != current_image_sha:
         return True
@@ -141,7 +142,7 @@ def put_entries(work_dir: str, entries: dict[str, dict], message: str, username:
         _write_locked(work_dir, data, message, username)
 
 
-def set_review(work_dir: str, filename: str, entry_id: str, state: str | None,
+def set_review(work_dir: str, filename: str, entry_id: str, state: Optional[str],
                username: str, current_image_sha: str) -> dict:
     """Seab/eemaldab ülevaatuse märke. LookupError (404) | ConflictError (409)."""
     slug = os.path.basename(os.path.normpath(work_dir))

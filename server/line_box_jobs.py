@@ -13,6 +13,7 @@ import os
 import secrets
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timezone
+from typing import Optional
 
 from . import config, line_boxes, page_ops_jobs
 from .config import get_logger
@@ -50,7 +51,7 @@ def _estimate_usd(n_calls: int) -> float:
                       + AVG_OUTPUT_TOKENS * config.GEMINI_PRICE_OUTPUT_PER_M) / 1e6
 
 
-def plan(work_dir: str, pages: list[str] | None, redo: bool) -> dict:
+def plan(work_dir: str, pages: Optional[list[str]], redo: bool) -> dict:
     """Mis lehti tuvastus puudutaks: `{"pages", "empty", "estimate_usd"}`.
 
     `pages=None` → kõik teose lehed. Ilma `redo`-ta jäetakse alles ainult lehed,
@@ -235,8 +236,8 @@ def _run(work_id: str, work_dir: str, pages: list[str], username: str, progress)
     return result
 
 
-def start(work_id: str, work_dir: str, pages: list[str] | None, redo: bool,
-          username: str) -> dict | None:
+def start(work_id: str, work_dir: str, pages: Optional[list[str]], redo: bool,
+          username: str) -> Optional[dict]:
     """Käivitab tuvastuse. None = teose töö (mistahes liik) juba käib.
 
     ValueError (tundmatu leht) tuleb plaanist enne käivitust.

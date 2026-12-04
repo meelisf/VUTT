@@ -364,10 +364,12 @@ GEMINI_ALIGN_THINKING_LEVEL = env("GEMINI_ALIGN_THINKING_LEVEL", "medium")
 # Joondus jagab semafori OCR-iga; üks pesa jäetakse OCR-ile.
 GEMINI_ALIGN_PARALLEL = int(env("GEMINI_ALIGN_PARALLEL",
                                 str(max(1, GEMINI_MAX_INFLIGHT_REQUESTS - 1))))
-# Hinnang USD / 1M tokenit (kulu näitamiseks). Ehitaja kontrollib praeguse
-# hinnakirja järgi ja lisab siia allika.
-GEMINI_PRICE_INPUT_PER_M = float(env("GEMINI_PRICE_INPUT_PER_M", "0.5"))
-GEMINI_PRICE_OUTPUT_PER_M = float(env("GEMINI_PRICE_OUTPUT_PER_M", "3.0"))
+# Hinnang USD / 1M tokenit (kulu näitamiseks): Google'i standardhind
+# gemini-3.8-flash-ile alates 2027-01-01 (sissejuhatav 0.75/3.75 kuni 2026-12-31;
+# partii 1: 8.12 $ / 1011 lehte klappis sissejuhatava hinnaga).
+# Allikas ai.google.dev/pricing, kontrollitud 2026-12-04.
+GEMINI_PRICE_INPUT_PER_M = float(env("GEMINI_PRICE_INPUT_PER_M", "1.5"))
+GEMINI_PRICE_OUTPUT_PER_M = float(env("GEMINI_PRICE_OUTPUT_PER_M", "7.5"))
 # Minimaalne roll rea järgimise käivitamiseks
 LINE_FOLLOW_MIN_ROLE = "admin"
 

@@ -92,7 +92,7 @@ def test_plan_redo_votab_koik(line_box_work, fake_gemini):
     _run(wd)
     p = line_box_jobs.plan(wd, None, True)
     assert p["pages"] == ["p-001.jpg", "p-002.jpg"]
-    from server import config
+    config = line_box_jobs.config   # objekt, mida kood tegelikult loeb
     oodatav = 2 * (1845 * config.GEMINI_PRICE_INPUT_PER_M
                    + 1773 * config.GEMINI_PRICE_OUTPUT_PER_M) / 1e6
     assert p["estimate_usd"] == pytest.approx(oodatav)
@@ -139,8 +139,7 @@ def test_rasi_samast_puhvrist(line_box_work, fake_gemini):
 
 
 def test_katkestus_salvestab_valmis(line_box_work, fake_gemini, monkeypatch):
-    from server import config
-    monkeypatch.setattr(config, "GEMINI_ALIGN_PARALLEL", 1)
+    monkeypatch.setattr(line_box_jobs.config, "GEMINI_ALIGN_PARALLEL", 1)
     wd = line_box_work["work_dir"]
 
     def boxes(rows, n):
@@ -205,8 +204,7 @@ def test_ebaonnestunud_kaks_korda_failed(line_box_work, fake_gemini):
 
 
 def test_katkestus_korduse_ajal_hoiab_esimese(line_box_work, fake_gemini, monkeypatch):
-    from server import config
-    monkeypatch.setattr(config, "GEMINI_ALIGN_PARALLEL", 1)
+    monkeypatch.setattr(line_box_jobs.config, "GEMINI_ALIGN_PARALLEL", 1)
     wd = line_box_work["work_dir"]
 
     def boxes(rows, n):
