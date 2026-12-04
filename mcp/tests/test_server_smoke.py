@@ -31,15 +31,12 @@ async def test_server_registreerib_koik_tooriistad():
     assert names == EXPECTED_TOOLS
 
 
-async def test_build_server_ilma_kliendita_nouab_votit(monkeypatch):
-    """Ilma võtmeta ei tohi server vaikselt käivituda."""
-    import pytest
-
-    from vutt_mcp.errors import VuttConfigError
-
+async def test_build_server_ilma_votmeta_kaivitub_anonuumselt(monkeypatch):
+    """Võtmeta = anonüümne režiim (ADR 0090 täiendus): server käivitub, võrku ei puutu."""
     monkeypatch.delenv("VUTT_MEILI_SEARCH_KEY", raising=False)
-    with pytest.raises(VuttConfigError):
-        build_server()
+    server = build_server()
+    names = {t.name for t in await server.list_tools()}
+    assert names == EXPECTED_TOOLS
 
 
 LIBRARY_TOOLS = {"list_literature", "search_literature", "get_literature_pages"}

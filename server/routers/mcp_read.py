@@ -6,11 +6,10 @@ kaks liiki:
 - **Serveri otsinguvõti** (`MEILI_SEARCH_KEY`) näeb Meilis niikuinii KÕIKI teoseid
   ja antakse ainult adminile (`mcp/README.md`). Selle esitaja on siin admini
   õigustes — kogude piiramine võtme taga ei lisaks turvalisust.
-- **Kõik muud** (ka väline kasutaja avaliku tenant-tokeniga,
-  `scripts/mcp_tenant_token.py`) on ANONÜÜMSED: näevad ainult avalikke kogusid ja
+- **Kõik muud** (ka võtmeta MCP anonüümses režiimis, ADR 0090 täiendus
+  2026-12-04) on ANONÜÜMSED: näevad ainult avalikke kogusid ja
   neist ainult avalikke teoseid — täpselt sama, mis sisselogimata veebikasutaja
-  `GET /work-sets` kaudu. Tenant-token on Meili oma; backend ei tea, kellele see
-  kuulub, seega õigusi selle järgi ei anta.
+  `GET /work-sets` kaudu.
 
 Õigusloogikat siin EI kirjutata: kasutatakse samu predikaate mis
 `routers/work_sets.py`-s (`can_view_set`, `search_visible_work_ids`).
