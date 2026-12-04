@@ -112,6 +112,30 @@ def _align_once(image: bytes, texts: list[str], should_cancel) -> tuple:
         gemini.release_slot()
 
 
+def build_entry(image_sha: str, text: str, rows: list[dict], boxes: list,
+                dropped: int, username: str, created_at: Optional[str] = None) -> dict:
+    """Lehe kirje `_line_boxes.json` jaoks (jagatud live-töö ja partii-impordi vahel).
+
+    `rows` = [{text, doc_line, kind}], `boxes` võib olla ridadest lühem (puuduv = None).
+    """
+    out_rows = [{"text": r["text"], "doc_line": r["doc_line"], "kind": r["kind"],
+                 "box": boxes[i] if i < len(boxes) else None}
+                for i, r in enumerate(rows)]
+    return {
+        "image_sha256": image_sha,
+        "text_sha256": line_boxes.text_sha256(text),
+        "entry_id": secrets.token_urlsafe(8),
+        "model": config.GEMINI_OCR_MODEL,
+        "prompt_version": gemini.ALIGN_PROMPT_VERSION,
+        "created_at": created_at or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "created_by": username,
+        "rows": out_rows,
+        "complete": all(r["box"] is not None for r in out_rows),
+        "dropped": dropped,
+        "review": None,
+    }
+
+
 def _detect_page(work_dir: str, filename: str, username: str, should_cancel) -> dict:
     """Ühe lehe tuvastus → `{"status", "entry"?, "usage"}`.
 
@@ -165,23 +189,8 @@ def _detect_page(work_dir: str, filename: str, username: str, should_cancel) -> 
         logger.exception("line_boxes: lehe tuvastus kukkus (%s)", filename)
         return {"status": "failed", "usage": usage}
 
-    out_rows = [{"text": r["text"], "doc_line": r["doc_line"], "kind": r["kind"],
-                 "box": boxes[i] if i < len(boxes) else None}
-                for i, r in enumerate(rows)]
-    complete = all(r["box"] is not None for r in out_rows)
-    entry = {
-        "image_sha256": image_sha,
-        "text_sha256": line_boxes.text_sha256(text),
-        "entry_id": secrets.token_urlsafe(8),
-        "model": config.GEMINI_OCR_MODEL,
-        "prompt_version": gemini.ALIGN_PROMPT_VERSION,
-        "created_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "created_by": username,
-        "rows": out_rows,
-        "complete": complete,
-        "dropped": dropped,
-        "review": None,
-    }
+    entry = build_entry(image_sha, text, rows, boxes, dropped, username)
+    complete = entry["complete"]
     status = "empty" if not rows else ("done" if complete else "incomplete")
     return {"status": status, "entry": entry, "usage": usage}
 
