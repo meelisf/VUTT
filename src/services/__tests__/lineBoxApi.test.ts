@@ -9,7 +9,7 @@ vi.mock('../../utils/fetchWithTimeout', () => ({
 vi.mock('../../config', () => ({ FILE_API_URL: '/api/files', IMAGE_BASE_URL: '/api/images' }));
 
 import {
-  cancelLineBoxes, estimateLineBoxes, getLineBoxSummary, getPageLineBoxes, reviewLineBoxes, startLineBoxes,
+  cancelLineBoxes, estimateLineBoxes, getLineBoxSummary, getPageLineBoxes, lineBoxRunBody, reviewLineBoxes, startLineBoxes,
 } from '../lineBoxApi';
 
 const respond = (status: number, body: unknown) => fetchMock.mockResolvedValue({
@@ -67,5 +67,11 @@ describe('lineBoxApi', () => {
     await reviewLineBoxes('w', 't', { file: 'p-001.jpg', entry_id: 'e1', state: 'ok' });
     expect(String(call()[0])).toBe('/api/files/admin/work/w/line-boxes/review');
     expect(call()[1].method).toBe('PUT');
+  });
+
+  it('käivituse keha: valik → uuesti tuvastus, valikuta → ainult vajavad lehed', () => {
+    expect(lineBoxRunBody(new Set(['p-001.jpg', 'p-002.jpg']))).toEqual({ pages: ['p-001.jpg', 'p-002.jpg'], redo: true });
+    expect(lineBoxRunBody(new Set())).toEqual({});
+    expect(lineBoxRunBody([])).not.toHaveProperty('redo');
   });
 });

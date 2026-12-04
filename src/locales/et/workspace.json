@@ -465,14 +465,14 @@
     "scanOriginMark": "Märgi alus…",
     "lineBoxes": {
       "detect": "Tuvasta read",
-      "detectHint": "Seob transkriptsiooni read pildi ridadega (Gemini). Valikuga ainult valitud lehed, muidu kõik lehed, millel kehtivat tulemust pole.",
+      "detectHint": "Seob transkriptsiooni read pildi ridadega (Gemini). Valikuga tuvastatakse valitud lehed uuesti (olemasolev tulemus asendatakse), muidu kõik lehed, millel kehtivat tulemust pole.",
       "cancel": "Katkesta tuvastus",
       "progress": "Tuvastan read: {{done}} / {{total}} lehte",
       "confirmTitle": "Tuvasta read",
       "confirm": "{{pages}} lehte, u {{usd}} $. Tulemus salvestatakse teose juurde ja on hiljem üle vaadatav.",
       "confirmEmpty": "Neist tekstita (tuvastust ei tehta, ei maksa): {{count}}.",
       "confirmGo": "Käivita",
-      "nothingToDo": "Tuvastamiseks pole ühtki lehte: kõigil on kehtiv tulemus juba olemas.",
+      "nothingToDo": "Tuvastamiseks pole ühtki lehte: kõigil lehtedel on kehtiv tulemus. Uuesti tuvastamiseks vali lehed.",
       "done": "Reatuvastus valmis: {{done}} lehte (neist tekstita {{empty}}, mittetäielikke {{incomplete}}); vahele jäi {{blocked}}, ebaõnnestus {{failed}}.",
       "cancelled": "Reatuvastus katkestati. Salvestatud: {{done}} lehte (neist tekstita {{empty}}, mittetäielikke {{incomplete}}); vahele jäi {{blocked}}, ebaõnnestus {{failed}}.",
       "error": "Reatuvastus ebaõnnestus",
@@ -484,7 +484,8 @@
         "unreviewed": "Reakastid olemas, üle vaatamata",
         "ok": "Reakastid üle vaadatud: sobivad",
         "bad": "Reakastid märgitud vigaseks"
-      }
+      },
+      "confirmRedo": "Valitud lehtede olemasolevad reakastid asendatakse ja ülevaatuse märge kustub."
     }
   },
   "metadata": {

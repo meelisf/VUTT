@@ -67,6 +67,16 @@ export interface LineBoxJobResult {
   usage: { input: number; output: number };
 }
 
+/**
+ * Käivituse/hinnangu keha. Selgesõnaline valik = kavatsus just need lehed (uuesti)
+ * tuvastada → `redo: true` (ka `bad` ja mittetäielikud lehed, mida server muidu
+ * vahele jätaks). Ilma valikuta ainult lehed, mis tuvastust vajavad.
+ */
+export function lineBoxRunBody(selected: Iterable<string>): LineBoxRunBody {
+  const pages = Array.from(selected);
+  return pages.length > 0 ? { pages, redo: true } : {};
+}
+
 const auth = (token: string, timeout = 15000): ApiRequestOptions => ({ token, timeout });
 
 export function getLineBoxSummary(workId: string, token: string): Promise<LineBoxSummary> {

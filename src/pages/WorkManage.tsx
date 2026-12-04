@@ -71,7 +71,7 @@ import { listExemplarProposals } from '../services/exemplarProposalsApi';
 import { bumpWorkImageEpoch } from '../utils/workImageEpoch';
 import { LineBoxesIcon } from '../components/icons';
 import {
-  LineBoxSummary, cancelLineBoxes, estimateLineBoxes, getLineBoxSummary, startLineBoxes,
+  LineBoxSummary, cancelLineBoxes, estimateLineBoxes, getLineBoxSummary, lineBoxRunBody, startLineBoxes,
 } from '../services/lineBoxApi';
 
 const CHUNK_MAX_FILES = 20;
@@ -766,12 +766,12 @@ const WorkManage: React.FC = () => {
   };
 
   /**
-   * „Tuvasta read" (#897): valikuga valitud lehed, muidu kõik. Server jätab
-   * kehtiva tulemusega lehed ise vahele; kinnitus näitab hinnangut enne kulu.
+   * „Tuvasta read" (#897): valikuga valitud lehed uuesti (`redo`, olemasolev tulemus
+   * asendatakse), muidu kõik tuvastust vajavad lehed. Kinnitus näitab hinnangut enne kulu.
    */
   const handleDetectLines = async (retried = false): Promise<void> => {
     if (!workId || !authToken) return;
-    const body = selectedFiles.size > 0 ? { pages: Array.from(selectedFiles) } : {};
+    const body = lineBoxRunBody(selectedFiles);
     setLineBoxBusy(true);
     try {
       if (!retried) {
@@ -783,6 +783,7 @@ const WorkManage: React.FC = () => {
         const message = [
           t('manage.lineBoxes.confirm', { pages: est.pages, usd: est.estimate_usd.toFixed(2) }),
           est.empty > 0 ? t('manage.lineBoxes.confirmEmpty', { count: est.empty }) : '',
+          body.redo ? t('manage.lineBoxes.confirmRedo') : '',
         ].filter(Boolean).join(' ');
         const yes = await askConfirm({
           title: t('manage.lineBoxes.confirmTitle'), message, confirmText: t('manage.lineBoxes.confirmGo'),
