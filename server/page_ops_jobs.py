@@ -6,8 +6,8 @@ jätkus, aga UI näitas viga). Nüüd: POST käivitab lõime, klient pollib olek
 
 Register on `server/jobs.py` (olek protsessi mälus). Serveri restart keset
 tööd → olek „idle"; klient laeb siis nimekirja uuesti ja näeb, mis kettale
-jõudis. Teose kohta korraga üks töö sõltumata liigist (`page_ops`, `add_pdf`)
-— teine start saab 409.
+jõudis. Teose kohta korraga üks töö sõltumata liigist (`page_ops`, `add_pdf`,
+`line_boxes`) — teine start saab 409. Katkestatav on töö oma liigi järgi.
 """
 from .admin_page_ops import PageOpsPartialError, apply_page_ops
 from .jobs import JobRegistry
@@ -15,6 +15,15 @@ from .jobs import JobRegistry
 _registry = JobRegistry("page_ops_jobs")
 get_status = _registry.get_status
 _reset_for_tests = _registry._reset_for_tests
+
+
+def cancel_job(work_id: str, kind: str) -> bool:
+    """Katkestab teose töö. True ainult siis, kui käib SAMA liigi töö (#897)."""
+    return _registry.cancel(work_id, kind)
+
+
+def is_cancelled(work_id: str) -> bool:
+    return _registry.is_cancelled(work_id)
 
 
 def start_job(work_id: str, kind: str, total: int, username: str, fn, on_error=None) -> bool:

@@ -8,6 +8,11 @@ Olek elab PROTSESSI mälus (üks uvicorn-worker, sama eeldus mis
 `RENDER_SEMAPHORE`-il). Serveri restart keset tööd → olek „idle"; kutsuja
 peab oskama kettalt näha, mis jõudis valmis.
 
+Katkestamine (#897): `cancel(key, kind)` seab lipu `cancel_requested` ainult
+käivale SAMA liigi tööle; töö kontrollib `is_cancelled(key)`-d ise (nt iga lehe
+ees). Lipuga lõppenud töö saab oleku `cancelled` (mitte `done`), `result` säilib
+— osaline tulemus kehtib.
+
 Iga register on eraldi instants: eri registrite tööd sama võtme peal EI
 välista teineteist (välistus on kutsuja lukkude asi).
 """
@@ -42,6 +47,21 @@ class JobRegistry:
             return {"state": "idle"}
         return job
 
+    def cancel(self, key: str, kind: str) -> bool:
+        """Palub käival töö katkestada. True ainult siis, kui käib SAMA liigi töö."""
+        with self._lock:
+            job = self._jobs.get(key) or {}
+            if job.get("state") != "running" or job.get("kind") != kind:
+                return False
+            job["cancel_requested"] = True
+            return True
+
+    def is_cancelled(self, key: str) -> bool:
+        """Kas käivalt töölt on katkestamist palutud?"""
+        with self._lock:
+            job = self._jobs.get(key) or {}
+            return job.get("state") == "running" and bool(job.get("cancel_requested"))
+
     def start(self, key: str, kind: str, fn, *, total: int = 0, username: str = "",
               on_error=None, **extra) -> bool:
         """Käivitab töö lõimes. False = selle võtme töö juba käib.
@@ -58,7 +78,10 @@ class JobRegistry:
         def run():
             try:
                 result = fn(lambda d, t: self._set(key, done=d, total=t))
-                self._set(key, state="done", result=result, finished_at=time.time())
+                with self._lock:
+                    job = self._jobs.setdefault(key, {})
+                    state = "cancelled" if job.get("cancel_requested") else "done"
+                    job.update(state=state, result=result, finished_at=time.time())
             except Exception as e:
                 if not isinstance(e, self.expected_errors):
                     logger.exception(f"{self.name}/{kind} töö {key} kukkus")
