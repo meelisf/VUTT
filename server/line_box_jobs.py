@@ -211,6 +211,23 @@ def _run(work_id: str, work_dir: str, pages: list[str], username: str, progress)
                                username, drop_orphans=drop_orphans)
         pending.clear()
 
+    # Vahekommit ei tohi tööd kukutada: erind väljuks `with ThreadPoolExecutor`
+    # plokist, `shutdown(wait=True)` jooksutaks kõik järjekorras lehed (makstud
+    # Gemini kutsed) ja nende tulemused läheksid kaduma koos `pending`-uga.
+    # Ebaõnnestunud vahekommit jätab `pending`-u alles ja proovib uuesti alles
+    # järgmise `COMMIT_EVERY` lehe järel (mitte iga lehe järel).
+    next_flush_at = COMMIT_EVERY
+
+    def try_intermediate_flush() -> None:
+        nonlocal next_flush_at
+        try:
+            flush()
+            next_flush_at = COMMIT_EVERY
+        except Exception:
+            logger.exception("line_boxes: vahekommit ebaõnnestus (%s), %d lehte ootel",
+                             work_id, len(pending))
+            next_flush_at = len(pending) + COMMIT_EVERY
+
     workers = max(1, int(config.GEMINI_ALIGN_PARALLEL))
     with ThreadPoolExecutor(max_workers=workers, thread_name_prefix=f"line-boxes-{work_id}") as ex:
         futures = {ex.submit(_detect_page, work_dir, name, username, should_cancel): name
@@ -231,15 +248,22 @@ def _run(work_id: str, work_dir: str, pages: list[str], username: str, progress)
                 result[status].append(name)
             finished += 1
             progress(finished, total)
-            if len(pending) >= COMMIT_EVERY:
-                flush()
+            if len(pending) >= next_flush_at:
+                try_intermediate_flush()
 
     # Lõppkommit eemaldab ka orvud (lehed, mida teoses enam ei ole).
     current = set(enumerate_page_images(work_dir))
     for name in [n for n in pending if n not in current]:
         del pending[name]   # leht kadus töö ajal (nt teine tee kustutas)
     orphans = {n for n in line_boxes.load(work_dir)["pages"] if n not in current}
-    flush(drop_orphans=orphans)
+    unsaved = len(pending)
+    try:
+        flush(drop_orphans=orphans)
+    except Exception as e:
+        # Lõppkommit on viimane võimalus: tõrge = töö viga, sõnumis salvestamata lehtede arv.
+        logger.exception("line_boxes: lõppkommit ebaõnnestus (%s)", work_id)
+        raise RuntimeError(
+            f"Reakastide salvestus ebaõnnestus, {unsaved} lehte jäi salvestamata: {e}") from e
     result["blocked"].sort()
     result["failed"].sort()
     return result

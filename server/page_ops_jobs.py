@@ -29,8 +29,10 @@ def is_cancelled(work_id: str) -> bool:
 def start_job(work_id: str, kind: str, total: int, username: str, fn, on_error=None) -> bool:
     """Käivitab teose taustatöö. False = selle teose MISTAHES liigi töö juba käib.
 
-    Teose kohta on korraga üks töö sõltumata liigist (`page_ops`, `add_pdf`):
-    mõlemad võtavad `work_lock`-i ja muudavad failinimede loendit. `kind` on
+    Teose kohta on korraga üks töö sõltumata liigist (`page_ops`, `add_pdf`,
+    `line_boxes`): `page_ops` ja `add_pdf` võtavad `work_lock`-i ja muudavad
+    failinimede loendit; `line_boxes` (reatuvastus, #897) `work_lock`-i EI võta
+    (kestab minuteid), aga registri välistus hoiab ta lehetoimingutest lahus. `kind` on
     olekus, et klient jälgiks ainult oma liiki tööd ja käsitleks lõppu õigesti —
     PDF-töö lõpp ei tohi tühjendada ootel lehetoimingute plaani.
 

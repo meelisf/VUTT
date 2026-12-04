@@ -52,7 +52,7 @@ describe('activeBox', () => {
       { text: 'Prima linea textus principalis', box: [0.2, 0.1, 0.9, 0.12] },
     ]);
     const docTexts = ['<m>Nota marginalis</m>Prima linea textus principalis'];
-    expect(activeBox(e, docTexts, 1)).toEqual({ box: [0.2, 0.1, 0.9, 0.12], rowNumber: 2 });
+    expect(activeBox(e, docTexts, 1)).toEqual({ box: [0.2, 0.1, 0.9, 0.12], rowNumber: 1 });
   });
 
   it('ainult marginaalia vaste → marginaalia kast', () => {
@@ -65,5 +65,16 @@ describe('activeBox', () => {
     expect(activeBox(e, ['Prima linea', 'Secunda linea', 'Aliud omnino'], 1)).toBeNull();
     expect(activeBox(e, ['Prima linea', 'Secunda linea', 'Aliud omnino'], 3)).toBeNull();
     expect(activeBox(e, ['Prima linea', 'Secunda linea'], 2)).toEqual({ box: [0, 0.2, 1, 0.22], rowNumber: 2 });
+  });
+
+  it('rowNumber = redaktori rea number, mitte mudelirea indeks', () => {
+    // Mudelil on marginaaliarida eespool → mudeliindeks 2, aga kursor on redaktori real 1.
+    const e = entry([
+      { text: 'Nota marginalis', box: [0.0, 0.1, 0.1, 0.12] },
+      { text: 'Prima linea textus principalis', box: [0.2, 0.1, 0.9, 0.12] },
+      { text: 'Secunda linea textus', box: [0.2, 0.2, 0.9, 0.22] },
+    ]);
+    const docTexts = ['<m>Nota marginalis</m>Prima linea textus principalis', 'Secunda linea textus'];
+    expect(activeBox(e, docTexts, 2)?.rowNumber).toBe(2);
   });
 });

@@ -220,3 +220,46 @@ def test_katkestus_korduse_ajal_hoiab_esimese(line_box_work, fake_gemini, monkey
     assert list(pages) == ["p-001.jpg"]
     assert pages["p-001.jpg"]["complete"] is False
     assert st["result"]["incomplete"] == 1
+
+
+def test_vahekommiti_toorge_ei_kaota_kirjeid(line_box_work, fake_gemini, monkeypatch):
+    """Esimene vahekommit kukub → töö jätkub, lõpuks on kõik kirjed salvestatud."""
+    monkeypatch.setattr(line_box_jobs.config, "GEMINI_ALIGN_PARALLEL", 1)
+    monkeypatch.setattr(line_box_jobs, "COMMIT_EVERY", 1)
+    wd = line_box_work["work_dir"]
+    orig = line_boxes.put_entries
+    kutsed = []
+
+    def put(*a, **kw):
+        kutsed.append(sorted(a[1]))
+        if len(kutsed) == 1:
+            raise RuntimeError("git_index_sync_pending")
+        return orig(*a, **kw)
+
+    monkeypatch.setattr(line_boxes, "put_entries", put)
+    st = _run(wd)
+    assert st["state"] == "done"
+    assert len(fake_gemini["calls"]) == 2
+    assert sorted(line_boxes.load(wd)["pages"]) == ["p-001.jpg", "p-002.jpg"]
+    assert kutsed[0] == ["p-001.jpg"]                  # kukkunud vahekommit
+    assert ["p-001.jpg", "p-002.jpg"] in kutsed[1:]    # ootel kirje jäi alles
+
+
+def test_pusiv_salvestustoorge_loppeb_veaga(line_box_work, fake_gemini, monkeypatch):
+    """Ka lõppkommit kukub → olek error, sõnumis salvestamata lehtede arv."""
+    monkeypatch.setattr(line_box_jobs.config, "GEMINI_ALIGN_PARALLEL", 1)
+    monkeypatch.setattr(line_box_jobs, "COMMIT_EVERY", 1)
+    wd = line_box_work["work_dir"]
+
+    def put(*a, **kw):
+        raise RuntimeError("git katki")
+
+    monkeypatch.setattr(line_boxes, "put_entries", put)
+    st = _run(wd)
+    assert st["state"] == "error"
+    assert "2 lehte jäi salvestamata" in st["error"]
+    n = len(fake_gemini["calls"])
+    assert n == 2
+    time.sleep(0.1)
+    assert len(fake_gemini["calls"]) == n              # pärast lõppu Gemini kutseid ei tule
+    assert line_boxes.load(wd)["pages"] == {}

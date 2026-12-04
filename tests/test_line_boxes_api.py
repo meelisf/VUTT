@@ -118,6 +118,24 @@ def test_start_409_kui_too_kaib(env, admin, monkeypatch):
     assert r.status_code == 409
 
 
+def test_start_ja_estimate_asenduse_ajal_409(env, admin, monkeypatch):
+    from server import line_box_jobs, replace_marker
+    monkeypatch.setattr(config, "GEMINI_API_KEY", "x")
+    kaivitatud = []
+    monkeypatch.setattr(line_box_jobs, "start", lambda *a, **k: kaivitatud.append(1) or {"total": 2})
+    replace_marker.write_marker("1640-test-w1", "u1")
+    try:
+        r = env["client"].post("/admin/work/w1/line-boxes", json={}, headers=admin)
+        assert r.status_code == 409 and r.json()["detail"] == "replacing"
+        r = env["client"].post("/admin/work/w1/line-boxes/estimate", json={}, headers=admin)
+        assert r.status_code == 409 and r.json()["detail"] == "replacing"
+        assert kaivitatud == []
+    finally:
+        replace_marker.remove_marker("1640-test-w1")
+    r = env["client"].post("/admin/work/w1/line-boxes", json={}, headers=admin)
+    assert r.status_code == 200
+
+
 def test_start_gemini_valjas_400(env, admin, monkeypatch):
     monkeypatch.setattr(config, "GEMINI_API_KEY", "")
     assert env["client"].post("/admin/work/w1/line-boxes", json={}, headers=admin).status_code == 400

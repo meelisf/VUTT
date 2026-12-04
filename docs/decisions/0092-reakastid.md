@@ -34,12 +34,13 @@ PILDIST (pööre/kärbe muudab koordinaadid), mitte tekstist.
    Hinnangu vaikehinnad 1,5 / 7,5 USD 1M tokeni kohta (Google standard alates 2027-01-01).
 5. **Parser on tolerantne** (`parse_alignment`): loeb objektist ARVUD. 5 arvu = i + kast; kui `i` on
    vahemikust väljas või juba nähtud, võetakse (viimane vastu võetud i)+1, kui see on vaba (päris
-   andmetes lekkis `ymin` `i` kohale); 4 arvu = kast; muu arv arve = `dropped`.
+   andmetes lekkis `ymin` `i` kohale); 4 arvu = kast, mille indeks on (viimane vastu võetud i)+1
+   (sama varureegel); muu arv arve = `dropped`.
 6. **Ülevaatus lehe kaupa** (`review`: `ok` | `bad`, PUT `…/line-boxes/review`, `entry_id`
    konfliktikaitse). Teose halduses „Tuvasta read": valitud lehtedega saadetakse `redo: true`
    (tuvasta uuesti ka halvad/mittetäielikud), valikuta ainult lehed, mis vajavad tuvastust.
    Treeningusse tohib minna ainult `review.state == "ok"`.
-7. **Kuvamine:** `line_follow_enabled` tuleb SERVERIST (`/auth` vastus,
+7. **Kuvamine:** `line_follow_enabled` tuleb SERVERIST (`GET /account` vastus,
    `is_at_least(role, config.LINE_FOLLOW_MIN_ROLE)`), klient ei arvuta rolli ise. Lugemine
    `GET /works/{id}/line-boxes/{fail}` (`can_read_work` JA roll ≥ `LINE_FOLLOW_MIN_ROLE`, anonüümne 403); aegunud kirje → `{stale: true}`;
    `bad` kirjeid alla admini ei näidata (404).
@@ -58,4 +59,7 @@ PILDIST (pööre/kärbe muudab koordinaadid), mitte tekstist.
 ## Tagajärjed
 
 - Pildi muutus (pööre, kärbe, asendus) aegub kastid automaatselt; uus tuvastus koristab orvud.
+- Lehestiku asendus / transkriptsiooni aluse vahetus (ADR 0089, `promote`) viib `_line_boxes.json`-i
+  koos vanade lehtedega prügikasti: kastid EEMALDATAKSE (mitte ainult ei aegu). Asenduse ajal
+  (asendusmärk olemas) lükkavad tuvastuse start ja hinnang tagasi 409 `replacing`.
 - `_line_boxes.json` ei satu avalikku muudatuste logisse ega sitemapi (`_`-algusega fail).

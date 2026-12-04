@@ -21,7 +21,8 @@ function mapping(entry: LineBoxEntry, docTexts: string[]) {
 
 /**
  * Kursori doc-rea kast: põhitekst eelistatud, siis marginaalia. `rowNumber` on
- * mudelirea 1-põhine number. Vasteta või kastita rida → null (vööd ei ole).
+ * kursori REDAKTORI rea number (1-põhine, sama mis redaktori reanumbrite veerus),
+ * mitte mudelirea indeks. Vasteta või kastita rida → null (vööd ei ole).
  */
 export function activeBox(
   entry: LineBoxEntry, docTexts: string[], curDocLine: number,
@@ -36,7 +37,7 @@ export function activeBox(
   if (best < 0) return null;
   const modelIdx = map[best];
   const box = entry.rows[modelIdx]?.box;
-  return box ? { box, rowNumber: modelIdx + 1 } : null;
+  return box ? { box, rowNumber: curDocLine } : null;
 }
 
 /** Vöö keskpunkt läheb konteineri kõrgusest sellele osale (ülemine kolmandik). */

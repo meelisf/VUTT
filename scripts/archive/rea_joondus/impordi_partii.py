@@ -7,6 +7,9 @@ Kasutus (repo juurest, backend-konteineris):
 Vaikimisi kuivkäivitus. Leht imporditakse ainult siis, kui TEKST (räsi meta järgi)
 ja PILT (`image_matches`) on tõendatult samad, mis Geminile saadeti. Kastid
 parsitakse `raw`-st sama parseriga kui live-töös; `boxes` võtit eiratakse.
+
+Käivita AINULT siis, kui ükski „Tuvasta read" töö ei käi: skript on eraldi protsess
+ja serveri lukud (`line_boxes` teosepõhine lukk, tööregister) teda ei kata.
 """
 import argparse
 import io

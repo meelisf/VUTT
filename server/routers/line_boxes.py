@@ -10,7 +10,7 @@ from typing import Optional
 from fastapi import APIRouter, Body, Depends, HTTPException
 from pydantic import BaseModel
 
-from .. import config, line_box_jobs, line_boxes, page_ops_jobs
+from .. import config, line_box_jobs, line_boxes, page_ops_jobs, replace_marker
 from ..access_ops import can_read_work
 from ..auth import is_at_least
 from ..deps import optional_user, require_role
@@ -50,6 +50,16 @@ def _image_sha(work_dir: str, filename: str) -> str:
         return line_boxes.image_sha256(f.read())
 
 
+def _not_replacing(work_dir: str) -> None:
+    """Lehestiku asenduse ajal (ADR 0089) tuvastust ei alustata: asendus viib
+    `_line_boxes.json`-i koos vanade lehtedega prügikasti ja töö tulemus oleks
+    vanade lehtede kohta (makstud kutsed läheksid raisku)."""
+    try:
+        replace_marker.check_not_replacing(os.path.basename(os.path.normpath(work_dir)))
+    except replace_marker.WorkReplacingError:
+        raise HTTPException(status_code=409, detail="replacing")
+
+
 def _need_gemini() -> None:
     if not config.gemini_enabled():
         raise HTTPException(status_code=400, detail="gemini_disabled")
@@ -78,6 +88,7 @@ def line_boxes_estimate(work_id: str, body: _RunBody = Body(default_factory=_Run
                         user=Depends(require_role("admin"))):
     work_dir = _work_dir(work_id)
     _need_gemini()
+    _not_replacing(work_dir)
     try:
         p = line_box_jobs.plan(work_dir, body.pages, body.redo)
     except ValueError as e:
@@ -91,6 +102,7 @@ def line_boxes_start(work_id: str, body: _RunBody = Body(default_factory=_RunBod
                      user=Depends(require_role("admin"))):
     work_dir = _work_dir(work_id)
     _need_gemini()
+    _not_replacing(work_dir)
     try:
         started = line_box_jobs.start(work_id, work_dir, body.pages, body.redo, user["username"])
     except ValueError as e:

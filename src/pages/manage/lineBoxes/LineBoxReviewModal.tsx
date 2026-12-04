@@ -63,7 +63,10 @@ export default function LineBoxReviewModal({ workId, files, imageUrlOf, states, 
       try {
         const [res, hash] = await Promise.all([
           getPageLineBoxes(workId, file, authToken),
-          sha256OfUrl(imageUrlOf(file)).catch(() => null),
+          // Räsi tõrge → veavaade (catch all), MITTE „pilt muutunud": see
+          // suunaks asjatult makstud uuele tuvastusele. „Muutunud" = ainult
+          // edukalt arvutatud ja erinev räsi.
+          sha256OfUrl(imageUrlOf(file)),
         ]);
         if (cancelled) return;
         if (res === null) setView({ kind: 'none' });
@@ -107,6 +110,11 @@ export default function LineBoxReviewModal({ workId, files, imageUrlOf, states, 
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      // Kinnihoitud klahv, muuteklahviga kombinatsioon (Ctrl+1 = brauseri sakk)
+      // ja sisestusväljas trükkimine ei tohi ülevaatust saata.
+      if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+      const el = e.target as HTMLElement | null;
+      if (el && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName))) return;
       if (e.key === 'Escape') onClose();
       else if (e.key === '1') void review('ok');
       else if (e.key === '2') void review('bad');
@@ -165,9 +173,10 @@ export default function LineBoxReviewModal({ workId, files, imageUrlOf, states, 
               // Reanumbrid HTML-ina: SVG `preserveAspectRatio="none"` venitaks teksti.
               <div className="absolute inset-0 pointer-events-none">
                 {entry.rows.map((r, i) => r.box && (
-                  <span key={i} className="absolute text-[10px] leading-none bg-indigo-600 text-white px-0.5 rounded"
+                  <span key={i} data-testid="line-box-label" className="absolute text-[10px] leading-none bg-indigo-600 text-white px-0.5 rounded"
                     style={{ left: `${r.box[0] * 100}%`, top: `${r.box[1] * 100}%` }}>
-                    {r.doc_line + 1}
+                    {/* doc_line on juba 1-põhine redaktori rida (= redaktori reanumber) */}
+                    {r.doc_line}
                   </span>
                 ))}
               </div>

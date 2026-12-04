@@ -176,6 +176,8 @@ const WorkManage: React.FC = () => {
   const [lineBoxSummary, setLineBoxSummary] = useState<LineBoxSummary | null>(null);
   const [lineBoxProgress, setLineBoxProgress] = useState<{ done: number; total: number } | null>(null);
   const [lineBoxBusy, setLineBoxBusy] = useState(false);
+  // Katkestus saadetud: nupp keelatud kuni töö lõpuni (topeltklõps ei saada teist päringut).
+  const [lineBoxCancelling, setLineBoxCancelling] = useState(false);
   const [lineBoxReviewOpen, setLineBoxReviewOpen] = useState(false);
 
   // Hulgivalik + liigutamine
@@ -724,6 +726,7 @@ const WorkManage: React.FC = () => {
           // pisipilte EI puudutata — ainult märgid värskendatakse.
           loadLineBoxSummary();
           setLineBoxProgress(null);
+          setLineBoxCancelling(false);
         } else {
           // Vea korral jääb tegemata osa plaanist alles (server ütleb, mis tehti) —
           // sadade lehtede uuesti märkimine oli 2026-10-12 tegelik kahju. Kui
@@ -817,11 +820,13 @@ const WorkManage: React.FC = () => {
   };
 
   const handleCancelLines = async () => {
-    if (!workId || !authToken) return;
+    if (!workId || !authToken || lineBoxCancelling) return;
+    setLineBoxCancelling(true);
     try {
       await cancelLineBoxes(workId, authToken);
-      // Lõpu (olek `cancelled`) ja teate annab followJob.
+      // Lõpu (olek `cancelled`) ja teate annab followJob; nupp jääb keelatuks.
     } catch {
+      setLineBoxCancelling(false);   // katkestus ei läinud läbi → luba uuesti proovida
       notify(t('manage.lineBoxes.cancelError'), 'warning');
     }
   };
@@ -1194,19 +1199,21 @@ const WorkManage: React.FC = () => {
                     {t('manage.select.all')}
                   </button>
                 )}
-                {/* Reatuvastus (#897): admin + Gemini seadistatud. Käimas → katkestus. */}
-                {pages.length > 0 && lineBoxSummary?.gemini_enabled && (
-                  lineBoxProgress ? (
+                {/* Reatuvastus (#897): käimasoleva töö edenemine + katkestus on nähtav
+                    ALATI, kui töö käib — ka siis, kui koondvaade on aeglane või kukkus
+                    (makstud töö peab olema katkestatav). Uus käivitus: Gemini seadistatud. */}
+                {lineBoxProgress ? (
                     <span className="flex items-center gap-2 text-xs text-gray-600">
                       <Loader2 size={13} className="animate-spin" />
                       {t('manage.lineBoxes.progress', lineBoxProgress)}
                       <button type="button" onClick={handleCancelLines}
                         data-testid="line-boxes-cancel"
-                        className="px-2 py-1 border border-gray-300 text-gray-600 rounded hover:bg-red-50 hover:text-red-700">
+                        disabled={lineBoxCancelling}
+                        className="px-2 py-1 border border-gray-300 text-gray-600 rounded hover:bg-red-50 hover:text-red-700 disabled:opacity-50">
                         {t('manage.lineBoxes.cancel')}
                       </button>
                     </span>
-                  ) : (
+                ) : pages.length > 0 && lineBoxSummary?.gemini_enabled && (
                     <button type="button" onClick={() => { void handleDetectLines(); }}
                       data-testid="line-boxes-detect"
                       disabled={lineBoxBusy || pageOpsSaving || addingPage}
@@ -1215,7 +1222,6 @@ const WorkManage: React.FC = () => {
                       {lineBoxBusy ? <Loader2 size={13} className="animate-spin" /> : <LineBoxesIcon size={13} />}
                       {t('manage.lineBoxes.detect')}
                     </button>
-                  )
                 )}
                 {/* Ülevaatus: nähtav, kui mõnel lehel on tuvastus (olek ≠ missing). */}
                 {isAdmin && !lineBoxProgress && pages.some((p) => {
@@ -1789,7 +1795,10 @@ const WorkManage: React.FC = () => {
           states={Object.fromEntries(Object.entries(lineBoxSummary.pages).map(([f, v]) => [f, v.state]))}
           imageUrlOf={(f) => {
             const img = pages.find((p) => p.filename === f)?.lehekylje_pilt.split('/').pop() ?? f;
-            return `${IMAGE_BASE_URL}/${workId}/${img}${imageToken ? `?exp=${imageToken.exp}&sig=${imageToken.sig}` : ''}`;
+            // `v` = sama pildiepohh mis pisipiltidel/pildiredaktoril: pärast pööret/kärbet
+            // samas sessioonis saavad <img> ja räsi päring SAMA värske URL-i.
+            const token = imageToken ? `&exp=${imageToken.exp}&sig=${imageToken.sig}` : '';
+            return `${IMAGE_BASE_URL}/${workId}/${img}?v=${thumbCacheBust}${token}`;
           }}
           onClose={() => setLineBoxReviewOpen(false)}
           onReviewed={(f, state) => setLineBoxSummary((s) => s && s.pages[f]
