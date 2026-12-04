@@ -356,6 +356,20 @@ GEMINI_MAX_REQUEST_BYTES = int(env("GEMINI_MAX_REQUEST_BYTES", str(15 * 1024 * 1
 GEMINI_MAX_PROMPT_BYTES = int(env("GEMINI_MAX_PROMPT_BYTES", "8192"))
 GEMINI_MAX_FEW_SHOT = int(env("GEMINI_MAX_FEW_SHOT", "3"))
 
+# Rea järgimine (#897): Gemini joondab transkriptsiooniread lehe pildil kastidega.
+# Mõtlemistase "low" on ESIALGNE vaikimisi — ootab mõõtmist (low vs medium, 15 lehte,
+# eesmärk >= 99 % täielikke lehti); tulemus kirjutatakse siia.
+GEMINI_ALIGN_THINKING_LEVEL = env("GEMINI_ALIGN_THINKING_LEVEL", "low")
+# Joondus jagab semafori OCR-iga; üks pesa jäetakse OCR-ile.
+GEMINI_ALIGN_PARALLEL = int(env("GEMINI_ALIGN_PARALLEL",
+                                str(max(1, GEMINI_MAX_INFLIGHT_REQUESTS - 1))))
+# Hinnang USD / 1M tokenit (kulu näitamiseks). Ehitaja kontrollib praeguse
+# hinnakirja järgi ja lisab siia allika.
+GEMINI_PRICE_INPUT_PER_M = float(env("GEMINI_PRICE_INPUT_PER_M", "0.5"))
+GEMINI_PRICE_OUTPUT_PER_M = float(env("GEMINI_PRICE_OUTPUT_PER_M", "3.0"))
+# Minimaalne roll rea järgimise käivitamiseks
+LINE_FOLLOW_MIN_ROLE = "admin"
+
 # Tõlkemudel omas env-nimes (ADR 0021: üks nimi ühe seade kohta). Võti, timeout
 # ja korduste arv jagatakse OCR-poolega — need on pakkuja, mitte kasutuskoha seaded.
 GEMINI_TRANSLATE_MODEL = env("GEMINI_TRANSLATE_MODEL", "gemini-3.8-flash")

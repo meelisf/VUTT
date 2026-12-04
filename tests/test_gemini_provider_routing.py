@@ -194,9 +194,9 @@ def test_katkestamine_semafori_ootel_ei_jaa_kinni(ops, tmp_path, monkeypatch):
     töö jääks `cancelling` olekusse ilma koristuseta (ADR 0018).
     """
     import server.ocr_providers.gemini as gem
-    monkeypatch.setattr(ops, "_GEMINI_SEMAPHORE", threading.Semaphore(1))
-    monkeypatch.setattr(ops, "_GEMINI_SLOT_POLL", 0.02)
-    ops._GEMINI_SEMAPHORE.acquire()          # ainus slot hõivatud ega vabane
+    monkeypatch.setattr(gem, "_GEMINI_SEMAPHORE", threading.Semaphore(1))
+    monkeypatch.setattr(gem, "_GEMINI_SLOT_POLL", 0.02)
+    gem._GEMINI_SEMAPHORE.acquire()          # ainus slot hõivatud ega vabane
     (tmp_path / "w1" / "pg1.jpg").write_bytes(b"\xff\xd8\xff")
 
     def ei_tohi_kutsuda(*a, **kw):

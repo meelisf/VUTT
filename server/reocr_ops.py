@@ -10,7 +10,7 @@ from datetime import datetime
 from typing import Callable, Dict, List, Optional, Tuple
 
 from .config import (
-    BASE_DIR, GEMINI_MAX_INFLIGHT_REQUESTS, OCR_SERVER_PATH, REOCR_BACKUPS_DIR,
+    BASE_DIR, OCR_SERVER_PATH, REOCR_BACKUPS_DIR,
     REOCR_LOG_FILE, UPLOAD_ENABLED, gemini_enabled, get_logger,
 )
 from .macron import convert_ocr_text, work_is_manuscript, work_languages
@@ -183,31 +183,6 @@ def _build_batch_pages(slug: str, pages: List[Tuple[str, Optional[int]]]) -> Lis
     return result
 
 
-# Lagi kehtib TÖÖDE ÜLESELT — üks töö on järjestikune. Protsessi-lokaalne, nagu
-# RENDER_SEMAPHORE: mitme workeriga (gunicorn) ei ole see enam õige piir.
-# `max(1, ...)`: seade tuleb valideerimata env-int'ist. 0 lukustaks iga Gemini-töö
-# vaikselt igaveseks, negatiivne viskaks juba impordil ja võtaks backendi maha.
-_GEMINI_SEMAPHORE = threading.Semaphore(max(1, GEMINI_MAX_INFLIGHT_REQUESTS))
-
-# Kui tihti kontrollida katkestuslippu semafori järjekorras seistes.
-_GEMINI_SLOT_POLL = 1.0
-
-
-def _acquire_gemini_slot(should_cancel: Optional[Callable[[], bool]]) -> bool:
-    """Võtab semafori KATKESTATAVALT. Tagastab False, kui töö katkestati ootel.
-
-    `Semaphore.acquire()` ilma timeout'ita ei ole katkestatav: täis semafori taga
-    ootav 5. töö ei reageeriks katkestuslipule enne, kui mõni eelnev lõpeb —
-    `_quiesce_upload` 30 s join aeguks ja töö jääks igavesti `cancelling`-uks
-    (ADR 0018). Seepärast lühike timeout + lipu kontroll ringi peal.
-    """
-    while True:
-        if should_cancel is not None and should_cancel():
-            return False
-        if _GEMINI_SEMAPHORE.acquire(timeout=_GEMINI_SLOT_POLL):
-            return True
-
-
 def _gemini_transcribe_page(img_path: str, material_type: str,
                             should_cancel: Optional[Callable[[], bool]] = None
                             ) -> Optional[str]:
@@ -222,14 +197,14 @@ def _gemini_transcribe_page(img_path: str, material_type: str,
     from .ocr_providers import gemini
     with open(img_path, "rb") as f:
         image_bytes = f.read()
-    if not _acquire_gemini_slot(should_cancel):
+    if not gemini.acquire_slot(should_cancel):
         logger.info("Gemini: katkestatud semafori järjekorras")
         return None
     try:
         text, usage = gemini.transcribe(image_bytes, instruction_for(material_type),
                                         should_cancel=should_cancel)
     finally:
-        _GEMINI_SEMAPHORE.release()
+        gemini.release_slot()
     logger.info("Gemini leht valmis: %d märki, usage=%s", len(text), usage)
     return text
 
