@@ -85,7 +85,7 @@ type DeletedPage = DeletedWorkPage;
 type ActiveTab = ManageTab;
 
 const WorkManage: React.FC = () => {
-  const { t } = useTranslation(['workspace', 'common']);
+  const { t, i18n } = useTranslation(['workspace', 'common']);
   const notify = useNotify();
   const askConfirm = useConfirm();
   // Lehetoiming eemaldas rippuvad eksemplari pildipaarid (ADR 0079 p 3) — ütle seda.
@@ -787,7 +787,7 @@ const WorkManage: React.FC = () => {
           return;
         }
         const message = [
-          t('manage.lineBoxes.confirm', { pages: est.pages, usd: est.estimate_usd.toFixed(2) }),
+          t('manage.lineBoxes.confirm', { count: est.pages, usd: est.estimate_usd.toLocaleString(i18n.language, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }),
           est.empty > 0 ? t('manage.lineBoxes.confirmEmpty', { count: est.empty }) : '',
           body.redo ? t('manage.lineBoxes.confirmRedo') : '',
         ].filter(Boolean).join(' ');
