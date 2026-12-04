@@ -786,7 +786,8 @@
     "allPages": "All pages",
     "managePage": "Manage page",
     "downloadImage": "Download image",
-    "facsimileAlt": "Facsimile"
+    "facsimileAlt": "Facsimile",
+    "lineFollow": "Follow line on image"
   },
   "thumbnails": {
     "smaller": "Smaller thumbnails",

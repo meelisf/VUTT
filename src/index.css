@@ -152,6 +152,14 @@ body:has(.workspace-container) {
   cursor: default;
 }
 
+/* --- Rea järgimine pildil (#897): aktiivse rea number nähtavaks ---
+   Kolm klassi, et võita vuttTheme'i `.ͼxx .cm-activeLineGutter` (runtime-süstitud, hiljem). */
+.vutt-line-follow .cm-gutters .cm-activeLineGutter {
+  color: #4f46e5;
+  font-weight: 700;
+  background-color: #e0e7ff;
+}
+
 /* --- Marginaalia veerg (MarginaliaExtension) --- */
 
 /* Veerg: sisu saab vasaku paddingu, gutter peidetakse, read positsioneeritavad */

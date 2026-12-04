@@ -786,7 +786,8 @@
     "allPages": "Kõik leheküljed",
     "managePage": "Halda lehte",
     "downloadImage": "Lae pilt alla",
-    "facsimileAlt": "Faksiimile"
+    "facsimileAlt": "Faksiimile",
+    "lineFollow": "Järgi rida pildil"
   },
   "thumbnails": {
     "smaller": "Väiksemad pisipildid",
