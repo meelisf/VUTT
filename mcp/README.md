@@ -1,6 +1,6 @@
 # VUTT MCP-server
 
-Annab lokaalsetele agentidele (Claude Code, Codex CLI, Gemini CLI, Antigravity)
+Annab lokaalsetele agentidele (Claude Code, Codex CLI, Antigravity)
 ligipääsu VUTT-i transkriptsioonidele ja prosopograafiale. stdio.
 
 Enamik tööriistu on lugemiseks. Ühekordse üleandmiskoodiga saab MCP esitada
@@ -41,7 +41,7 @@ Repo on avalik, kloonida pole vaja. **Võtit ega tokenit ei anta** — väline k
 pipx install "git+https://github.com/meelisf/VUTT#subdirectory=mcp"
 claude mcp add --scope user vutt -- vutt-mcp        # Claude Code
 codex mcp add vutt -- vutt-mcp                      # Codex CLI
-gemini mcp add -s user vutt vutt-mcp                # Gemini CLI
+agy mcp add vutt vutt-mcp                           # Antigravity
 claude mcp list                                     # vutt: ✓ Connected
 ```
 
@@ -70,17 +70,15 @@ claude mcp add --scope user vutt --env VUTT_MEILI_SEARCH_KEY="$(grep '^MEILI_SEA
 # Codex CLI
 codex mcp add vutt --env VUTT_MEILI_SEARCH_KEY="$(grep '^MEILI_SEARCH_KEY=' /home/mf/LLM/VUTT/.env | cut -d= -f2- | tr -d '"')" -- vutt-mcp
 
-# Gemini CLI — `-s user` on oluline, vaikimisi on scope `project`
-gemini mcp add -s user -e VUTT_MEILI_SEARCH_KEY="$(grep '^MEILI_SEARCH_KEY=' /home/mf/LLM/VUTT/.env | cut -d= -f2- | tr -d '"')" vutt vutt-mcp
+# Antigravity — lipud enne nime; võti läheb faili ~/.gemini/config/mcp_config.json, seega chmod
+agy mcp add -e VUTT_MEILI_SEARCH_KEY="$(grep '^MEILI_SEARCH_KEY=' /home/mf/LLM/VUTT/.env | cut -d= -f2- | tr -d '"')" vutt vutt-mcp
+chmod 600 ~/.gemini/config/mcp_config.json
 ```
 
 `^MEILI_SEARCH_KEY=` lõpu-`=` on tahtlik — ilma selleta haaraks grep kaasa ka
 `MEILI_SEARCH_KEY_UID` rea.
 
-Antigravity: oma UI kaudu (Settings → MCP), sama käsk `vutt-mcp` ja sama
-keskkonnamuutuja.
-
-Kontroll: `claude mcp list` / `codex mcp list` / `gemini mcp list`.
+Kontroll: `claude mcp list` / `codex mcp list` / `agy mcp list`.
 
 Tühi käsuasendus ei kuku enam käivitusel: tühi `VUTT_MEILI_SEARCH_KEY` = anonüümne
 režiim. Kui admin näeb ootamatult ainult avalikku korpust, kontrolli `claude mcp get vutt`
