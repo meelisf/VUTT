@@ -20,7 +20,7 @@ VUTT kompromiteeritakse, ei saa ründaja koopiaid kustutada.
 |---|---|
 | Sihtmasin | `loss` (`ssh loss`) |
 | Skript sihtmasinas | `/home/mf/bin/vutt_backup.py` (koopia siit repost) |
-| Snapshot'id | `/home/mf/vutt-backups/snapshots/`, `latest` symlink |
+| Snapshot'id | `/data/backups/vutt/snapshots/`, `latest` symlink (4 TB SSD `/data`, alates 2026-12-07; `~/vutt-backups` on sümlink sinna) |
 | SSH-alias | `vutt-backup` → `meelisf@193.40.22.30`, võti `~/.ssh/vutt_backup` |
 | Cron | `15 3 * * *`, `--keep-days 365`, `logger -t vutt-backup` |
 | Maht | 39 GB / snapshot, hardlinkidega ~55 GB/aasta (eelarve 200 GB) |
@@ -145,7 +145,7 @@ kohalikku koopiasse alles ja rändasid vaikselt treeningandmestikku. Snapshot on
 Paigaldatud `loss`-is (`crontab -l`), üks rida:
 
 ```cron
-15 3 * * * VUTT_BACKUP_HEALTHCHECK_URL=https://hc-ping.com/UUID /home/mf/bin/vutt_backup.py --source-host vutt-backup --source-root . --dest-root /home/mf/vutt-backups --keep-days 365 2>&1 | logger -t vutt-backup
+15 3 * * * VUTT_BACKUP_HEALTHCHECK_URL=https://hc-ping.com/UUID /home/mf/bin/vutt_backup.py --source-host vutt-backup --source-root . --dest-root /data/backups/vutt --keep-days 365 2>&1 | logger -t vutt-backup
 ```
 
 Skript pingib healthchecks.io-d kolmes kohas: `/start` alguses, õnnestumisel puhas URL,
