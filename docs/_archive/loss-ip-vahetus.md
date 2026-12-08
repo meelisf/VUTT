@@ -68,6 +68,8 @@ reservatsiooni ja LOSSi võrgukonfi muutma ei pea. Teenused kuulavad `0.0.0.0` p
   - [x] `~/.claude.json` (2 kohta) — või `claude mcp remove/add uurimisbaas`
   - [x] `~/.codex/config.toml`
   - [x] `~/.gemini/settings.json`
+  - [x] `~/.gemini/config/mcp_config.json` (Antigravity CLI; algses inventuuris puudu) ja
+        puhverdatud juhis `~/.gemini/antigravity-cli/mcp/uurimisbaas/instructions.md`
 - [x] `~/.ssh/known_hosts`: esimesel `ssh loss` ühendusel küsitakse uut kirjet,
       võrdle sõrmejälge.
 - [x] Mugavus: `~/.config/gtk-3.0/bookmarks`, `~/.config/gtk-4.0/servers`,
