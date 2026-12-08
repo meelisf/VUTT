@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { X } from 'lucide-react';
 import { useUser } from '../../../contexts/UserContext';
@@ -108,7 +108,11 @@ export default function LineBoxReviewModal({ workId, files, imageUrlOf, states, 
     }
   }, [entry, file, authToken, busy, workId, onReviewed, onlyPending, states, files.length, notify, t]);
 
-  useEffect(() => {
+  // useLayoutEffect, MITTE useEffect (#912): kuular peab vahetuma SAMAS commit'is,
+  // kus kastid ja lubatud nupud ekraanile tulevad. Passiivne effect jookseb React 19-s
+  // hiljem eraldi ülesandena ja selle akna sees jõudis klahv vana `review`-ni
+  // (`entry === null` → vaikne return, ülevaatust ei saadetud).
+  useLayoutEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       // Kinnihoitud klahv, muuteklahviga kombinatsioon (Ctrl+1 = brauseri sakk)
       // ja sisestusväljas trükkimine ei tohi ülevaatust saata.

@@ -69,6 +69,22 @@ describe('LineBoxReviewModal', () => {
       'w1', 'tok', { file: 'a.jpg', entry_id: 'e1', state: 'bad' }));
   });
 
+  it('klahv kohe pärast kastide ilmumist jõuab ülevaatuseni (#912)', async () => {
+    // MutationObserver käivitub mikroülesandena kohe pärast commit'i — enne
+    // passiivseid effecte. Seal saadetud klahv pidi jõudma juba uue `review`-ni.
+    const observer = new MutationObserver(() => {
+      if (document.querySelectorAll('[data-testid="line-box-rect"]').length === 2) {
+        observer.disconnect();
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: '2' }));
+      }
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+    renderModal();
+    await waitFor(() => expect(reviewLineBoxes).toHaveBeenCalledWith(
+      'w1', 'tok', { file: 'a.jpg', entry_id: 'e1', state: 'bad' }));
+    observer.disconnect();
+  });
+
   it('mittetäielikul Sobib keelatud (klahv 1 ei saada), Vigane lubatud', async () => {
     vi.mocked(getPageLineBoxes).mockResolvedValue(entry({ complete: false }) as never);
     renderModal();
