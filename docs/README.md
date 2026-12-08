@@ -22,6 +22,7 @@ Veel lahtiseks jäänud read tõsta enne `tegemata_tood.md`-sse, et need ei kaok
 | [deployment_guide.md](deployment_guide.md) | Serveri nullist püstipanek / kolimine | Katastroofitaastel (igapäevane deploy on CLAUDE.md-s) |
 | [vutt-backup.md](vutt-backup.md) | `scripts/vutt_backup.py` — `data/` + `state/` snapshot'id | Varunduse seadistamisel (issue #131) |
 | [ocr-ssh-key.md](ocr-ssh-key.md) | Eraldi OCR-võti, piirangud ja tagasipööramine | OCR-ühenduse või võtme muutmisel |
+| [loss-ip-vahetus.md](loss-ip-vahetus.md) | Kontrollnimekiri: kõik kohad, mida LOSSi IP muutus puudutab (VUTT, LOSS, sülearvuti, Rocket) | Kui IT muudab LOSSi aadressi; pärast tegemist arhiivi |
 | [monitoring-bot-traffic.md](monitoring-bot-traffic.md) | Bot/scraper-liikluse jälgimise plaan (D1–D4, **veel rakendamata**) | Kui pildikraapimine muutub probleemiks |
 | [reviews/](reviews/) | Ülevaated, millele mujal viidatakse (skaleerimine 2026-07-09 ← ADR 0006) | Skaleerimisküsimuste taustaks |
 | [reviews/2026-11-16-ocr-kiirus-ja-rl.md](reviews/2026-11-16-ocr-kiirus-ja-rl.md) | OCR-i kiirus (MMFlash, HSD: spekulatiivne dekodeerimine) ja kvaliteet (GRPO pärast LoRA-t, Kurrent esimesena) | Enne OCR-i kiirendamist või järgmist Kurrendi treeningut |
