@@ -8,7 +8,7 @@ piiratud TÜ sisevõrgu/VPN-iga. Võtmepiirangud täiendavad seda kaitset.
 - VUTTi host: `~/.ssh/vutt_ocr_ed25519` (privaatvõti, serverist ei väljastata).
 - Backend: sama fail read-only mount'iga `/root/.ssh/id_ed25519` — olemasolev
   võtmelugeja ei vaja muutmist. Hosti üldine `id_ed25519` pole enam mountitud.
-- OCR-server: konto `mf`, aadress `172.17.120.148`; `authorized_keys` uuel real
+- OCR-server: konto `mf`, aadress `172.17.120.11` (kuni 2026-12 `172.17.120.148`); `authorized_keys` uuel real
   `from="193.40.22.30",restrict`. Lähteaadress mõõdeti OCR-serveri nähtud
   `SSH_CONNECTION` põhjal ja kontrolliti VUTTi Dockeri võrgust autentimisega.
 - `restrict` keelab PTY, TCP- ja agendiedastuse, X11-edastuse ning kasutaja

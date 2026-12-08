@@ -326,7 +326,7 @@ RATE_LIMITS = {
 
 UPLOAD_ENABLED = os.getenv("UPLOAD_ENABLED", "false").lower() == "true"
 
-OCR_SERVER_HOST = os.getenv("OCR_SERVER_HOST", "172.17.120.146")
+OCR_SERVER_HOST = os.getenv("OCR_SERVER_HOST", "172.17.120.11")
 OCR_SERVER_USER = os.getenv("OCR_SERVER_USER", "mf")
 # Juurkaust OCR serveris — AUTO-OCR/ ja VIGASED/ on selle alamkaustad
 OCR_SERVER_PATH = os.getenv("OCR_SERVER_PATH", "/home/mf/Dokumendid/LLM")
