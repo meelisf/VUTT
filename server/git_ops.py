@@ -1,6 +1,7 @@
 """
 Git versioonihalduse operatsioonid.
 """
+import copy
 import os
 import json
 import re
@@ -839,7 +840,8 @@ def _config_lock(path):
     global _config_locks
     if _config_locks is None:
         from .keyed_locks import KeyedLocks
-        _config_locks = KeyedLocks()
+        # RLock: kohtade ja registrite varasemad lukud olid taassisenetavad.
+        _config_locks = KeyedLocks(factory=threading.RLock)
     return _config_locks.get(os.path.realpath(path))
 
 
@@ -854,7 +856,8 @@ def mutate_config(filepath, mutate, username, message, *, missing_ok=False):
     Lugemine on RANGE: loetamatu fail → `ConfigUnreadable` (tühja registri
     salvestus pühiks faili). Puuduv fail → `{}` ainult `missing_ok=True` korral.
     `mutate` võib visata (nt `ConfigChangeRejected`, `HTTPException`) — siis ei
-    kirjutata midagi. `message` võib olla funktsioon `(data) -> str`.
+    kirjutata midagi. Muutusteta tulemus ei kirjuta ega commiti (ADR 0012).
+    `message` võib olla funktsioon `(data) -> str`.
     Tagastab `mutate` tulemuse. Lukkude järjekord: konfi lukk → `metadata_lock` /
     kasutajate lukk → git; vastupidist ei tohi tekkida.
     """
@@ -870,7 +873,10 @@ def mutate_config(filepath, mutate, username, message, *, missing_ok=False):
             raise ConfigUnreadable(f"{os.path.basename(filepath)} loetamatu: {e}") from e
         if not isinstance(data, dict):
             raise ConfigUnreadable(f"{os.path.basename(filepath)} ei ole objekt")
+        before = copy.deepcopy(data)
         result = mutate(data)
+        if data == before:
+            return result
         msg = message(data) if callable(message) else message
         save_config_with_git(filepath, data, username, msg)
         return result

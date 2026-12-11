@@ -8,17 +8,15 @@ from __future__ import annotations
 import json
 import os
 import re
-import threading
 import unicodedata
 from typing import Optional
 
 from ..config import DATA_CONFIG_DIR, PLACES_FILE
-from ..git_ops import save_config_with_git
+from ..git_ops import ConfigUnreadable, mutate_config
 
 _FILES = {"occupation": "occupations.json", "institution": "institutions.json"}
 _KEY = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 _QID = re.compile(r"^Q[1-9][0-9]*$")
-_LOCK = threading.RLock()
 _MAX_ENTRIES = 5000
 
 
@@ -38,6 +36,17 @@ def _path(kind: str) -> str:
     if kind not in _FILES:
         raise RegistryError("invalid_kind")
     return os.path.join(DATA_CONFIG_DIR, _FILES[kind])
+
+
+def _mutate(kind: str, fn, username: str, message: str):
+    """Faili lukk → värske lugemine → muutus → commit (`mutate_config`, D11-02).
+
+    Sama lukk kui kõigil teistel konfi kirjutajatel; loetamatu register jääb
+    `registry_unreadable`-iks (puuduv = tühi register, esimene kirje loob faili)."""
+    try:
+        return mutate_config(_path(kind), fn, username, message, missing_ok=True)
+    except ConfigUnreadable as error:
+        raise RegistryError("registry_unreadable") from error
 
 
 def load(kind: str) -> dict:
@@ -164,8 +173,7 @@ def _places() -> dict:
 
 def put(kind: str, key: str, data: dict, username: str) -> dict:
     """Loe-muuda-commiti ühe luku all; mitme kirjutaja kirjed ei kao."""
-    with _LOCK:
-        entries = load(kind)
+    def _put(entries):
         clean = validate_entry(kind, key, data, places=_places() if kind == "institution" else None)
         if key not in entries and len(entries) >= _MAX_ENTRIES:
             raise RegistryError("registry_full")
@@ -173,8 +181,8 @@ def put(kind: str, key: str, data: dict, username: str) -> dict:
                                for k, v in entries.items()):
             raise RegistryError("duplicate_id")
         entries[key] = clean
-        save_config_with_git(_path(kind), entries, username, message=f"Register {kind}: uuenda {key}")
         return clean
+    return _mutate(kind, _put, username, f"Register {kind}: uuenda {key}")
 
 
 def _slug(text: str) -> str:
@@ -202,8 +210,9 @@ def generate_key(entries: dict, data: dict) -> str:
 def create(kind: str, data: dict, username: str) -> tuple[str, dict]:
     """Uus kirje serveri genereeritud võtmega. Võtme valik, Q-kontroll ja kirjutus
     on ühe luku all — kaks samaaegset loomist ei saa sama võtit."""
-    with _LOCK:
-        entries = load(kind)
+    made: dict = {}
+
+    def _create(entries):
         if len(entries) >= _MAX_ENTRIES:
             raise RegistryError("registry_full")
         qid = data.get("id") if isinstance(data, dict) else None
@@ -214,15 +223,16 @@ def create(kind: str, data: dict, username: str) -> tuple[str, dict]:
         key = generate_key(entries, data if isinstance(data, dict) else {})
         clean = validate_entry(kind, key, data, places=_places() if kind == "institution" else None)
         entries[key] = clean
-        save_config_with_git(_path(kind), entries, username, message=f"Register {kind}: lisa {key}")
+        made["key"] = key
         return key, clean
+    # Võti selgub alles luku all → teade funktsioonina.
+    return _mutate(kind, _create, username, lambda _e: f"Register {kind}: lisa {made['key']}")
 
 
 def put_many(kind: str, updates: dict, username: str, message: str) -> dict:
     """Mitu olemasolevat kirjet ühe commitiga (hooldusskriptid). Kõik valideeritakse
     enne kirjutamist — üks vigane kirje ei jäta faili poolikuks."""
-    with _LOCK:
-        entries = load(kind)
+    def _put_many(entries):
         places = _places() if kind == "institution" else None
         clean = {}
         for key, data in updates.items():
@@ -234,11 +244,9 @@ def put_many(kind: str, updates: dict, username: str, message: str) -> dict:
             if entry["id"] and any(k != key and isinstance(v, dict) and v.get("id") == entry["id"]
                                    for k, v in merged.items()):
                 raise RegistryError("duplicate_id")
-        if not clean:
-            return {}
         entries.update(clean)
-        save_config_with_git(_path(kind), entries, username, message=message)
         return clean
+    return _mutate(kind, _put_many, username, message)
 
 
 def same_entry(a: dict, b: dict) -> bool:
@@ -276,15 +284,12 @@ def ensure(kind: str, key: str, data: dict, username: str) -> tuple[dict, bool]:
     """Loob kirje, kui võtit pole; sama kirje korral seob. Erinevalt `put`-ist ei
     kirjuta kunagi olemasolevat üle: lugemine, võrdlus ja kirjutus on ühe luku all,
     muidu võiks samaaegne kinnitus vahepeal loodud kirje üle kirjutada."""
-    with _LOCK:
-        entries = load(kind)
+    def _ensure(entries):
         entry, create = _ensure_decision(entries, kind, key, data)
-        if not create:
-            return entry, False
-        entries[key] = entry
-        save_config_with_git(_path(kind), entries, username,
-                             message=f"Register {kind}: lisa {key} (agendi ettepanek)")
-        return entry, True
+        if create:
+            entries[key] = entry
+        return entry, create
+    return _mutate(kind, _ensure, username, f"Register {kind}: lisa {key} (agendi ettepanek)")
 
 
 def registry_name(entry: dict, key: str) -> str:

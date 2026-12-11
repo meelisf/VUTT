@@ -1,4 +1,5 @@
 """#462/#471: registri püsivõti, Q-kood ja kontrollitud koht."""
+import server.git_ops as git_ops
 import json
 
 import pytest
@@ -19,7 +20,7 @@ def files(tmp_path, monkeypatch):
             json.dump(data, handle)
         return {"success": True}
 
-    monkeypatch.setattr(registries, "save_config_with_git", write)
+    monkeypatch.setattr(git_ops, "save_config_with_git", write)
     return tmp_path, saved
 
 

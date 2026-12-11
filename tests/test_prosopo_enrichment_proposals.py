@@ -1,4 +1,5 @@
 """Agendi ettepaneku üleandmine ei muuda isikukaarti ega registrit."""
+import server.git_ops as git_ops
 import os
 import json
 import pytest
@@ -482,7 +483,7 @@ def registrid(tmp_path, monkeypatch):
             json.dump(data, handle)
         return {"success": True}
 
-    monkeypatch.setattr(registries, "save_config_with_git", write)
+    monkeypatch.setattr(git_ops, "save_config_with_git", write)
     return config, saved
 
 

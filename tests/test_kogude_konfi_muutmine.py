@@ -162,3 +162,52 @@ def test_kinnitusega_kustutab_uhe_partiina(client, kustutus_env, backend_env):
     assert "priv" not in json.loads(backend_env["collections_file"].read_text())
     assert len(bulk) == 1
     assert json.loads((data / "t3" / "_metadata.json").read_text())["collections"] == ["muu-priv"]
+
+
+# --- #922: kohad ja päritolugrupid sama tee peal ----------------------------
+
+def test_paritolugruppide_samaaegsed_muudatused_jaavad_alles(tmp_path, monkeypatch, lihtne_salvestus):
+    """Varem lukuta: kaks samaaegset `put_group`-i kirjutasid teineteise üle."""
+    from server.prosopography import places_ops as po
+    p = tmp_path / "origin_groups.json"
+    p.write_text(json.dumps({}))
+    monkeypatch.setattr(po, "ORIGIN_GROUPS_FILE", str(p))
+    algne_mutate = po.mutate_config
+    esimene_sees = threading.Event()
+
+    def aeglane(path, fn, *a, **k):
+        def aeglane_fn(data):
+            if not esimene_sees.is_set():
+                esimene_sees.set()
+                time.sleep(0.2)
+            return fn(data)
+        return algne_mutate(path, aeglane_fn, *a, **k)
+
+    monkeypatch.setattr(po, "mutate_config", aeglane)
+    t1 = threading.Thread(target=po.put_group, args=("a", {"labels": {"et": "A"}}))
+    t1.start()
+    assert esimene_sees.wait(5)
+    t2 = threading.Thread(target=po.put_group, args=("b", {"labels": {"et": "B"}}))
+    t2.start()
+    t1.join(5)
+    t2.join(5)
+    assert set(json.loads(p.read_text())) == {"a", "b"}
+
+
+def test_ebaonnestunud_salvestus_ei_jaa_kohtade_vahemallu(tmp_path, monkeypatch):
+    """Varem muudeti vahemälu objekti otse: salvestuse tõrke järel nägi API
+    salvestamata kohta kuni vahemälu aegumiseni."""
+    from server.prosopography import places_ops as po
+    p = tmp_path / "places.json"
+    p.write_text(json.dumps({"tartu": {"labels": {"et": "Tartu"}}}))
+    monkeypatch.setattr(po, "PLACES_FILE", str(p))
+    po._load_places_cache(force_reload=True)
+
+    def katki(*a, **k):
+        raise OSError("ketas täis")
+
+    monkeypatch.setattr(git_ops, "save_config_with_git", katki)
+    with pytest.raises(OSError):
+        po.put_place("riia", {"labels": {"et": "Riia"}})
+    assert "riia" not in po.get_places()
+    assert "riia" not in json.loads(p.read_text())

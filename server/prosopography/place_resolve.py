@@ -9,7 +9,7 @@ märke. Nimevaste Q-koodita registrikirjega on ettepanek, mitte seos.
 Kolm kihti:
   * `resolve_place` — võrk (Wikidata), EI OLE ühegi luku all;
   * `plan_register_entry` — puhas: otsus + uus kirje;
-  * `ensure_register_place` — kirjutab registrisse `places_write_lock`-i all,
+  * `ensure_register_place` — kirjutab registrisse `places_ops._mutate_places` kaudu (faili lukk),
     loeb registri luku all uuesti (vahepeal võis sama koha keegi teine lisada).
 """
 from __future__ import annotations
@@ -18,8 +18,6 @@ import logging
 import unicodedata
 from typing import Callable, Optional
 
-from ..config import PLACES_FILE
-from ..git_ops import save_config_with_git
 from . import places_ops as po
 
 logger = logging.getLogger(__name__)
@@ -181,14 +179,17 @@ def ensure_register_place(qid: str, *, fetch: Callable[[str], Optional[dict]] = 
     if res["kind"] == "register":
         return {"action": "exists", "key": res["key"]}
 
-    with po.places_write_lock:
-        places = po._load_places_cache(force_reload=True)
+    made: dict = {}
+
+    def _add(places):
         plan = plan_register_entry(res, places)
-        if plan["action"] != "create":
-            return plan
-        places[plan["key"]] = plan["entry"]
-        save_config_with_git(PLACES_FILE, places, username,
-                             message=f"Koht: lisa {plan['key']} ({qid}) automaatselt (#427)")
-        po._load_places_cache(force_reload=True)
+        if plan["action"] == "create":
+            places[plan["key"]] = plan["entry"]
+            made["key"] = plan["key"]
+        return plan
+    plan = po._mutate_places(_add, username,
+                             lambda _p: f"Koht: lisa {made['key']} ({qid}) automaatselt (#427)")
+    if plan["action"] != "create":
+        return plan
     logger.info("Kohtade register: lisatud %s (%s) — %s", plan["key"], qid, res["kind"])
     return plan
