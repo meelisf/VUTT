@@ -11,10 +11,12 @@ from ..archives_registry import build_entry, clean_aliases, find_conflict, read_
 from ..cache import get_cached_archives, get_cached_collections
 from ..cache_invalidation import invalidate_all_caches as _invalidate_all_caches
 from ..collection_tree import is_collection_public
+from ..collections_file import read_collections
 from ..config import ARCHIVES_FILE, BASE_DIR, COLLECTIONS_FILE, get_logger
 from ..deps import get_json_data, require_role
 from ..git_ops import get_or_init_repo, git_write_lock
-from ..meilisearch_ops import sync_work_to_meilisearch_async, update_collection_is_public_async
+from ..meilisearch_ops import sync_work_to_meilisearch_async
+from .. import visibility_sync
 from ..git_ops import save_config_with_git
 from ..utils import find_directory_by_id, metadata_lock
 
@@ -218,12 +220,29 @@ async def admin_update_collection(collection_id: str, request: Request, backgrou
     # Invalideerib cache → järgmine /collections päring laeb uued andmed
     _invalidate_all_caches()
 
-    # Kui visibility muutus, uuenda Meilisearchis is_public asünkroonselt
+    # Nähtavuse jõustamine otsingus (#918): muutusel JA siis, kui eelmine
+    # jõustamine ei lõppenud edukalt — sama nähtavuse uuesti salvestamine on
+    # nii ka kordus. Vastus ütleb oleku; „success" tähendab faili salvestust.
     new_visibility = data[collection_id].get("visibility", "public")
-    if visibility and old_visibility != new_visibility:
-        background_tasks.add_task(update_collection_is_public_async, collection_id, new_visibility == "public")
+    response = {"status": "success"}
+    if visibility and (old_visibility != new_visibility
+                       or not await run_in_threadpool(visibility_sync.is_enforced, collection_id)):
+        response["visibility_sync"] = await run_in_threadpool(visibility_sync.start, collection_id)
+    return response
 
-    return {"status": "success"}
+
+@router.get("/admin/collections/{collection_id}/visibility-sync")
+def admin_collection_visibility_sync_status(collection_id: str, user=Depends(require_role("admin"))):
+    """Kogu nähtavuse jõustumise olek otsingus (#918). `null` = jõustamist pole olnud."""
+    return {"status": "success", "visibility_sync": visibility_sync.get_status(collection_id)}
+
+
+@router.post("/admin/collections/{collection_id}/visibility-sync")
+def admin_collection_visibility_sync_retry(collection_id: str, user=Depends(require_role("superadmin"))):
+    """Käivitab kogu nähtavuse jõustamise uuesti (nt pärast Meili tõrget)."""
+    if collection_id not in read_collections(COLLECTIONS_FILE):
+        raise HTTPException(status_code=404, detail="Kollektsiooni ei leitud")
+    return {"status": "success", "visibility_sync": visibility_sync.start(collection_id)}
 
 @router.get("/admin/collections/{collection_id}/users")
 def admin_collection_users(collection_id: str, user=Depends(require_role("admin"))):

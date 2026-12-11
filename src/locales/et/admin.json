@@ -205,6 +205,15 @@
     "visibilityPublic": "Avalik",
     "visibilityRestricted": "Piiratud",
     "visibilityHint": "Piiratud kollektsiooni teosed on ligipääsetavad ainult antud kasutajatele ja adminidele.",
+    "visibilitySync": {
+      "pending": "Nähtavus jõustub otsingus…",
+      "running": "Nähtavus jõustub otsingus ({{total}} teost)…",
+      "succeeded": "Nähtavus on otsingus jõustunud.",
+      "failed": "Nähtavus ei jõudnud otsingusse ({{count}} teost ebaõnnestus). Otsing võib näidata vana nähtavust.",
+      "failedError": "Nähtavus ei jõudnud otsingusse: {{error}}",
+      "retry": "Proovi uuesti",
+      "retryError": "Kordust ei õnnestunud käivitada."
+    },
     "visibilityInherited": "Ülemkollektsioon on piiratud — see alamkollektsioon on piiratud sõltumata siinsest valikust.",
     "defaultSort": "Vaikejärjestus avalehel",
     "defaultSortNone": "Määramata (aasta järgi)",

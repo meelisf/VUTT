@@ -173,23 +173,6 @@ def test_teose_kustutus_kustutab_ka_kirjad(meili):
     assert meili.calls_to("POST", DELETE) == [{"filter": 'work_id = "w1"'}]
 
 
-def test_nahtavus_uuendab_ka_aegunud_kirju(meili):
-    """Sihtmärk on indeksis olevad kirjad, mitte _metadata.json osad: kustutusvea
-    tõttu alles jäänud vana kiri ei tohi jääda avalikuks."""
-    meili.routes[("POST", "/indexes/kirjad/documents/fetch")] = {
-        "results": [{"id": "w1__a"}, {"id": "w1__vana"}], "total": 2,
-    }
-    meili.routes[("PUT", DOCS)] = lambda b: meili.task()
-
-    ops._update_letters_is_public({"w1": False})
-
-    assert meili.calls_to("POST", "/indexes/kirjad/documents/fetch")[0]["filter"] == 'work_id = "w1"'
-    assert meili.calls_to("PUT", DOCS) == [[
-        {"id": "w1__a", "is_public": False},
-        {"id": "w1__vana", "is_public": False},
-    ]]
-
-
 def test_kirjade_indeksi_seaded(meili):
     from server.meili_settings import (
         LETTERS_FILTERABLE_ATTRIBUTES, LETTERS_SEARCHABLE_ATTRIBUTES, LETTERS_SORTABLE_ATTRIBUTES,

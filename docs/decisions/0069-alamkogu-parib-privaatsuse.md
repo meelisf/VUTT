@@ -29,7 +29,7 @@ avatav.
 4. **Esivanema lugemisõigus katab alamkogu** ka `can_read_work`-is ja
    `is_search_visible`-is (sama hulk, mis Meili `collections_hierarchy`).
 5. **Vanema nähtavuse muutus uuendab Meilis ka järglaskogude teosed**
-   (`update_collection_is_public_async` → `collection_descendants`).
+   (`visibility_sync.affected_work_dirs` → `collection_descendants`; ADR 0093).
 6. `GET /admin/collections/{id}/users` `visibility` on KEHTIV nähtavus — ta ütleb,
    kas lugemismäärang mõjub; õigust tohib määrata kehtivalt privaatsele kogule.
 

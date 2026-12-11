@@ -86,46 +86,17 @@ def test_meili_doc_is_public_parib():
     assert 'is_public": is_work_public_in(' in inspect.getsource(md)
 
 
-class _Sync:
-    def submit(self, fn, *a, **kw):
-        fn(*a, **kw)
-
-
-def test_vanema_nahtavuse_muutus_uuendab_alamkogu_teosed(tmp_path, monkeypatch):
-    import urllib.request
-    import server.meilisearch_ops as ops
+def test_vanema_nahtavuse_muutus_hoolmab_alamkogu_teoseid(tmp_path, monkeypatch):
+    """Jõustamine (#918) sünkroonib ka järglaskogude teosed (ADR 0069 p 5)."""
+    import server.visibility_sync as vs
 
     for slug, wid, cols in (("a", "w-laps", ["priv-laps"]), ("b", "w-voonas", ["avalik"])):
         d = tmp_path / slug
         d.mkdir()
         (d / "_metadata.json").write_text(json.dumps({"id": wid, "collections": cols}))
-        (d / "p_001.jpg").touch()
+    monkeypatch.setattr(vs, "BASE_DIR", str(tmp_path))
 
-    monkeypatch.setattr(ops, "MEILI_URL", "http://localhost:7700")
-    monkeypatch.setattr(ops, "MEILI_KEY", "test-master-key")
-    monkeypatch.setattr(ops, "BASE_DIR", str(tmp_path))
-    monkeypatch.setattr(ops, "load_collections", lambda: KOGUD)
-    monkeypatch.setattr(ops, "_meilisearch_executor", _Sync())
-    kirjad = {}
-    monkeypatch.setattr(ops, "_update_letters_is_public", kirjad.update)
-
-    saadetud = []
-
-    class _Vastus:
-        def read(self): return json.dumps({"taskUid": 1}).encode()
-        def __enter__(self): return self
-        def __exit__(self, *a): pass
-
-    def fake_urlopen(req, timeout=None):
-        saadetud.extend(json.loads(req.data))
-        return _Vastus()
-
-    monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
-
-    ops.update_collection_is_public_async("priv", False)
-
-    assert saadetud == [{"id": "w-laps-1", "work_id": "w-laps", "is_public": False}]
-    assert kirjad == {"w-laps": False}
+    assert vs.affected_work_dirs("priv", KOGUD) == ["a"]
 
 
 def test_oiguse_maaramine_lubatud_privaatse_vanema_alamkogule(backend_env, monkeypatch):

@@ -22,6 +22,9 @@ os.environ["VUTT_DATA_DIR"] = os.path.join(_SESSIOON, "data")
 os.environ["VUTT_STATE_DIR"] = os.path.join(_SESSIOON, "state")
 os.makedirs(os.path.join(os.environ["VUTT_DATA_DIR"], "config"))
 os.makedirs(os.environ["VUTT_STATE_DIR"])
+# Kogude konfiguratsioon on tootmises alati olemas; puuduv fail on viga (#916).
+with open(os.path.join(os.environ["VUTT_DATA_DIR"], "config", "collections.json"), "w") as _f:
+    _f.write("{}")
 
 
 def _seis():

@@ -11,6 +11,7 @@ import { FILE_API_URL } from '../config';
 import { apiDelete, apiErrorMessage, apiGet, apiPut } from '../services/apiClient';
 import { apiPost } from '../services/apiClient';
 import CollectionAccessPanel from './CollectionAccessPanel';
+import VisibilitySyncStatus, { type VisibilitySync } from './VisibilitySyncStatus';
 import { ColorPicker, renderTreeOptions } from './collectionFormControls';
 import { RightsUser } from '../pages/admin/collectionRightsDraft';
 
@@ -87,6 +88,8 @@ const CollectionEditor: React.FC<CollectionEditorProps> = ({
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  // Viimase salvestuse nähtavuse jõustumine (#918); `null` → komponent küsib ise.
+  const [visibilitySync, setVisibilitySync] = useState<VisibilitySync | null>(null);
 
   // Nähtavus on superadmini seade; õigused elavad eraldi paneelis (ADR 0043).
   const [editVisibility, setEditVisibility] = useState<'public' | 'restricted'>('public');
@@ -125,6 +128,7 @@ const CollectionEditor: React.FC<CollectionEditorProps> = ({
     setDeleteWorksCount(null);
     setDeleteInput('');
     setDeleteError(null);
+    setVisibilitySync(null);
   }, [valitud]);
 
   // Lae valitud kollektsiooni andmed vormi
@@ -162,6 +166,7 @@ const CollectionEditor: React.FC<CollectionEditorProps> = ({
         default_sort: editDefaultSort || null,
       }, { token: authToken, timeout: 10000 });
       if (data?.status === 'success') {
+        if (data.visibility_sync) setVisibilitySync(data.visibility_sync);
         await refreshCollections();
         setSaved(true);
         setTimeout(() => setSaved(false), 3000);
@@ -287,6 +292,12 @@ const CollectionEditor: React.FC<CollectionEditorProps> = ({
             {collections[valitud]?.parent && isCollectionRestricted(collections, collections[valitud].parent!) && (
               <p className="text-xs text-amber-700 mt-1">{t('collections.visibilityInherited')}</p>
             )}
+            <VisibilitySyncStatus
+              collectionId={valitud}
+              token={authToken}
+              initial={visibilitySync}
+              canRetry={canEditSettings}
+            />
           </div>
 
           {/* Vaikejärjestus (ADR 0080) */}
