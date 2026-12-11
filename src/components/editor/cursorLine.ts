@@ -19,6 +19,13 @@ export function cursorLineNumber(state: EditorState): number {
 }
 
 const lineDeco = Decoration.line({ class: 'cm-activeLine' });
+/**
+ * Sama rida mark-dekoratsioonina üle rea sisu. Vajalik marginaaliaga real: suletud
+ * marginaaliagrupi block-replace lõpeb täpselt põhirea alguses (`hideTo` = järgmise rea
+ * algus) ja CodeMirror neelab sinna pandud rea-dekoratsiooni — `.cm-activeLine` jäi
+ * puudu ja esiletõst kadus. Mark algab samast kohast, aga katab rea teksti.
+ */
+const textDeco = Decoration.mark({ class: 'cm-activeLineText' });
 
 class ActiveGutterMarker extends GutterMarker {
   elementClass = 'cm-activeLineGutter';
@@ -31,9 +38,12 @@ interface CursorLineState {
 }
 
 function build(state: EditorState): CursorLineState {
-  const from = state.doc.line(cursorLineNumber(state)).from;
+  const line = state.doc.line(cursorLineNumber(state));
+  const from = line.from;
+  const ranges = [lineDeco.range(from)];
+  if (line.to > from) ranges.push(textDeco.range(from, line.to));
   return {
-    deco: Decoration.set([lineDeco.range(from)]),
+    deco: Decoration.set(ranges, true),
     gutter: RangeSet.of([gutterMarker.range(from)]),
   };
 }

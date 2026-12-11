@@ -1,12 +1,10 @@
-import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ZoomIn, ZoomOut, Maximize2, Download, LayoutGrid } from 'lucide-react';
-import { LineBoxesIcon, PageEditorIcon } from './icons';
-import LineFollowOverlay from './lineFollow/LineFollowOverlay';
-import { useLineFollowSnapshot, useLineFollowToggle } from './lineFollow/lineFollowStore';
-import { useLineFollowEnabled } from './lineFollow/useLineFollowEnabled';
-import { useLineBoxes } from './lineFollow/useLineBoxes';
-import { activeBox, focusOffset } from './lineFollow/focus';
+import { PageEditorIcon, RulerIcon } from './icons';
+import RulerOverlay from './ruler/RulerOverlay';
+import { initRulerMid, setRuler, useRuler, useRulerToggle } from './ruler/rulerStore';
+import { yAt, shift } from './ruler/rulerGeometry';
 import { fetchWithTimeout } from '../utils/fetchWithTimeout';
 import { panOffsetForTop } from '../utils/imageViewerGeometry';
 import { imageFadeStyle, FADE_OUT_MS } from '../utils/imageFadeTransition';
@@ -48,20 +46,17 @@ interface ImageViewerProps {
   onNavigate?: (direction: 'prev' | 'next') => void;
   isAdmin?: boolean;
   onManage?: () => void;
-  /** Rea järgimine pildil (#897): mõlemad antud (töölaud) → lüliti on saadaval. */
+  /** Töölaua teos (#897). Rea järgimine on töölaualt eemaldatud; jäetud kutsujate jaoks. */
   workId?: string;
-  /** Lehe pildi failinimi (kastide võti serveris). */
+  /** Lehe pildi failinimi (joonlaua lehepõhise kalde võti). */
   imageFile?: string;
 }
-
-/** Automaatse fookusnihke kestus (ms). */
-const FOCUS_TRANSITION_MS = 200;
 
 /** Juhitud režiimi suurenduse piirid (kõrvutuse liugur 1–8). */
 const CONTROLLED_MIN_SCALE = 0.5;
 const CONTROLLED_MAX_SCALE = 8;
 
-const ImageViewer: React.FC<ImageViewerProps> = ({ src, pageNum, skipFade = false, onGridView, onNavigate, isAdmin, onManage, view, onViewChange, workId, imageFile }) => {
+const ImageViewer: React.FC<ImageViewerProps> = ({ src, pageNum, skipFade = false, onGridView, onNavigate, isAdmin, onManage, view, onViewChange, imageFile }) => {
   const [innerScale, setInnerScale] = useState(1);
   const [innerPosition, setInnerPosition] = useState({ x: 0, y: 0 });
   const [isDragging, setIsDragging] = useState(false);
@@ -103,6 +98,8 @@ const ImageViewer: React.FC<ImageViewerProps> = ({ src, pageNum, skipFade = fals
   // ja näitame spinnerit.
   const [loadedSrc, setLoadedSrc] = useState<string | null>(null);
   const isImageLoading = !!src && src !== loadedSrc;
+  /** Pildi loomulik laius / kõrgus (joonlaua kalde piir). */
+  const [imgAspect, setImgAspect] = useState<number | null>(null);
   const [showImageSpinner, setShowImageSpinner] = useState(false);
 
   // Lehe vahetuse dip: pilt sunnitakse korraks peitu, et eellaetud (seega
@@ -154,6 +151,8 @@ const ImageViewer: React.FC<ImageViewerProps> = ({ src, pageNum, skipFade = fals
   const resetForSrcRef = useRef<string | null>(null);
   const handleImageLoaded = useCallback(() => {
     setLoadedSrc(src);
+    const el = imgRef.current;
+    if (el && el.naturalWidth > 0 && el.naturalHeight > 0) setImgAspect(el.naturalWidth / el.naturalHeight);
     if (resetForSrcRef.current === src) return;
     resetForSrcRef.current = src;
     // Juhitud vaade jääb lehevahetusel samaks (lappamine suurendatult sama rea peal).
@@ -185,62 +184,60 @@ const ImageViewer: React.FC<ImageViewerProps> = ({ src, pageNum, skipFade = fals
     return () => clearTimeout(timer);
   }, [isImageLoading]);
 
-  // ── Rea järgimine pildil (#897) ───────────────────────────────────────
-  // Juhitud režiimis (kõrvutus) väljas — ei kakle `onViewChange`-iga.
-  const lineFollowAllowed = useLineFollowEnabled();
-  const [lineFollowToggle, setLineFollowToggle] = useLineFollowToggle();
-  const lineFollowAvailable = lineFollowAllowed && !controlled && !!workId && !!imageFile;
-  const following = lineFollowAvailable && lineFollowToggle;
-  const followSnap = useLineFollowSnapshot();
-  const { entry: lineEntry, settled: lineBoxesSettled } = useLineBoxes(workId, imageFile, src, following);
-  // Lüliti on sees, aga sellel lehel kehtivaid kaste pole → tuhm nupp + vihje.
-  const noLineBoxes = following && lineBoxesSettled && !lineEntry;
-  const active = useMemo(
-    () => (following && lineEntry && !isImageLoading
-      ? activeBox(lineEntry, followSnap.docTexts, followSnap.curDocLine)
-      : null),
-    [following, lineEntry, isImageLoading, followSnap.docTexts, followSnap.curDocLine],
-  );
+  // Rea järgimine reakastidega (#897) on töölaualt eemaldatud (2026-12-11, joonlaua proov):
+  // kastid ei taba käsikirjaridu. Moodulid `lineFollow/` ja serveri andmed on alles —
+  // lõplik otsus pärast proovi (spekk `2026-12-11-joonlaud-ja-aktiivne-rida-design.md`).
 
-  // Fookus käivitub AINULT aktiivse vöö muutusel — mitte suurenduse ega asendi
-  // muutusel, et kasutaja lohistus/suum ei hüppaks tagasi. Muu loetakse refidest.
-  const activeBand = active?.box ?? null;
-  const bandKey = activeBand ? activeBand.join(',') : '';
-  const activeBandRef = useRef(activeBand);
-  activeBandRef.current = activeBand;
-  const innerScaleRef = useRef(innerScale);
-  innerScaleRef.current = innerScale;
-  const [autoFocusing, setAutoFocusing] = useState(false);
+  // ── Joonlaud (#897) ───────────────────────────────────────────────────
+  // Kõigile rollidele, serverit ei vaja. Kõrvutusvaates väljas nagu rea järgimine.
+  const [rulerToggle, setRulerToggle] = useRulerToggle();
+  const rulerAvailable = !controlled;
+  const rulerKey = imageFile ?? src.split('?')[0];
+  const ruler = useRuler(rulerKey);
+  const showRuler = rulerAvailable && rulerToggle && !isImageLoading && imgAspect !== null;
+  // Shift all → ristkursor: kinnitab, et Shift+klõps liigutab joont (mitte pilti).
+  const [shiftHeld, setShiftHeld] = useState(false);
   useEffect(() => {
-    if (!bandKey || controlled) return;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    // rAF: lehevahetusel registreerib pildi laadimine ülaserva-nihke rAF-i enne
-    // seda effecti — fookus peab tulema pärast seda, muidu kirjutataks üle.
-    const raf = requestAnimationFrame(() => {
-      const band = activeBandRef.current;
-      const img = imgRef.current, container = containerRef.current;
-      if (!band || !img || !container) return;
-      setAutoFocusing(true);
-      setInnerPosition(pos => focusOffset({
-        band,
-        img: { w: img.clientWidth, h: img.clientHeight },
-        container: { w: container.clientWidth, h: container.clientHeight },
-        scale: innerScaleRef.current,
-        pos,
-      }));
-      timer = setTimeout(() => setAutoFocusing(false), FOCUS_TRANSITION_MS);
-    });
+    if (!showRuler) { setShiftHeld(false); return; }
+    const onKey = (e: KeyboardEvent) => setShiftHeld(e.shiftKey);
+    // Akna fookuse kaotusel keyup ei tule — muidu jääks rist külge.
+    const onBlur = () => setShiftHeld(false);
+    window.addEventListener('keydown', onKey);
+    window.addEventListener('keyup', onKey);
+    window.addEventListener('blur', onBlur);
     return () => {
-      cancelAnimationFrame(raf);
-      if (timer) clearTimeout(timer);
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('keyup', onKey);
+      window.removeEventListener('blur', onBlur);
     };
-  }, [bandKey, controlled]);
+  }, [showRuler]);
+  // Esimesel näitamisel nähtava pildiosa keskele (hiljem hoiab pood asukohta).
+  useEffect(() => {
+    if (!showRuler || ruler) return;
+    const img = imgRef.current, container = containerRef.current;
+    if (!img || !container) return;
+    const ir = img.getBoundingClientRect(), cr = container.getBoundingClientRect();
+    initRulerMid(ir.height > 0 ? (cr.top + cr.height / 2 - ir.top) / ir.height : 0.5);
+  }, [showRuler, ruler]);
+
+  /**
+   * Joonlaua pidemete x pildi NÄHTAVA osa servades (suurendusel ei kao ekraanilt).
+   * Arvutatakse vaate olekust (mitte getBoundingClientRect'ist, mis annaks transform'i
+   * üleminekul vahepealse asendi): ümbris on konteineris keskel, `translate(pos) scale`.
+   */
+  const rulerHandleX = (): [number, number] => {
+    const w = (imgRef.current?.clientWidth ?? 0) * scale;
+    const cw = containerRef.current?.clientWidth ?? 0;
+    if (w <= 0 || cw <= 0) return [0.04, 0.96];
+    const visL = Math.max(0, (w / 2 - cw / 2 - position.x) / w);
+    const visR = Math.min(1, (w / 2 + cw / 2 - position.x) / w);
+    const pad = Math.min(24 / w, (visR - visL) / 4);   // ~24 px servast
+    return visR - visL > 0 ? [visL + pad, visR - pad] : [0.04, 0.96];
+  };
 
   const wrapperTransition = isDragging
     ? 'none'
-    : autoFocusing
-      ? (reducedMotion ? 'none' : `transform ${FOCUS_TRANSITION_MS}ms ease-out`)
-      : 'transform 0.1s ease-out';
+    : 'transform 0.1s ease-out';
 
   // Puuteekraani pinch-to-zoom ja drag tugi
   const touchStateRef = useRef<{
@@ -303,7 +300,17 @@ const ImageViewer: React.FC<ImageViewerProps> = ({ src, pageNum, skipFade = fals
   };
 
   const handleMouseDown = (e: React.MouseEvent) => {
-    setAutoFocusing(false);
+    // Shift+klõps viib joonlaua sinna. MITTE Alt: Firefoxis toob Alt menüüriba esile ja aken võpatab.
+    if (e.shiftKey && showRuler && ruler) {
+      const r = imgRef.current?.getBoundingClientRect();
+      if (r && r.width > 0 && r.height > 0) {
+        e.preventDefault();
+        const x = (e.clientX - r.left) / r.width;
+        const y = (e.clientY - r.top) / r.height;
+        if (x >= 0 && x <= 1 && y >= 0 && y <= 1) setRuler(rulerKey, shift(ruler, y - yAt(ruler, x)));
+      }
+      return;
+    }
     setIsDragging(true);
     setDragStart({ x: e.clientX - position.x, y: e.clientY - position.y });
   };
@@ -337,7 +344,6 @@ const ImageViewer: React.FC<ImageViewerProps> = ({ src, pageNum, skipFade = fals
   });
 
   const handleTouchStart = (e: React.TouchEvent) => {
-    setAutoFocusing(false);
     const ts = touchStateRef.current;
     if (e.touches.length === 1) {
       // Ühe sõrmega lohistamine
@@ -446,15 +452,15 @@ const ImageViewer: React.FC<ImageViewerProps> = ({ src, pageNum, skipFade = fals
             </button>
           )}
           <div className="w-px bg-white/20 mx-1"></div>
-          {lineFollowAvailable && (
+          {rulerAvailable && (
             <button
-              onClick={() => setLineFollowToggle(!lineFollowToggle)}
-              className={`p-2 rounded transition-colors ${lineFollowToggle ? 'bg-white/30 text-white hover:bg-white/40' : 'text-white hover:bg-white/20'} ${noLineBoxes ? 'opacity-50' : ''}`}
-              title={noLineBoxes ? t('imageViewer.lineFollowNoBoxes') : t('imageViewer.lineFollow')}
-              aria-label={noLineBoxes ? t('imageViewer.lineFollowNoBoxes') : t('imageViewer.lineFollow')}
-              aria-pressed={lineFollowToggle}
+              onClick={() => setRulerToggle(!rulerToggle)}
+              className={`p-2 rounded transition-colors ${rulerToggle ? 'bg-white/30 text-white hover:bg-white/40' : 'text-white hover:bg-white/20'}`}
+              title={t('imageViewer.ruler')}
+              aria-label={t('imageViewer.ruler')}
+              aria-pressed={rulerToggle}
             >
-              <LineBoxesIcon size={20} />
+              <RulerIcon size={20} />
             </button>
           )}
           <button
@@ -470,7 +476,7 @@ const ImageViewer: React.FC<ImageViewerProps> = ({ src, pageNum, skipFade = fals
       {/* Image Container */}
       <div
         ref={containerRef}
-        className="flex-1 overflow-hidden flex items-center justify-center cursor-move"
+        className={`flex-1 overflow-hidden flex items-center justify-center ${showRuler && shiftHeld ? 'cursor-crosshair' : 'cursor-move'}`}
         style={{ touchAction: 'none' }}
         onMouseDown={handleMouseDown}
         onMouseMove={handleMouseMove}
@@ -508,7 +514,10 @@ const ImageViewer: React.FC<ImageViewerProps> = ({ src, pageNum, skipFade = fals
             // keerlema. Katkise pildi käsitleb <img> ise (alt-tekst).
             onError={() => setLoadedSrc(src)}
           />
-          {following && <LineFollowOverlay band={activeBand} rowNumber={active?.rowNumber ?? null} />}
+          {showRuler && ruler && (
+            <RulerOverlay ruler={ruler} onChange={(r) => setRuler(rulerKey, r)} imgRef={imgRef}
+              aspect={imgAspect} scale={scale} handleX={rulerHandleX()} />
+          )}
         </div>
       </div>
 
@@ -519,6 +528,7 @@ const ImageViewer: React.FC<ImageViewerProps> = ({ src, pageNum, skipFade = fals
       )}
 
       <div className="absolute bottom-4 right-4 text-white/50 text-xs pointer-events-none bg-black/20 px-2 py-1 rounded">
+        {showRuler && <span className="mr-2">{t('imageViewer.rulerHint')}</span>}
         {Math.round(scale * 100)}%
       </div>
     </div>

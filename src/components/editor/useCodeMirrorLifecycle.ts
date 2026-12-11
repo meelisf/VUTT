@@ -82,9 +82,9 @@ export function useCodeMirrorLifecycle({
         doc: page.text_content || '',
         extensions: [
           lineNumbers(),
-          // `.cm-activeLine` + `.cm-activeLineGutter` kursori reale (#897): rea järgimisel
-          // märgib neid index.css `.vutt-line-follow` (tekst + number, ka marginaaliaveerus);
-          // muidu nähtamatud. Rida = `cursorLineNumber`, sama mis pildi vööl.
+          // `.cm-activeLine` + `.cm-activeLineGutter` kursori reale (#897): aktiivse rea lülitiga
+          // märgib neid index.css `.vutt-active-line` (tekst + number, ka marginaaliaveerus);
+          // muidu nähtamatud. Rida = `cursorLineNumber`.
           cursorLineHighlight(),
           history(),
           keymap.of([
