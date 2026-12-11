@@ -118,7 +118,8 @@ def test_umberjarjestus_uuendab_lehenumbrid(client, login, tmp_path, monkeypatch
 
     data_dir, folder, repo = _teos(tmp_path)
     monkeypatch.setattr(admin_page_ops, "BASE_DIR", str(data_dir))
-    monkeypatch.setattr(admin_page_ops, "get_or_init_repo", lambda: repo)
+    import server.git_ops as git_ops
+    monkeypatch.setattr(git_ops, "BASE_DIR", str(data_dir))  # save_with_git (native commit)
     monkeypatch.setattr(pages, "find_directory_by_id", lambda wid: str(folder))
     monkeypatch.setattr(pages, "sync_work_to_meilisearch", lambda *a, **k: None)
 

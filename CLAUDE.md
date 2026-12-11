@@ -553,6 +553,8 @@ TERVIKUNA üle. Uus serveripoolne lehe-väli PEAB minema `SERVERIPOOLSED_LEHE_VA
 muidu kaob ta esimese Ctrl+S peale, ilma vea ja logita.
 Iga lehe JSON-i lugev-ja-tagasikirjutav tee hoiab `page_lock`-i (`server/page_locks.py`)
 lugemisest kirjutamiseni; kommentaaritoimingud kirjutavad ainult `.json`-i (ADR 0053).
+Mitmeleheline tee võtab lukud AINULT `page_locks.pages_locked`-iga (sorteeritud, dedubleeritud);
+lehtede `sequence` kirjutab AINULT `admin_page_ops.write_page_sequences` (loeb kõik enne kirjutust, üks commit).
 `/save` liidab kliendi `base`-i vastu kolmesuunaliselt (`server/page_merge.py`, ADR 0054):
 uus redaktori lehe-väli PEAB minema `PAGE_FIELDS`-i, `read_page_view` = `meili_doc` projektsioon.
 Olemasoleva lehe JSON-i ülekirjutus käib `atomic_write_*` kaudu (kommentaarid + ajalugu).

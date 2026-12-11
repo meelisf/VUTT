@@ -14,7 +14,7 @@ Lukk on protsessi-lokaalne (uvicorn single-worker). Mitme workeri korral on
 vaja protsessideülest lukku — sama piirang nagu `RENDER_SEMAPHORE`-il.
 """
 import os
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 
 from .keyed_locks import KeyedLocks
 
@@ -38,6 +38,20 @@ def page_lock(path: str):
     replace_marker.check_not_replacing(slug)
     with _locks.get(_key(path)):
         replace_marker.check_not_replacing(slug)
+        yield
+
+
+@contextmanager
+def pages_locked(paths):
+    """Hoia mitme lehe lukku korraga — ÜKS tee mitmelehelisele toimingule (D11-05).
+
+    Võtmed dedubleeritakse ja võetakse sorteeritud järjekorras: kaks mitmelehelist
+    toimingut ei saa teineteist ummikusse viia, ühelehelised teed võtavad ühe luku.
+    Kutsuja võib hoida `work_lock`-i (järjekord `work_lock` → `page_lock` → git).
+    """
+    with ExitStack() as stack:
+        for key_path in sorted({_key(p): p for p in paths}.items()):
+            stack.enter_context(page_lock(key_path[1]))
         yield
 
 
