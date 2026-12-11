@@ -293,7 +293,7 @@ def admin_add_page(
             else:
                 new_seq = int(first_seq) // 2
                 if new_seq <= 0:
-                    rebalance_sequences(path)
+                    rebalance_sequences(path, user["username"])
                     images = get_sorted_images(path)
                     new_seq = 50
         else:
@@ -308,7 +308,7 @@ def admin_add_page(
             new_seq = (int(seq_before) + int(seq_after)) // 2
             if new_seq <= int(seq_before):
                 # Ruumi pole — tasakaalusta
-                rebalance_sequences(path)
+                rebalance_sequences(path, user["username"])
                 images = get_sorted_images(path)
                 idx = after_page_num - 1
                 seq_before = get_page_sequence(os.path.join(path, os.path.splitext(images[idx])[0] + ".json")) if idx < len(images) else after_page_num * 100

@@ -543,6 +543,19 @@ def _read_snapshot(paths):
     return snapshot
 
 
+def _restore_files(snapshot):
+    """Kirjutab failid hetktõmmisest baithaaval tagasi (puuduv = kustuta). Viskab vea korral."""
+    for path, data in snapshot.items():
+        if data is None:
+            if os.path.exists(path):
+                os.remove(path)
+            continue
+        tmp_path = f"{path}.rollback.tmp"
+        with open(tmp_path, "wb") as f:
+            f.write(data)
+        os.replace(tmp_path, path)
+
+
 def _restore_snapshot(snapshot, relative_paths, git_env):
     """Taastab failid baithaaval ja eemaldab need indeksist. Tagastab, kas õnnestus.
 
@@ -550,15 +563,7 @@ def _restore_snapshot(snapshot, relative_paths, git_env):
     teisele kirjutajale, kes commitib kogu indeksi (`repo.index.commit`).
     """
     try:
-        for path, data in snapshot.items():
-            if data is None:
-                if os.path.exists(path):
-                    os.remove(path)
-                continue
-            tmp_path = f"{path}.rollback.tmp"
-            with open(tmp_path, "wb") as f:
-                f.write(data)
-            os.replace(tmp_path, path)
+        _restore_files(snapshot)
         tracked = [rel for rel, path in zip(relative_paths, snapshot) if snapshot[path] is not None]
         if tracked:
             subprocess.run(["git", "reset", "-q", "--", *tracked], cwd=BASE_DIR, env=git_env,
@@ -621,7 +626,12 @@ def save_with_git(filepath, content, username, message=None, additional_files=No
                 if is_first_commit else f"Muuda: {relative_path}"
             )
 
-        snapshot = _read_snapshot([filepath] + [path for path, _ in extra]) if rollback_on_error else None
+        # Hetktõmmis ka ilma `rollback_on_error`-ita, kui faile on mitu (D11-09, #921):
+        # tekst + JSON on paar ja pooleldi kirjutatud paar (uus tekst, vanad
+        # annotatsioonid) ei tohi kettale jääda. Git-tõrke korral jäävad failid alles
+        # nagu varem — see eristus on `rollback_on_error`-i tähendus.
+        snapshot = (_read_snapshot([filepath] + [path for path, _ in extra])
+                    if rollback_on_error or extra else None)
 
         def _rolled_back(error_text):
             ok = _restore_snapshot(snapshot, files_to_add, git_env)
@@ -635,6 +645,12 @@ def save_with_git(filepath, content, username, message=None, additional_files=No
                 atomic_write_text(add_filepath, add_content)
         except Exception as e:
             if not rollback_on_error:
+                if snapshot is not None:
+                    try:
+                        _restore_files(snapshot)
+                        logger.error(f"Failipaari kirjutus EBAÕNNESTUS, eelmine paar taastatud: {relative_path}: {e}")
+                    except Exception as restore_error:
+                        logger.critical(f"Failipaari taastamine EBAÕNNESTUS: {relative_path}: {restore_error}")
                 raise
             logger.error(f"Faili kirjutus EBAÕNNESTUS, pööran tagasi: {relative_path}: {e}")
             return _rolled_back(str(e))

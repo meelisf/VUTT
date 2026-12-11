@@ -21,7 +21,7 @@ from typing import Optional
 from .config import STATE_DIR
 from . import agent_handoff
 from .keyed_locks import KeyedLocks
-from .page_locks import page_lock
+from .page_locks import page_lock, pages_locked
 from .page_merge import annotation_link_errors, merge_text, read_page_view
 from .page_text import normalize_page_text, text_hash
 from .vutt_tags import ann_tokens, has_ann_token, new_markup_errors
@@ -227,8 +227,7 @@ def submit(code: str, work_id: str, work_dir: str, pages: list, note: str) -> di
     with ExitStack() as stack:
         for pid in older:
             stack.enter_context(proposal_lock(pid))
-        for p in sorted(wanted, key=lambda p: p["stem"]):
-            stack.enter_context(page_lock(_txt_path(work_dir, p["stem"])))
+        stack.enter_context(pages_locked([_txt_path(work_dir, p["stem"]) for p in wanted]))
         for p in wanted:
             stem = p["stem"]
             raw = read_raw(_txt_path(work_dir, stem))
@@ -456,8 +455,9 @@ def apply_pack(proposal_id: str, work_dir: str, username: str, progress=None) ->
         stale = [r["stem"] for r in rows if r["state"] == "stale"]
         skipped = [r["stem"] for r in rows if r["state"] not in ("pending", "stale")]
         with ExitStack() as stack:
-            for r in todo:
-                stack.enter_context(page_lock(_txt_path(work_dir, r["stem"])))
+            # Sorteeritud järjekord (`pages_locked`): sorteerimata mitme luku võtmine
+            # võis teise mitmelehelise teega (re-OCR rakendus) ummikusse minna.
+            stack.enter_context(pages_locked([_txt_path(work_dir, r["stem"]) for r in todo]))
             paths = [_txt_path(work_dir, r["stem"]) for r in todo if os.path.exists(_txt_path(work_dir, r["stem"]))]
             committed = git_ops.committed_state(paths)
             if committed is None:

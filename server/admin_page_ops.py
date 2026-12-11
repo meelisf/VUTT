@@ -13,16 +13,14 @@ import math
 import re
 import unicodedata
 import uuid
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 from datetime import datetime
-from git import Actor
-from git.exc import GitCommandError
 from PIL import Image
 from .config import BASE_DIR, get_logger
-from .git_ops import get_or_init_repo, git_write_lock, save_with_git, delete_page_from_git, delete_pages_from_git, commit_add_and_remove
+from .git_ops import save_with_git, delete_page_from_git, delete_pages_from_git, commit_add_and_remove
 from .keyed_locks import KeyedLocks
 from .meili_doc import enumerate_page_images, page_order_key, page_order_keys, page_sequence
-from .utils import atomic_write_json, atomic_write_text, find_directory_by_id, generate_nanoid
+from .utils import atomic_write_text, find_directory_by_id, generate_nanoid
 from .meilisearch_ops import sync_work_to_meilisearch
 from .prosopography.relations import refresh_work_mentions
 from .trash_reason import SPLIT_COMMIT_PREFIX, DELETE_COMMIT_PREFIX
@@ -167,6 +165,61 @@ def get_sorted_images(dir_path: str) -> list[str]:
     return enumerate_page_images(dir_path)
 
 
+class PageSequenceError(Exception):
+    """Lehe järjestusnumbrit ei saanud kirjutada; ühtki faili ei muudetud."""
+
+
+def _sequence_writes(targets):
+    """[(json_path, seq)] → [(json_path, uus_sisu)] muutunud lehtede kohta.
+
+    Loeb KÕIK failid enne esimest kirjutust: loetamatu JSON katkestab enne
+    muutmist (`PageSequenceError`), mitte poole tee peal. Kutsuja hoiab nende
+    lehtede `page_lock`-i lugemisest kirjutuseni.
+    """
+    writes = []
+    for json_path, seq in targets:
+        if os.path.exists(json_path):
+            try:
+                with open(json_path, 'r', encoding='utf-8') as f:
+                    d = json.load(f)
+            except (OSError, ValueError) as e:
+                raise PageSequenceError(f"{os.path.basename(json_path)}: {e}") from e
+            if not isinstance(d, dict):
+                raise PageSequenceError(f"{os.path.basename(json_path)}: ei ole objekt")
+            holder = d['meta_content'] if isinstance(d.get('meta_content'), dict) else d
+            if holder.get('sequence') == seq:
+                continue
+            holder['sequence'] = seq
+        else:
+            # Puuduv JSON → minimaalne (nagu varem), et järjekord kehtiks.
+            d = {'sequence': seq, 'status': 'Toores'}
+        writes.append((json_path, json.dumps(d, indent=2, ensure_ascii=False)))
+    return writes
+
+
+def write_page_sequences(dir_path: str, seq_by_image, username: str, message: str) -> int:
+    """ÜKS tee lehtede `sequence` kirjutamiseks (D11-05, #920).
+
+    `seq_by_image`: [(pildifail, seq)]. Kõigi lehtede `page_lock` on käes lugemisest
+    commitini (samaaegne kommentaar/`/save` ei kao), kõik loetakse enne esimest
+    kirjutust ja kirjutus on ÜKS native commit tagasipöördega — osalist
+    ümbernummerdust ei jää. Kutsuja hoiab `work_lock`-i. Tagastab muudetud lehtede arvu.
+    """
+    from .page_locks import pages_locked
+    targets = [(os.path.join(dir_path, os.path.splitext(img)[0] + '.json'), seq)
+               for img, seq in seq_by_image]
+    with pages_locked([jp for jp, _ in targets]):
+        writes = _sequence_writes(targets)
+        if not writes:
+            return 0
+        (first_path, first_content), *rest = writes
+        res = save_with_git(first_path, first_content, username, message=message,
+                            additional_files=rest, rollback_on_error=True)
+        if not res.get("success"):
+            raise PageSequenceError(f"Git commit ebaõnnestus: {res.get('error')}")
+    return len(writes)
+
+
 def reorder_pages(dir_path: str, new_order: list, username: str) -> dict:
     """Muudab lehekülgede järjekorda: omistab sequence väärtused new_order järgi.
 
@@ -195,71 +248,23 @@ def _reorder_pages_unlocked(dir_path: str, new_order: list, username: str, folde
     if len(new_order) != len(current_images):
         return {"error": "Järjekorra pikkus ei klapi"}
 
-    changed_json_paths = []
-
-    for i, img_name in enumerate(new_order):
-        base = os.path.splitext(img_name)[0]
-        json_path = os.path.join(dir_path, base + '.json')
-        new_seq = (i + 1) * 100
-
-        if os.path.exists(json_path):
-            try:
-                with open(json_path, 'r', encoding='utf-8') as f:
-                    d = json.load(f)
-                if 'meta_content' in d:
-                    d['meta_content']['sequence'] = new_seq
-                else:
-                    d['sequence'] = new_seq
-                atomic_write_json(json_path, d)
-            except Exception as e:
-                return {"error": f"Viga faili {img_name} töötlemisel: {e}"}
-        else:
-            # Loo minimaalne JSON kui puudub
-            with open(json_path, 'w', encoding='utf-8') as f:
-                json.dump({'sequence': new_seq, 'status': 'Toores'}, f, indent=2)
-            os.chmod(json_path, 0o644)
-
-        changed_json_paths.append(json_path)
-
-    # Git commit kõigi muudetud .json failidega korraga
     try:
-        repo = get_or_init_repo()
-        author = Actor(username, f"{username}@vutt.local")
-        relative_paths = [os.path.relpath(p, BASE_DIR) for p in changed_json_paths]
-        commit_msg = f"Muuda lehekülgede järjekorda: {folder_name} [{username}]"
-        with git_write_lock:
-            repo.index.add(relative_paths)
-            repo.index.commit(commit_msg, author=author, committer=author)
-        logger.info(f"Lehekülgede järjekord muudetud: {folder_name} ({len(new_order)} lehte)")
-    except GitCommandError as e:
-        logger.error(f"Git commit ebaõnnestus järjekorra muutmisel: {e}")
-        return {"error": f"Git commit ebaõnnestus: {e}"}
-
+        write_page_sequences(
+            dir_path, [(img, (i + 1) * 100) for i, img in enumerate(new_order)], username,
+            f"Muuda lehekülgede järjekorda: {folder_name} [{username}]")
+    except PageSequenceError as e:
+        logger.error(f"Järjekorra muutmine ebaõnnestus ({folder_name}): {e}")
+        return {"error": f"Järjekorra muutmine ebaõnnestus: {e}"}
+    logger.info(f"Lehekülgede järjekord muudetud: {folder_name} ({len(new_order)} lehte)")
     return {"status": "success"}
 
 
-def rebalance_sequences(dir_path: str):
-    """Nummerdab kõigi lehtede sequence väärtused ümber sammuga 100."""
+def rebalance_sequences(dir_path: str, username: str = "Automaatne"):
+    """Nummerdab kõigi lehtede sequence väärtused ümber sammuga 100 (commitib)."""
     images = get_sorted_images(dir_path)
-    for i, img_name in enumerate(images):
-        base = os.path.splitext(img_name)[0]
-        json_path = os.path.join(dir_path, base + '.json')
-        new_seq = (i + 1) * 100
-        if os.path.exists(json_path):
-            try:
-                with open(json_path, 'r', encoding='utf-8') as f:
-                    d = json.load(f)
-                if 'meta_content' in d:
-                    d['meta_content']['sequence'] = new_seq
-                else:
-                    d['sequence'] = new_seq
-                atomic_write_json(json_path, d)
-            except Exception:
-                pass
-        else:
-            with open(json_path, 'w', encoding='utf-8') as f:
-                json.dump({'sequence': new_seq, 'status': 'Toores'}, f, indent=2)
-            os.chmod(json_path, 0o644)
+    write_page_sequences(
+        dir_path, [(img, (i + 1) * 100) for i, img in enumerate(images)], username,
+        f"Tasakaalusta lehtede järjestus: {os.path.basename(dir_path)} [{username}]")
 
 
 def split_text_at_pb(text: str) -> tuple:
@@ -1110,6 +1115,15 @@ def insert_prepared_pages(work_id, jpeg_paths, after, username, origin=None):
         moved_final = []          # lõppasukohta liigutatud teed (cleanup jaoks)
         json_backups = {}         # olemasoleva json_path -> originaalsisu (restore jaoks)
 
+        # Ümbernummerdatavate lehtede lukud lugemisest commitini (D11-05): samaaegne
+        # kommentaar ei tohi ümbernummerduse alla kaduda.
+        from .page_locks import pages_locked
+        renumber_targets = ([(os.path.join(path, os.path.splitext(im)[0] + '.json'), new_seq)
+                             for im, new_seq in zip(images, renumber)]
+                            if renumber is not None else [])
+        page_locks_held = ExitStack()
+        page_locks_held.enter_context(pages_locked([jp for jp, _ in renumber_targets]))
+
         try:
             # Kirjuta uued lehed staging-kausta (pilt liigutatakse, mitte ei loeta mällu)
             for src, seq in zip(jpeg_paths, new_seqs):
@@ -1126,27 +1140,15 @@ def insert_prepared_pages(work_id, jpeg_paths, after, username, origin=None):
                     moved_final.append(dst)
 
             # Renumberdamisel: uuenda olemasolevate lehtede json sequence (säilita ülejäänu)
-            renumber_files = []   # (json_path, new_content) save_with_git jaoks
-            if renumber is not None:
-                for im, new_seq in zip(images, renumber):
-                    jp = os.path.join(path, os.path.splitext(im)[0] + '.json')
-                    orig = ''
-                    d = {}
-                    if os.path.exists(jp):
-                        with open(jp, 'r', encoding='utf-8') as f:
-                            orig = f.read()
-                        try:
-                            d = json.loads(orig)
-                        except Exception:
-                            d = {}
-                    json_backups[jp] = orig
-                    if 'meta_content' in d:
-                        d['meta_content']['sequence'] = new_seq
-                    else:
-                        d['sequence'] = new_seq
-                    new_content = json.dumps(d, indent=2, ensure_ascii=False)
-                    atomic_write_text(jp, new_content)
-                    renumber_files.append((jp, new_content))
+            # Sama lugeja kui `write_page_sequences`: kõik loetakse enne kirjutust.
+            renumber_files = _sequence_writes(renumber_targets)  # (json_path, new_content)
+            for jp, new_content in renumber_files:
+                orig = ''
+                if os.path.exists(jp):
+                    with open(jp, 'r', encoding='utf-8') as f:
+                        orig = f.read()
+                json_backups[jp] = orig
+                atomic_write_text(jp, new_content)
 
             # --- ÜKS git-commit ---
             # primary = esimese uue lehe .txt; additional = ülejäänud txt + kõik json
@@ -1171,6 +1173,7 @@ def insert_prepared_pages(work_id, jpeg_paths, after, username, origin=None):
             _cleanup_bulk(staging, moved_final, json_backups)
             raise
         finally:
+            page_locks_held.close()
             # Eemalda staging-kaust igal juhul (kui veel alles)
             if os.path.isdir(staging):
                 try:

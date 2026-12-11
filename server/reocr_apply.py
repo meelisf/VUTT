@@ -7,7 +7,6 @@ docs/_archive/superpowers/specs/done/2026-08-07-reocr-hulgi-vastuvott-design.md.
 import json
 import os
 import unicodedata
-from contextlib import ExitStack
 from typing import Dict, List, Optional, Tuple
 
 from .annotation_ops import (
@@ -19,7 +18,7 @@ from .config import get_logger
 from .git_ops import save_with_git
 from .macron import convert_ocr_text, work_is_manuscript, work_languages
 from .marginalia_normalize import normalize_marginalia_tags
-from .page_locks import page_lock
+from .page_locks import pages_locked
 
 logger = get_logger(__name__)
 
@@ -92,9 +91,7 @@ def apply_ocr_results(work_path: str, page_filenames: List[str], username: str) 
     `/save` läheks muidu kaduma. Lukud võetakse sorteeritud järjekorras —
     teised teed võtavad ainult ühe lehe luku, seega tsüklit ei teki.
     """
-    with ExitStack() as stack:
-        for txt_path in sorted({_txt_path(work_path, fn) for fn in page_filenames}):
-            stack.enter_context(page_lock(txt_path))
+    with pages_locked([_txt_path(work_path, fn) for fn in page_filenames]):
         return _apply_ocr_results_locked(work_path, page_filenames, username)
 
 
