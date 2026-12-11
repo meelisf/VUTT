@@ -2,23 +2,22 @@ import json
 import os
 import re
 
+from typing import Optional
+
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
-from git import Actor
 from starlette.concurrency import run_in_threadpool
 
 from ..auth import delete_user_sessions, save_users, users_transaction
-from ..archives_registry import build_entry, clean_aliases, find_conflict, read_archives
+from ..archives_registry import build_entry, clean_aliases, find_conflict
 from ..cache import get_cached_archives, get_cached_collections
 from ..cache_invalidation import invalidate_all_caches as _invalidate_all_caches
-from ..collection_tree import is_collection_public
+from ..collection_tree import is_collection_public, is_work_public_in
 from ..collections_file import read_collections
 from ..config import ARCHIVES_FILE, BASE_DIR, COLLECTIONS_FILE, get_logger
 from ..deps import get_json_data, require_role
-from ..git_ops import get_or_init_repo, git_write_lock
-from ..meilisearch_ops import sync_work_to_meilisearch_async
 from .. import visibility_sync
-from ..git_ops import save_config_with_git
-from ..utils import find_directory_by_id, metadata_lock
+from ..git_ops import ConfigChangeRejected, mutate_config
+from ..metadata_ops import BulkUpdateError, bulk_update_works
 
 logger = get_logger(__name__)
 router = APIRouter()
@@ -50,14 +49,17 @@ async def create_archive(request: Request, user=Depends(require_role("admin"))):
     if not archive_id or not name:
         raise HTTPException(status_code=400, detail="Lühend ja nimi on kohustuslikud")
     aliases = _aliases_from_body(body)
-    archives = await run_in_threadpool(read_archives, ARCHIVES_FILE)
-    if archive_id in archives:
-        raise HTTPException(status_code=409, detail=f"Arhiiv tähisega '{archive_id}' on juba olemas")
-    _raise_on_conflict(archives, archive_id, aliases)
     entry = build_entry(name, url, aliases)
-    archives[archive_id] = entry
-    await run_in_threadpool(save_config_with_git, ARCHIVES_FILE, archives, user["username"],
-                            f"Arhiiv: lisa {archive_id}")
+
+    def _lisa(archives):
+        if archive_id in archives:
+            raise HTTPException(status_code=409, detail=f"Arhiiv tähisega '{archive_id}' on juba olemas")
+        _raise_on_conflict(archives, archive_id, aliases)
+        archives[archive_id] = entry
+
+    # Puuduv register = esimene kirje; loetamatu register → 503, mitte ülekirjutus (D11-02).
+    await run_in_threadpool(mutate_config, ARCHIVES_FILE, _lisa, user["username"],
+                            f"Arhiiv: lisa {archive_id}", missing_ok=True)
     _invalidate_all_caches()
     return {"status": "success", "id": archive_id, "archive": entry}
 
@@ -68,20 +70,22 @@ async def update_archive(archive_id: str, request: Request, user=Depends(require
     url = str(body.get("url") or "").strip()
     if not name:
         raise HTTPException(status_code=400, detail="Nimi on kohustuslik")
-    archives = await run_in_threadpool(read_archives, ARCHIVES_FILE)
-    if archive_id not in archives:
-        raise HTTPException(status_code=404, detail=f"Arhiivi '{archive_id}' ei leitud")
-    # Puuduv `aliases` = ära puutu: vana (vahemälus) klient saadab ainult nime ja URL-i
-    # ega tohi aliaseid kustutada. Tühi loend eemaldab.
-    if "aliases" in body:
-        aliases = _aliases_from_body(body)
-    else:
-        aliases = list((archives[archive_id] or {}).get("aliases") or [])
-    _raise_on_conflict(archives, archive_id, aliases)
-    entry = build_entry(name, url, aliases)
-    archives[archive_id] = entry
-    await run_in_threadpool(save_config_with_git, ARCHIVES_FILE, archives, user["username"],
-                            f"Arhiiv: uuenda {archive_id}")
+    aliases_antud = "aliases" in body
+    aliases_uued = _aliases_from_body(body) if aliases_antud else None
+
+    def _muuda(archives):
+        if archive_id not in archives:
+            raise HTTPException(status_code=404, detail=f"Arhiivi '{archive_id}' ei leitud")
+        # Puuduv `aliases` = ära puutu: vana (vahemälus) klient saadab ainult nime ja URL-i
+        # ega tohi aliaseid kustutada. Tühi loend eemaldab.
+        aliases = aliases_uued if aliases_antud else list((archives[archive_id] or {}).get("aliases") or [])
+        _raise_on_conflict(archives, archive_id, aliases)
+        entry = build_entry(name, url, aliases)
+        archives[archive_id] = entry
+        return entry
+
+    entry = await run_in_threadpool(mutate_config, ARCHIVES_FILE, _muuda, user["username"],
+                                    f"Arhiiv: uuenda {archive_id}", missing_ok=True)
     _invalidate_all_caches()
     return {"status": "success", "id": archive_id, "archive": entry}
 
@@ -104,23 +108,21 @@ def _raise_on_conflict(archives: dict, archive_id: str, aliases: list[str]) -> N
 # sync def → threadpool: arhiivi kustutus skannib kõiki teoseid (_find_works_with_archive)
 @router.delete("/config/archives/{archive_id}")
 def delete_archive(archive_id: str, force: bool = False, user=Depends(require_role("admin"))):
-    archives = {}
-    if os.path.exists(ARCHIVES_FILE):
-        archives = _read_json(ARCHIVES_FILE)
-    if archive_id not in archives:
-        raise HTTPException(status_code=404, detail=f"Arhiivi '{archive_id}' ei leitud")
-    if not force:
-        in_use = _find_works_with_archive(archive_id)
-        if in_use:
-            work_titles = [meta.get('title', 'Pealkirjata') for _, meta in in_use[:3]]
-            extra = f" ja {len(in_use) - 3} rohkem" if len(in_use) > 3 else ""
-            raise HTTPException(
-                status_code=409,
-                detail=f"Arhiiv '{archive_id}' on kasutusel {len(in_use)} teoses: {', '.join(work_titles)}{extra}",
-            )
-    del archives[archive_id]
-    save_config_with_git(ARCHIVES_FILE, archives, user["username"],
-                         message=f"Arhiiv: kustuta {archive_id}")
+    def _kustuta(archives):
+        if archive_id not in archives:
+            raise HTTPException(status_code=404, detail=f"Arhiivi '{archive_id}' ei leitud")
+        if not force:
+            in_use = _find_works_with_archive(archive_id)
+            if in_use:
+                work_titles = [meta.get('title', 'Pealkirjata') for _, meta in in_use[:3]]
+                extra = f" ja {len(in_use) - 3} rohkem" if len(in_use) > 3 else ""
+                raise HTTPException(
+                    status_code=409,
+                    detail=f"Arhiiv '{archive_id}' on kasutusel {len(in_use)} teoses: {', '.join(work_titles)}{extra}",
+                )
+        del archives[archive_id]
+
+    mutate_config(ARCHIVES_FILE, _kustuta, user["username"], f"Arhiiv: kustuta {archive_id}", missing_ok=True)
     _invalidate_all_caches()
     return {"status": "success"}
 
@@ -158,64 +160,50 @@ async def admin_update_collection(collection_id: str, request: Request, backgrou
         # Sama reegel mis loomisel: tühi ingliskeelne võtab eestikeelse.
         uus_nimi = {"et": name_et, "en": str(nimi.get("en") or "").strip() or name_et}
 
+    visibility = body.get("visibility")
+    if visibility is not None and visibility not in ("public", "restricted"):
+        return {"status": "error", "message": "visibility peab olema 'public' või 'restricted'"}
     description = body.get("description")      # { et, en }
     description_long = body.get("description_long")  # { et, en }
     color = body.get("color")  # string või None
 
-    # Loe olemaolev fail
-    if not os.path.exists(COLLECTIONS_FILE):
-        return {"status": "error", "message": "collections.json ei leitud"}
-    data = await run_in_threadpool(_read_json, COLLECTIONS_FILE)
+    def _muuda(data):
+        """Luku all värskel seisul (D11-02): teise kogu samaaegne muudatus jääb alles."""
+        if collection_id not in data:
+            raise ConfigChangeRejected(f"Kollektsioon '{collection_id}' ei leitud")
+        col = data[collection_id]
+        if uus_nimi is not None:
+            col["name"] = uus_nimi
+        # Uuenda description, description_long ja color väljad (mitte hierarhia)
+        for key, value in (("description", description), ("description_long", description_long)):
+            if value is None:
+                continue
+            if value.get("et") or value.get("en"):
+                col[key] = {"et": value.get("et", ""), "en": value.get("en", "")}
+            else:
+                col.pop(key, None)
+        if color is not None:
+            if color.strip():
+                col["color"] = color.strip()
+            else:
+                col.pop("color", None)
+        # Puuduv võti = ära puutu (vana klient); tühi/None = eemalda.
+        if sort_antud:
+            if default_sort:
+                col["default_sort"] = default_sort
+            else:
+                col.pop("default_sort", None)
+        old = col.get("visibility", "public")
+        if visibility:
+            col["visibility"] = visibility
+        return old, col.get("visibility", "public")
 
-    if collection_id not in data:
-        return {"status": "error", "message": f"Kollektsioon '{collection_id}' ei leitud"}
-
-    if uus_nimi is not None:
-        data[collection_id]["name"] = uus_nimi
-
-    # Uuenda description, description_long ja color väljad (mitte hierarhia)
-    if description is not None:
-        if description.get("et") or description.get("en"):
-            data[collection_id]["description"] = {
-                "et": description.get("et", ""),
-                "en": description.get("en", ""),
-            }
-        elif "description" in data[collection_id]:
-            del data[collection_id]["description"]
-
-    if description_long is not None:
-        if description_long.get("et") or description_long.get("en"):
-            data[collection_id]["description_long"] = {
-                "et": description_long.get("et", ""),
-                "en": description_long.get("en", ""),
-            }
-        elif "description_long" in data[collection_id]:
-            del data[collection_id]["description_long"]
-
-    if color is not None:
-        if color.strip():
-            data[collection_id]["color"] = color.strip()
-        elif "color" in data[collection_id]:
-            del data[collection_id]["color"]
-
-    # Puuduv võti = ära puutu (vana klient); tühi/None = eemalda.
-    if sort_antud:
-        if default_sort:
-            data[collection_id]["default_sort"] = default_sort
-        else:
-            data[collection_id].pop("default_sort", None)
-
-    # Nähtavus
-    visibility = body.get("visibility")
-    old_visibility = data[collection_id].get("visibility", "public")
-    if visibility in ("public", "restricted"):
-        data[collection_id]["visibility"] = visibility
-    elif visibility is not None:
-        return {"status": "error", "message": "visibility peab olema 'public' või 'restricted'"}
-
-    # Kirjuta tagasi
-    await run_in_threadpool(save_config_with_git, COLLECTIONS_FILE, data, user["username"],
-                            f"Kollektsioon: uuenda {collection_id}")
+    try:
+        old_visibility, new_visibility = await run_in_threadpool(
+            mutate_config, COLLECTIONS_FILE, _muuda, user["username"],
+            f"Kollektsioon: uuenda {collection_id}")
+    except ConfigChangeRejected as e:
+        return {"status": "error", "message": str(e)}
 
     # Invalideerib cache → järgmine /collections päring laeb uued andmed
     _invalidate_all_caches()
@@ -223,7 +211,6 @@ async def admin_update_collection(collection_id: str, request: Request, backgrou
     # Nähtavuse jõustamine otsingus (#918): muutusel JA siis, kui eelmine
     # jõustamine ei lõppenud edukalt — sama nähtavuse uuesti salvestamine on
     # nii ka kordus. Vastus ütleb oleku; „success" tähendab faili salvestust.
-    new_visibility = data[collection_id].get("visibility", "public")
     response = {"status": "success"}
     if visibility and (old_visibility != new_visibility
                        or not await run_in_threadpool(visibility_sync.is_enforced, collection_id)):
@@ -299,15 +286,6 @@ async def admin_create_collection(request: Request, user=Depends(require_role("s
     if not name_et:
         return {"status": "error", "message": "Eestikeelne nimi on kohustuslik"}
 
-    if not os.path.exists(COLLECTIONS_FILE):
-        return {"status": "error", "message": "collections.json ei leitud"}
-    data = await run_in_threadpool(_read_json, COLLECTIONS_FILE)
-
-    if collection_id in data:
-        return {"status": "error", "message": f"ID '{collection_id}' on juba kasutusel"}
-    if parent and parent not in data:
-        return {"status": "error", "message": f"Vanemkollektsioon '{parent}' ei leitud"}
-
     new_col: dict = {"name": {"et": name_et, "en": name_en or name_et}}
     if parent:
         new_col["parent"] = parent
@@ -316,10 +294,19 @@ async def admin_create_collection(request: Request, user=Depends(require_role("s
     if is_virtual:
         new_col["type"] = "virtual_group"
 
-    data[collection_id] = new_col
+    def _lisa(data):
+        # Kontroll luku all värskel seisul (D11-02): kaks samaaegset loomist ei kirjuta teineteist üle.
+        if collection_id in data:
+            raise ConfigChangeRejected(f"ID '{collection_id}' on juba kasutusel")
+        if parent and parent not in data:
+            raise ConfigChangeRejected(f"Vanemkollektsioon '{parent}' ei leitud")
+        data[collection_id] = new_col
 
-    await run_in_threadpool(save_config_with_git, COLLECTIONS_FILE, data, user["username"],
-                            f"Kollektsioon: lisa {collection_id}")
+    try:
+        await run_in_threadpool(mutate_config, COLLECTIONS_FILE, _lisa, user["username"],
+                                f"Kollektsioon: lisa {collection_id}")
+    except ConfigChangeRejected as e:
+        return {"status": "error", "message": str(e)}
 
     _invalidate_all_caches()
     return {"status": "success"}
@@ -386,81 +373,105 @@ def _find_works_with_archive(archive_id: str):
             continue
     return results
 
+def _becomes_public(collection_id: str, collections: dict, affected) -> list:
+    """Teosed, mis praegu ei ole avalikud ja muutuksid kogu kustutamisel avalikuks (D11-07).
+
+    Ainult sellesse (piiratud) kogusse kuulunud teos jääb kogudeta ja kogudeta teos
+    on avalik (`collection_tree`). See on kustutamise tagajärg, mis vajab teadlikku
+    otsust — kinnitus näitab need ära ja server kontrollib kinnitusel uuesti.
+    """
+    out = []
+    for meta_path, meta in affected:
+        cols = meta.get("collections") or []
+        rest = [c for c in cols if c != collection_id]
+        if not is_work_public_in(cols, collections) and is_work_public_in(rest, collections):
+            out.append({"id": meta.get("id"),
+                        "title": meta.get("title") or os.path.basename(os.path.dirname(meta_path))})
+    return out
+
+
 @router.get("/admin/collections/{collection_id}/works-count")
 def admin_collection_works_count(collection_id: str, user=Depends(require_role("admin"))):
-    """Tagastab mitu teost on antud kollektsioonis.
+    """Mitu teost on kogus ja millised neist muutuksid kustutamisel avalikuks (D11-07).
 
     Tavaline (mitte-async) endpoint: FastAPI jooksutab selle threadpoolis, nii et
-    _find_works_with_collection sync faililugemine ei blokeeri event loopi
-    (vt docs/koodi_ulevaade_2026-06-24_gemini_soovitused.md Leid 4).
+    _find_works_with_collection sync faililugemine ei blokeeri event loopi.
     """
-    count = len(_find_works_with_collection(collection_id))
-    return {"status": "success", "count": count}
+    affected = _find_works_with_collection(collection_id)
+    becomes_public = _becomes_public(collection_id, read_collections(COLLECTIONS_FILE), affected)
+    return {"status": "success", "count": len(affected), "becomes_public": becomes_public}
+
+
+class _DeleteRejected(Exception):
+    def __init__(self, response: dict):
+        super().__init__(response.get("message", ""))
+        self.response = response
+
 
 # sync def → threadpool: skannib ja kirjutab kõiki mõjutatud teoseid + git commit
 @router.delete("/admin/collections/{collection_id}")
-def admin_delete_collection(collection_id: str, background_tasks: BackgroundTasks, user=Depends(require_role("superadmin"))):
-    """Kustutab kollektsiooni ja eemaldab selle ID kõigi teoste metaandmetest. Keeldub kui on alamkollektsioone."""
-    if not os.path.exists(COLLECTIONS_FILE):
-        return {"status": "error", "message": "collections.json ei leitud"}
-    data = _read_json(COLLECTIONS_FILE)
+def admin_delete_collection(collection_id: str, background_tasks: BackgroundTasks,
+                            confirm_public: Optional[int] = None,
+                            user=Depends(require_role("superadmin"))):
+    """Kustutab kollektsiooni ja eemaldab selle ID kõigi teoste metaandmetest. Keeldub kui on alamkollektsioone.
 
-    if collection_id not in data:
-        return {"status": "error", "message": f"Kollektsioon '{collection_id}' ei leitud"}
+    `confirm_public` = kinnitusdialoogis näidatud avalikuks muutuvate teoste arv
+    (D11-07). Kui server leiab luku all teise arvu (või kinnitus puudub, aga
+    selliseid teoseid on), ei kustutata midagi ja vastus kannab värske loendi.
 
-    children = [k for k, v in data.items() if v.get("parent") == collection_id]
-    if children:
-        return {"status": "error", "message": f"Kollektsioonil on alamkollektsioonid ({', '.join(children)}). Kustuta need esmalt."}
+    Kõik käib kogude faili luku all (D11-02): värske lugemine, teoste uuendus
+    `bulk_update_works(all_or_nothing=True)` kaudu (värske seis `metadata_lock`
+    all, üks commit, Meili sünk), kasutajate õiguste koristus, faili salvestus.
+    """
+    affected_count = 0
 
-    # Leia ja uuenda kõik mõjutatud teosed
-    affected = _find_works_with_collection(collection_id)
-    affected_work_ids = []
+    def _kustuta(data):
+        nonlocal affected_count
+        if collection_id not in data:
+            raise _DeleteRejected({"status": "error", "message": f"Kollektsioon '{collection_id}' ei leitud"})
+        children = [k for k, v in data.items() if isinstance(v, dict) and v.get("parent") == collection_id]
+        if children:
+            raise _DeleteRejected({"status": "error", "message": f"Kollektsioonil on alamkollektsioonid ({', '.join(children)}). Kustuta need esmalt."})
 
-    if affected:
-        repo = get_or_init_repo()
-        files_to_add = []
+        affected = _find_works_with_collection(collection_id)
+        becomes_public = _becomes_public(collection_id, data, affected)
+        if becomes_public and confirm_public != len(becomes_public):
+            raise _DeleteRejected({
+                "status": "error", "code": "becomes_public",
+                "message": f"{len(becomes_public)} teost muutuks avalikuks — kinnita uuesti.",
+                "becomes_public": becomes_public,
+            })
 
-        with metadata_lock:
-            for meta_path, meta in affected:
-                meta['collections'] = [c for c in meta.get('collections', []) if c != collection_id]
-                new_content = json.dumps(meta, ensure_ascii=False, indent=2)
-                with open(meta_path, 'w', encoding='utf-8') as f:
-                    f.write(new_content)
-                os.chmod(meta_path, 0o644)
-                files_to_add.append(os.path.relpath(meta_path, BASE_DIR))
-                if meta.get('id'):
-                    affected_work_ids.append(meta['id'])
-
-        # Üks git commit kõigi muudatuste kohta
-        try:
-            col_name = data[collection_id].get('name', {}).get('et', collection_id)
-            author = Actor(user['username'], f"{user['username']}@vutt.local")
-            with git_write_lock:
-                repo.index.add(files_to_add)
-                repo.index.commit(
+        if affected:
+            col_name = (data[collection_id].get("name") or {}).get("et", collection_id)
+            try:
+                bulk_update_works(
+                    [(meta_path, lambda m: {"collections": [c for c in (m.get("collections") or [])
+                                                            if c != collection_id]})
+                     for meta_path, _ in affected],
+                    user["username"],
                     f"Kustuta kollektsioon '{col_name}': eemaldatud {len(affected)} teosest",
-                    author=author,
-                    committer=author
+                    background_tasks=background_tasks,
+                    all_or_nothing=True,
                 )
-        except Exception as e:
-            logger.error(f"Git commit ebaõnnestus kollektsiooni kustutamisel: {e}")
+            except BulkUpdateError as e:
+                logger.error(f"Kogu kustutamine katkes, teoseid ei muudetud: {e}")
+                raise _DeleteRejected({"status": "error",
+                                       "message": "Teoste uuendamine ebaõnnestus — midagi ei kustutatud."})
+        affected_count = len(affected)
+        del data[collection_id]
 
-        # Async Meilisearch sync mõjutatud teostele
-        for work_id in affected_work_ids:
-            path = find_directory_by_id(work_id)
-            if path:
-                background_tasks.add_task(sync_work_to_meilisearch_async, os.path.basename(path))
-
-    # Kustuta kollektsioonist
-    del data[collection_id]
+    try:
+        mutate_config(COLLECTIONS_FILE, _kustuta, user["username"], f"Kollektsioon: kustuta {collection_id}")
+    except _DeleteRejected as e:
+        return e.response
+    # Õiguste koristus pärast edukat kustutust (kogu ID ei ole enam kehtiv õigus).
     for _uname in _cleanup_collection_from_users(collection_id):
         # Sessioon kannab kasutajaobjekti hetktõmmist — ilma invalideerimiseta
         # jääks kustutatud kogu ID 24h ulatusse alles.
         delete_user_sessions(_uname)
-    save_config_with_git(COLLECTIONS_FILE, data, user["username"],
-                         message=f"Kollektsioon: kustuta {collection_id}")
 
     _invalidate_all_caches()
-    return {"status": "success", "affected_works": len(affected)}
+    return {"status": "success", "affected_works": affected_count}
 
 

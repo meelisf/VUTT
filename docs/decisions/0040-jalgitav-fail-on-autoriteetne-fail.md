@@ -76,3 +76,17 @@ kaotab autori ja põhjuse ning vormistab drifti selle asemel, et see ära hoida.
   selgesõnaliselt nimetama; vaikeväärtus on `"Automaatne"`, mitte kutsuja roll.
 - `data/` gitis tehtud commit tuleb backend-konteinerist (root); hostist
   commitimine kukub õiguste taha.
+
+## Täiendus 2026-12-11 (D11-02, #917)
+
+Kirjutamine ilma lugemise lukuta kaotas samaaegse muudatuse: kogu PUT luges faili
+lukuta ja salvestas hiljem tervikuna, teise kogu piirang pöördus tagasi. Uus
+**`git_ops.mutate_config(path, mutate, username, message, *, missing_ok=False)`**:
+faili lukk → värske RANGE lugemine → `mutate(data)` → `save_config_with_git` sama
+luku all. Loetamatu fail → `ConfigUnreadable` (HTTP 503), mitte tühi register —
+tühja registri salvestus pühiks faili. Kasutusel: kogude loomine/muutmine/kustutamine
+ja arhiivide kolm kirjutusteed. Kogu kustutus uuendab teoseid luku all
+`bulk_update_works(all_or_nothing=True)` kaudu (üks commit) ja nõuab avalikuks
+muutuvate teoste arvu kinnitust (`confirm_public`, D11-07). Kohad, päritolugrupid ja
+registrid kasutavad veel oma lukke (`places_write_lock`, `registries._LOCK`);
+üleviimine `mutate_config`-ile on järgmine samm.

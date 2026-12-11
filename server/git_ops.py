@@ -823,6 +823,59 @@ def save_config_with_git(filepath, data, username, message=None, indent=2):
         return {"success": False, "error": str(e)}
 
 
+class ConfigUnreadable(RuntimeError):
+    """Autoriteetset konfiguratsioonifaili ei saa lugeda — üle ei kirjutata."""
+
+
+class ConfigChangeRejected(Exception):
+    """Muudatus lükati tagasi (valideerimine luku all); midagi ei kirjutatud."""
+
+
+# Faili kaupa lukk (D11-02, #917). Protsessi-lokaalne nagu teised lukud.
+_config_locks = None
+
+
+def _config_lock(path):
+    global _config_locks
+    if _config_locks is None:
+        from .keyed_locks import KeyedLocks
+        _config_locks = KeyedLocks()
+    return _config_locks.get(os.path.realpath(path))
+
+
+def mutate_config(filepath, mutate, username, message, *, missing_ok=False):
+    """ÜKS tee autoriteetse konfiguratsiooni muutmiseks (D11-02, #917).
+
+    Faili lukk → VÄRSKE lugemine → `mutate(data)` muudab kohapeal → salvestus
+    `save_config_with_git`-iga sama luku all. Kaks samaaegset admin-toimingut ei
+    kirjuta teineteise muudatust üle (varem loeti algseis lukuta ja salvestati
+    hiljem tervikuna).
+
+    Lugemine on RANGE: loetamatu fail → `ConfigUnreadable` (tühja registri
+    salvestus pühiks faili). Puuduv fail → `{}` ainult `missing_ok=True` korral.
+    `mutate` võib visata (nt `ConfigChangeRejected`, `HTTPException`) — siis ei
+    kirjutata midagi. `message` võib olla funktsioon `(data) -> str`.
+    Tagastab `mutate` tulemuse. Lukkude järjekord: konfi lukk → `metadata_lock` /
+    kasutajate lukk → git; vastupidist ei tohi tekkida.
+    """
+    with _config_lock(filepath):
+        try:
+            with open(filepath, "r", encoding="utf-8") as f:
+                data = json.load(f)
+        except FileNotFoundError:
+            if not missing_ok:
+                raise ConfigUnreadable(f"{os.path.basename(filepath)} puudub")
+            data = {}
+        except (OSError, ValueError) as e:
+            raise ConfigUnreadable(f"{os.path.basename(filepath)} loetamatu: {e}") from e
+        if not isinstance(data, dict):
+            raise ConfigUnreadable(f"{os.path.basename(filepath)} ei ole objekt")
+        result = mutate(data)
+        msg = message(data) if callable(message) else message
+        save_config_with_git(filepath, data, username, msg)
+        return result
+
+
 def get_file_git_history_window(paths, max_count=50):
     """
     Tagastab faili(de) Git ajaloo akna ja lipu, kas aknast jäi vanemaid välja.

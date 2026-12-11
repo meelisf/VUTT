@@ -223,7 +223,8 @@ def router_env(backend_env, monkeypatch):
     import server.visibility_sync as vs
     import server.routers.collections as rc
     backend_env["collections_file"].write_text(json.dumps({"k": {"name": {"et": "K"}}}))
-    monkeypatch.setattr(rc, "save_config_with_git",
+    import server.git_ops as git_ops
+    monkeypatch.setattr(git_ops, "save_config_with_git",
                         lambda path, data, *a, **k: open(path, "w").write(json.dumps(data)))
     kaivitused = []
     olek = {}
