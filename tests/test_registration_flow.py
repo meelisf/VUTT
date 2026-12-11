@@ -264,3 +264,25 @@ def test_create_invite_token_edit_collections_filters_virtual_group(backend_env,
         role="contributor", edit_collections=["grupp", "sample"],
     )
     assert token_data["edit_collections"] == ["sample"]
+
+
+def test_kutselink_kannab_koodi_fragmendis_ja_valideerimine_kaib_kehas(client, login, backend_env, monkeypatch):
+    """D11-06 (#921): kood ei ole päringus ega teerajas — ligipääsulogi ei näe seda."""
+    _patch_registration_collections(backend_env, monkeypatch, {})
+    client.post("/register", json={
+        "name": "Fragment Kasutaja", "email": "fragment@example.test",
+        "motivation": "soovin aidata", "gdpr_consent": True,
+    })
+    admin = {"Authorization": f"Bearer {login('admin', 'adminpass')}"}
+    reg_id = client.post("/admin/registrations", headers=admin).json()["registrations"][0]["id"]
+    data = client.post("/admin/registrations/approve", json={"registration_id": reg_id}, headers=admin).json()
+    token = data["invite_token"]
+
+    path, _, fragment = data["invite_url"].partition("#")
+    assert token not in path
+    assert fragment == f"token={token}"
+    assert "#token=" in data["invite_absolute_url"]
+
+    r = client.post("/invite/validate", json={"token": token})
+    assert r.json()["valid"] is True
+    assert client.post("/invite/validate", json={"token": "vale"}).json()["valid"] is False

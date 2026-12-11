@@ -291,6 +291,7 @@ RATE_LIMITS = {
     '/register': (6, 3600),         # 6 taotlust tunnis
     '/invite/set-password': (5, 300),  # 5 katset 5 minuti jooksul
     '/reset/validate': (10, 300),       # 10 valideerimist 5 min jooksul IP kohta
+    '/invite/validate': (10, 300),      # nagu reset/validate (D11-06)
     '/reset/set-password': (5, 300),    # 5 katset 5 min jooksul (nagu invite)
     # Kasutajanime eelvaade on avalik ja vastab ka hõivatuse kohta; lagi lai,
     # sest vorm küsib seda e-posti trükkimise ajal (debounce'itud).

@@ -206,9 +206,7 @@ async def register_username_preview(request: Request, email: str = ""):
     return {"status": "success", "username": username}
 
 
-@router.get("/invite/{token}")
-async def check_invite(token: str):
-    token_data, error = await run_in_threadpool(validate_invite_token, token)
+def _invite_info(token_data, error):
     if token_data:
         return {
             "status": "success",
@@ -219,6 +217,26 @@ async def check_invite(token: str):
             "expires_at": token_data["expires_at"],
         }
     return {"status": "error", "valid": False, "message": error}
+
+
+@router.post("/invite/validate")
+async def invite_validate(request: Request):
+    """Valideerib kutsekoodi POST-i kehas (D11-06) — kood ei jõua URL-i ega logisse."""
+    allowed, retry_after = check_rate_limit(get_client_ip(request), "/invite/validate")
+    if not allowed:
+        return JSONResponse(status_code=429, content={"status": "error", "valid": False, "message": "Liiga palju päringuid"},
+                            headers={"Retry-After": str(retry_after)})
+    data = await request.json()
+    token_data, error = await run_in_threadpool(validate_invite_token, (data.get("token") or "").strip())
+    return _invite_info(token_data, error)
+
+
+@router.get("/invite/{token}")
+async def check_invite(token: str):
+    """Üleminek: vahemälust laaditud vana kliendi jaoks. Uus klient kasutab
+    `POST /invite/validate` (kood teerajas jõuab ligipääsulogisse, D11-06)."""
+    token_data, error = await run_in_threadpool(validate_invite_token, token)
+    return _invite_info(token_data, error)
 
 
 @router.post("/invite/set-password")
