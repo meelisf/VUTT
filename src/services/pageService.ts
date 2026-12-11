@@ -19,14 +19,14 @@ export interface ProposalRef { id: string; stem: string }
 const saveToFileSystem = async (
   page: Page, original_catalog: string, image_url: string, authToken?: string, base?: PageFields,
   proposal?: ProposalRef,
-): Promise<{ merged?: boolean; page?: PageFields }> => {
+): Promise<{ merged?: boolean; page?: PageFields; warning?: string }> => {
   try {
     const imageFilename = pageFileFromImageUrl(image_url);
     const textFilename = imageFilename.replace(/\.[^/.]+$/, "") + ".txt";
 
     if (!textFilename) {
-      console.error("Ei suutnud tuletada failinime pildi URL-ist:", image_url);
-      return {};
+      // Viga, mitte vaikne „edu": muidu märgiks redaktor salvestamata teksti salvestatuks (D11-08).
+      throw new Error(`Ei suutnud tuletada failinime pildi URL-ist: ${image_url}`);
     }
 
     const metaContent = {
@@ -71,10 +71,7 @@ const saveToFileSystem = async (
       throw new Error(typeof detail === 'string' && detail ? detail : `File server error: ${e.status}`);
     }
 
-    // Kontrolli git commit hoiatust vastuses
-    if (result.warning) {
-      console.warn("Git commit hoiatus:", result.warning);
-    }
+    // Git-hoiatus (sisu kettal, ajalookirje puudub) läheb kutsujale näitamiseks (D11-08).
 
     // Konsistentsikontroll: logi hoiatus kui ann-ID-d tekstis ja text_annotations massiiv ei klapi
     if (page.text_annotations && page.text_annotations.length > 0) {
@@ -128,22 +125,23 @@ export const savePage = async (
   authToken?: string,
   base?: PageFields,
   proposal?: ProposalRef,
-): Promise<{ page: Page; merged: PageFields | null }> => {
+): Promise<{ page: Page; merged: PageFields | null; gitWarning: boolean }> => {
   try {
     // Meilisearchi uuendamine toimub backendis (file_server.py kutsub sync_work_to_meilisearch)
     // Frontend kasutab ainult otsinguvõtit, millel pole kirjutamisõigust
 
-    if (page.original_path && page.image_url) {
-      const result = await saveToFileSystem(page, page.original_path, page.image_url, authToken, base, proposal);
-      // Server liitis vahepealse ketta seisu (#455) — see on nüüd salvestatud leht.
-      if (result.merged && result.page) {
-        return { page: { ...page, ...result.page }, merged: result.page };
-      }
-    } else {
-      console.warn("Ei saa faili salvestada: puudub original_path või image_url");
+    if (!page.original_path || !page.image_url) {
+      // Päringut ei tehtud — see ei ole salvestus (D11-08). Kutsuja näitab viga
+      // ja redaktor jätab muudatuse salvestamata olekusse.
+      throw new Error('Salvestamine ebaõnnestus: lehe failitee või pildi aadress puudub.');
     }
-
-    return { page, merged: null };
+    const result = await saveToFileSystem(page, page.original_path, page.image_url, authToken, base, proposal);
+    const gitWarning = Boolean(result.warning);
+    // Server liitis vahepealse ketta seisu (#455) — see on nüüd salvestatud leht.
+    if (result.merged && result.page) {
+      return { page: { ...page, ...result.page }, merged: result.page, gitWarning };
+    }
+    return { page, merged: null, gitWarning };
   } catch (error) {
     console.error("Save Page Error:", error);
     throw error;
