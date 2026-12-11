@@ -186,6 +186,20 @@ async def _collections_unavailable_handler(_request, exc):
         "Collection settings are temporarily unreadable, try again shortly.")})
 
 
+# Autoriteetne konfiguratsioon loetamatu (D11-02): muudatust ei tehta (tühja
+# registri salvestus pühiks faili) → 503.
+from .git_ops import ConfigUnreadable as _ConfigUnreadable
+
+
+@app.exception_handler(_ConfigUnreadable)
+async def _config_unreadable_handler(_request, exc):
+    from .client_errors import record_server_error
+    await run_in_threadpool(record_server_error, "server:http", exc)
+    return _JSONResponse(status_code=503, content={"detail": (
+        "Seadistusfail ei ole hetkel loetav, muudatust ei salvestatud. / "
+        "The settings file is temporarily unreadable, the change was not saved.")})
+
+
 app.include_router(prosopography_router, prefix="/prosopography")
 app.include_router(notifications_router)
 app.include_router(upload_router)

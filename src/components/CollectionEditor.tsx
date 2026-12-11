@@ -102,6 +102,8 @@ const CollectionEditor: React.FC<CollectionEditorProps> = ({
   // --- Kustutamine ---
   const [deleteConfirming, setDeleteConfirming] = useState(false);
   const [deleteWorksCount, setDeleteWorksCount] = useState<number | null>(null);
+  // Teosed, mis kustutamisel avalikuks muutuksid (D11-07); `null` = teadmata.
+  const [becomesPublic, setBecomesPublic] = useState<{ id: string; title: string }[] | null>(null);
   const [deleteInput, setDeleteInput] = useState('');
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
@@ -184,11 +186,15 @@ const CollectionEditor: React.FC<CollectionEditorProps> = ({
     if (!valitud) return;
     setDeleteConfirming(true);
     setDeleteWorksCount(null);
+    setBecomesPublic(null);
     setDeleteInput('');
     setDeleteError(null);
     try {
       const data = await apiGet<any>(`${FILE_API_URL}/admin/collections/${valitud}/works-count`, { token: authToken, timeout: 10000 });
-      if (data?.status === 'success') setDeleteWorksCount(data.count);
+      if (data?.status === 'success') {
+        setDeleteWorksCount(data.count);
+        setBecomesPublic(data.becomes_public ?? null);
+      }
     } catch {
       // count jääb null — näitame confirm ilma arvuta
     }
@@ -199,7 +205,16 @@ const CollectionEditor: React.FC<CollectionEditorProps> = ({
     setDeleting(true);
     setDeleteError(null);
     try {
-      const data = await apiDelete<any>(`${FILE_API_URL}/admin/collections/${valitud}`, { token: authToken, timeout: 30000 });
+      // Kinnitatud avalikuks muutuvate teoste arv: server võrdleb luku all värske
+      // arvuga ega kustuta, kui see erineb (D11-07).
+      const confirm = becomesPublic ? `?confirm_public=${becomesPublic.length}` : '';
+      const data = await apiDelete<any>(`${FILE_API_URL}/admin/collections/${valitud}${confirm}`, { token: authToken, timeout: 30000 });
+      if (data?.code === 'becomes_public') {
+        // Loend muutus või polnud teada: näita värsket ja jäta kinnitus lahti.
+        setBecomesPublic(data.becomes_public ?? []);
+        setDeleteError(t('collections.deleteBecomesPublicChanged'));
+        return;
+      }
       if (data?.status === 'success') {
         await refreshCollections();
         vahetaValik('');
@@ -477,6 +492,19 @@ const CollectionEditor: React.FC<CollectionEditorProps> = ({
                 <p className="text-sm text-red-700">
                   {t('collections.deleteWorksWarning', { count: deleteWorksCount })}
                 </p>
+              )}
+              {becomesPublic && becomesPublic.length > 0 && (
+                <div className="text-sm text-amber-900 bg-amber-50 border border-amber-300 rounded p-3" role="alert">
+                  <p className="font-medium">{t('collections.deleteBecomesPublic', { count: becomesPublic.length })}</p>
+                  <ul className="list-disc ml-5 mt-1">
+                    {becomesPublic.slice(0, 10).map(w => (
+                      <li key={w.id}><a href={`/work/${w.id}`} target="_blank" rel="noreferrer" className="underline">{w.title}</a></li>
+                    ))}
+                  </ul>
+                  {becomesPublic.length > 10 && (
+                    <p className="mt-1">{t('collections.deleteBecomesPublicMore', { count: becomesPublic.length - 10 })}</p>
+                  )}
+                </div>
               )}
               <input
                 type="text"
