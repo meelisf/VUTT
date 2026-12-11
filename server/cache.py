@@ -5,13 +5,17 @@ Eraldatud file_server.py-st.
 import json
 import os
 import threading
+import logging
 import urllib.request
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from .config import BASE_DIR, COLLECTIONS_FILE, VOCABULARIES_FILE, ARCHIVES_FILE, MEILI_URL, MEILI_KEY, INDEX_NAME
 from .people_ops import load_people_data
 from .utils import get_label, get_id, get_primary_labels, get_labels_by_lang, pick_best_label
 from .meilisearch_ops import load_labels_store
+from .collections_file import CollectionsUnavailable, read_collections
+
+logger = logging.getLogger(__name__)
 
 # =========================================================
 # CACHE: Collections, Vocabularies ja Suggestions
@@ -32,28 +36,45 @@ SUGGESTIONS_CACHE_TTL = 300
 _suggestions_lock = threading.Lock()
 _suggestions_gen = 0
 
+# Viimane edukalt loetud kogude konfiguratsioon (#916). `invalidate_cache` seda EI
+# nulli: lugemisvea korral jätkatakse viimase teadaoleva seisuga, mitte tühjaga —
+# tühi konfiguratsioon teeks `collection_tree` järgi kõik kogud avalikuks.
+_collections_last_good = None
+# Vea korral proovitakse uuesti selle aja pärast, mitte alles TTL-i lõpus.
+COLLECTIONS_RETRY_SECONDS = 10
+
+
 def _load_cache_internal():
-    global _collections_cache, _vocabularies_cache, _cache_loaded_at
-    collections = {}
+    """Laeb kogud ja sõnavarad. Kogude lugemisviga ilma varasema seisuta VISKAB.
+
+    `CollectionsUnavailable` jõuab HTTP-s 503-na (`main.py`): ligipääsu, mida ei
+    saa kindlaks teha, ei anta.
+    """
+    global _collections_cache, _vocabularies_cache, _cache_loaded_at, _collections_last_good
     vocabularies = {}
-
-    if os.path.exists(COLLECTIONS_FILE):
-        try:
-            with open(COLLECTIONS_FILE, 'r', encoding='utf-8') as f:
-                collections = json.load(f)
-        except Exception as e:
-            print(f"Collections cache laadimine ebaõnnestus: {e}")
-
     if os.path.exists(VOCABULARIES_FILE):
         try:
             with open(VOCABULARIES_FILE, 'r', encoding='utf-8') as f:
                 vocabularies = json.load(f)
         except Exception as e:
-            print(f"Vocabularies cache laadimine ebaõnnestus: {e}")
+            logger.warning(f"Vocabularies cache laadimine ebaõnnestus: {e}")
+    _vocabularies_cache = vocabularies
+
+    now = datetime.now()
+    try:
+        collections = read_collections(COLLECTIONS_FILE)
+        _collections_last_good = collections
+        loaded_at = now
+    except CollectionsUnavailable as e:
+        if _collections_last_good is None:
+            logger.error(f"Kogude konfiguratsioon kättesaamatu, varasem seis puudub: {e}")
+            raise
+        logger.error(f"Kogude konfiguratsioon kättesaamatu, kasutan viimast loetud seisu: {e}")
+        collections = _collections_last_good
+        loaded_at = now - timedelta(seconds=max(0, CACHE_TTL_SECONDS - COLLECTIONS_RETRY_SECONDS))
 
     _collections_cache = collections
-    _vocabularies_cache = vocabularies
-    _cache_loaded_at = datetime.now()
+    _cache_loaded_at = loaded_at
 
 def _is_cache_stale():
     if _collections_cache is None or _cache_loaded_at is None:
@@ -67,7 +88,11 @@ def get_cached_collections():
 
 def get_cached_vocabularies():
     with _cache_lock:
-        if _is_cache_stale(): _load_cache_internal()
+        if _is_cache_stale():
+            try:
+                _load_cache_internal()
+            except CollectionsUnavailable:
+                pass  # sõnavarad on laetud; kogude viga ei puuduta neid
         return _vocabularies_cache
 
 def invalidate_cache():

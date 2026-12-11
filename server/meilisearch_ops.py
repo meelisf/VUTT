@@ -36,6 +36,7 @@ import threading
 from concurrent.futures import ThreadPoolExecutor
 import jwt  # PyJWT
 from datetime import datetime, timezone, timedelta
+from .collections_file import read_collections
 from .config import BASE_DIR, MEILI_URL, MEILI_KEY, INDEX_NAME, COLLECTIONS_FILE, PERSON_ALIASES_FILE as PEOPLE_FILE, LABELS_FILE, ARCHIVES_FILE, get_logger
 from .utils import (
     atomic_write_json,
@@ -48,7 +49,6 @@ logger = get_logger(__name__)
 
 # Meilisearch päringu timeout sekundites
 MEILI_TIMEOUT = 10
-from .collection_tree import collection_descendants, is_work_public_in
 from .meili_settings import (
     RUNTIME_REQUIRED_FILTERABLE, MAX_VALUES_PER_FACET, LETTERS_INDEX_NAME,
     LETTERS_SEARCHABLE_ATTRIBUTES, LETTERS_FILTERABLE_ATTRIBUTES, LETTERS_SORTABLE_ATTRIBUTES,
@@ -93,14 +93,13 @@ def load_labels_store():
 
 
 def load_collections():
-    """Laeb kollektsioonide hierarhia."""
-    if os.path.exists(COLLECTIONS_FILE):
-        try:
-            with open(COLLECTIONS_FILE, 'r', encoding='utf-8') as f:
-                return json.load(f)
-        except Exception:
-            pass
-    return {}
+    """Laeb kollektsioonide hierarhia. Lugemisviga → `CollectionsUnavailable` (#916).
+
+    Mitte `{}`: indekseerija arvutab sellest `is_public`-i ja tühi konfiguratsioon
+    kirjutaks piiratud teose Meilisse avalikuna. Viga katkestab sünki — indeksis
+    jääb vana (õige) nähtavus.
+    """
+    return read_collections(COLLECTIONS_FILE)
 
 
 def wait_for_task(task_uid, timeout=120):
@@ -311,28 +310,6 @@ def sync_letters(work_id, letter_docs):
     ids = ', '.join(_filter_value(d['id']) for d in letter_docs)
     return _meili_task('POST', f'/indexes/{LETTERS_INDEX_NAME}/documents/delete',
                        {'filter': f'work_id = {_filter_value(work_id)} AND NOT id IN [{ids}]'})
-
-
-def _update_letters_is_public(visibility_by_work):
-    """Kogu nähtavuse muutus kirjadesse: `{work_id: is_public}`.
-
-    Sihtmärk on INDEKSIS olevad kirjad (id-d küsitakse Meilist), mitte
-    _metadata.json praegused osad — kustutusvea tõttu alles jäänud vana kiri ei
-    tohi jääda avalikuks. PUT = osaline uuendus (POST asendaks terve dokumendi).
-    """
-    updates = []
-    for work_id, is_public in visibility_by_work.items():
-        res = _meili_request('POST', f'/indexes/{LETTERS_INDEX_NAME}/documents/fetch', {
-            'filter': f'work_id = {_filter_value(work_id)}',
-            'fields': ['id'],
-            'limit': 1000,
-        })
-        if res is None:
-            logger.error(f"Kirjade nähtavust ei saanud uuendada (work_id={work_id})")
-            continue
-        updates.extend({'id': d['id'], 'is_public': is_public} for d in res.get('results', []))
-    if updates and not _meili_task('PUT', f'/indexes/{LETTERS_INDEX_NAME}/documents', updates):
-        logger.error(f"Kirjade nähtavuse uuendus ebaõnnestus ({len(updates)} kirja)")
 
 
 def _ensure_letters_index():
@@ -585,6 +562,32 @@ def sync_work_to_meilisearch_and_wait(dir_name, timeout=90):
         return finished and _meili_last_ok.get(dir_name, False)
 
 
+def sync_works_and_wait(dir_names, timeout=None):
+    """Mitme teose sünk koondamise kaudu (ADR 0013); ootab kõigi lõppu.
+
+    Tagastab teosed, mille sünk EI lõppenud edukalt `timeout`-i jooksul. Kogu
+    nähtavuse jõustamine (`visibility_sync`, #918) kasutab seda: iga teos
+    ehitatakse kettalt uuesti (lehed + kirjad, Meili taskide tulemus
+    kontrollitud), eraldi `is_public` massuuendust ei ole.
+    Ei tohi kutsuda pooli seest — ootaks omaenda töölisi.
+    """
+    dir_names = list(dict.fromkeys(dir_names))
+    if timeout is None:
+        timeout = max(300, 2 * len(dir_names))
+    for d in dir_names:
+        sync_work_to_meilisearch_async(d)
+    deadline = time.monotonic() + timeout
+    failed = []
+    with _meili_sync_done:
+        for d in dir_names:
+            finished = _meili_sync_done.wait_for(
+                lambda: d not in _meili_active_syncs,
+                timeout=max(0.0, deadline - time.monotonic()))
+            if not (finished and _meili_last_ok.get(d, False)):
+                failed.append(d)
+    return failed
+
+
 def _reset_sync_state_for_tests():
     """Nullib coalescing-oleku ja loendurid. Ainult testide jaoks."""
     global _meili_sync_pending, _meili_sync_requested, _meili_sync_coalesced, _meili_sync_completed
@@ -620,67 +623,6 @@ def _ensure_filterable_attributes():
             logger.info("filterableAttributes uuendatud: lisati puuduvad atribuudid")
     except Exception as e:
         logger.warning(f"filterableAttributes uuendus ebaõnnestus: {e}")
-
-
-def update_collection_is_public_async(collection_id: str, is_public_flag: bool):
-    """Uuendab kollektsiooni JA tema järglaste teoste is_public välja Meilisearchi asünkroonselt.
-
-    Järglased on sees, sest alamkogu pärib vanema privaatsuse (#617). Väärtus
-    arvutatakse iga teose kohta uuesti (`is_public_flag` ei kehti teosele, millel
-    on ka mõni teine avalik kogu).
-    """
-    def _do_update():
-        if not os.path.isdir(BASE_DIR):
-            return
-        docs_to_update = []
-        all_cols = load_collections()
-        affected = collection_descendants(collection_id, all_cols)
-        for folder in os.listdir(BASE_DIR):
-            meta_path = os.path.join(BASE_DIR, folder, '_metadata.json')
-            if not os.path.exists(meta_path):
-                continue
-            try:
-                with open(meta_path, 'r', encoding='utf-8') as f:
-                    meta = json.load(f)
-                work_cols = meta.get('collections', [])
-                if not affected.intersection(work_cols):
-                    continue
-                # Teose nanoid on _metadata.json väljal `id` (mitte `work_id`), slugi
-                # varuvariant nagu meili_doc.build_work_documents-is — muidu ei leia
-                # uuendus ühtki lehedokumenti ja nähtavuse muutus jääb Meilisse jõudmata.
-                work_id = meta.get('id') or sanitize_id(folder)
-                new_is_public = is_work_public_in(work_cols, all_cols)
-                folder_path = os.path.join(BASE_DIR, folder)
-                images = sorted([
-                    f for f in os.listdir(folder_path)
-                    if f.lower().endswith(('.jpg', '.jpeg', '.png')) and not f.startswith('_thumb_')
-                ])
-                page_count = len(images) or 1
-                for page_num in range(1, page_count + 1):
-                    docs_to_update.append({"id": f"{work_id}-{page_num}", "work_id": work_id, "is_public": new_is_public})
-            except Exception:
-                continue
-
-        if not docs_to_update:
-            return
-
-        url = f"{MEILI_URL}/indexes/{INDEX_NAME}/documents"
-        # PUT = add-or-update (osaline). POST = add-or-replace ja pühiks dokumendist
-        # kõik peale saadetud kolme välja (tekst, pealkiri, collections_hierarchy).
-        req = urllib.request.Request(url, data=json.dumps(docs_to_update).encode(), method='PUT')
-        req.add_header('Authorization', f'Bearer {MEILI_KEY}')
-        req.add_header('Content-Type', 'application/json')
-        try:
-            with urllib.request.urlopen(req, timeout=30) as r:
-                result = json.loads(r.read())
-                logger.info(f"is_public massuuendus: task_uid={result.get('taskUid')}, {len(docs_to_update)} teost")
-        except Exception as e:
-            logger.error(f"is_public massuuendus ebaõnnestus: {e}")
-
-        # Kirjad (#526): sama nähtavus, sihtmärk indeksis olevad kirjad.
-        _update_letters_is_public({d['work_id']: d['is_public'] for d in docs_to_update})
-
-    _meilisearch_executor.submit(_do_update)
 
 
 MEILI_KEEPWARM_INTERVAL = 7200  # 2 tundi sekundites
@@ -735,7 +677,10 @@ def _warm_dashboard_searches():
     kontekstis või kasutaja sirvib kõiki teoseid.
     """
     warmups = [("all", None)]
-    collections = load_collections()
+    try:
+        collections = load_collections()
+    except Exception:
+        collections = {}  # soojendus ei otsusta ligipääsu üle
     if DEFAULT_DASHBOARD_COLLECTION and DEFAULT_DASHBOARD_COLLECTION in collections:
         warmups.insert(0, (DEFAULT_DASHBOARD_COLLECTION, DEFAULT_DASHBOARD_COLLECTION))
 

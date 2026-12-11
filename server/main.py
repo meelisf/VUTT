@@ -130,6 +130,9 @@ async def lifespan(app: FastAPI):
     threading.Thread(target=_keepwarm_loop, daemon=True).start()
     threading.Thread(target=_ensure_filterable_attributes, daemon=True).start()
     threading.Thread(target=_ensure_letters_index, daemon=True).start()  # kirjade indeks (#526)
+    # Kogu nähtavuse jõustamine, mis jäi enne restarti lõpetamata või ebaõnnestus (#918).
+    from .visibility_sync import resume_unfinished as resume_visibility_sync
+    threading.Thread(target=resume_visibility_sync, daemon=True, name="visibility-sync-resume").start()
     start_historical_regions_warm_loop()
     # Liikluse häire superadminile (#786); mõõtmine ise on vahevaras.
     from .traffic_monitor import start_background as start_traffic_monitor
@@ -167,6 +170,20 @@ async def _work_replacing_handler(_request, _exc):
     return _JSONResponse(status_code=409, content={"detail": (
         "Teose lehestik on asendamisel, proovi hetke pärast uuesti. / "
         "The work's pages are being replaced, try again shortly.")})
+
+
+# Kogude konfiguratsioon loetamatu (#916): ligipääsu ei saa kindlaks teha → 503,
+# mitte vaikne „kõik avalik". Kirje admini vealogisse, sest see vajab sekkumist.
+from .collections_file import CollectionsUnavailable as _CollectionsUnavailable
+
+
+@app.exception_handler(_CollectionsUnavailable)
+async def _collections_unavailable_handler(_request, exc):
+    from .client_errors import record_server_error
+    await run_in_threadpool(record_server_error, "server:http", exc)  # kirjutab faili (ADR 0002)
+    return _JSONResponse(status_code=503, content={"detail": (
+        "Kogude seadistus ei ole hetkel loetav, proovi hetke pärast uuesti. / "
+        "Collection settings are temporarily unreadable, try again shortly.")})
 
 
 app.include_router(prosopography_router, prefix="/prosopography")

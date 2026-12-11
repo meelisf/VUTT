@@ -105,7 +105,7 @@ Kaks eraldi kausta serveril, mõlemad Dockerisse mountitud. Teed tulevad `server
 | Kaust (host) | Docker | Sisu | Git |
 |---|---|---|---|
 | `~/VUTT/data/` | `/data` | Teosed + leheküljed; `data/config/` konfiguratsioon | jah (`data/` oma sisemine git) |
-| `~/VUTT/state/` | `/app/state` | Runtime: `users.json`, `sessions.json` (püsisessioonid, ADR 0081), tokenid, `reocr_log.json`, `ocr_run_reaps.json`, `client_errors.json`, `usage_stats.json` (kasutusstatistika, kirjutab HOSTI cron, ADR 0087), `user_settings/`, `notifications/`, MCP agendikood (`agent_handoff.sqlite3`) ja ettepanekud (`prosopo_enrichment_proposals.sqlite3`, `work_part_proposals.sqlite3`, `page_text_proposals.sqlite3`, `exemplar_proposals.sqlite3`) | ei |
+| `~/VUTT/state/` | `/app/state` | Runtime: `users.json`, `sessions.json` (püsisessioonid, ADR 0081), tokenid, `reocr_log.json`, `ocr_run_reaps.json`, `client_errors.json`, `visibility_sync.json` (kogu nähtavuse jõustumine, ADR 0093), `usage_stats.json` (kasutusstatistika, kirjutab HOSTI cron, ADR 0087), `user_settings/`, `notifications/`, MCP agendikood (`agent_handoff.sqlite3`) ja ettepanekud (`prosopo_enrichment_proposals.sqlite3`, `work_part_proposals.sqlite3`, `page_text_proposals.sqlite3`, `exemplar_proposals.sqlite3`) | ei |
 
 Teose kaustas on lisaks `_line_boxes.json` (reakastid, gitis, ADR 0092).
 
@@ -248,6 +248,9 @@ kontrolli. Õigusotsust EI tehta `work_collections_index.json` põhjal — see o
 read-model (ADR 0007); autoriteet on `_metadata.json`.
 Kogu nähtavus pärib (ADR 0069): privaatse kogu alamkogu on privaatne, arvutus AINULT
 `server/collection_tree.py` (frontendis `isCollectionRestricted`) — ära loe `visibility`-t otse.
+`collections.json`-i lugemisviga EI OLE tühi konfiguratsioon (ADR 0093): lugeja on
+`collections_file.read_collections` / `get_cached_collections`, `except: return {}` teeks kõik avalikuks.
+Nähtavuse muutus jõustub otsingus AINULT `visibility_sync` kaudu (tavaline teosesünk, olek `state/`-is).
 Kutsuja õigused tulevad **sessioonist** (ADR 0046): `get_user` ja `optional_user`
 annavad sama kasutaja, tokenit loeb AINULT `deps.py`. Seepärast PEAB iga
 `allowed_collections`/`edit_collections` kirjutus kutsuma `delete_user_sessions`-it

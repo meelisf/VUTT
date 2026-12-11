@@ -51,11 +51,10 @@ from server.meili_doc import build_work_documents, build_letter_documents, get_c
 
 
 def load_collections():
-    """Laeb kollektsioonide hierarhia."""
-    if os.path.exists(COLLECTIONS_FILE):
-        with open(COLLECTIONS_FILE, 'r', encoding='utf-8') as f:
-            return json.load(f)
-    return {}
+    """Laeb kollektsioonide hierarhia. Puuduv/loetamatu fail katkestab (#916):
+    tühja konfiguratsiooniga täisreindeks kirjutaks kõik teosed avalikuks."""
+    from server.collections_file import read_collections
+    return read_collections(COLLECTIONS_FILE)
 
 
 def load_people_aliases():
