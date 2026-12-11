@@ -1,4 +1,5 @@
 """MCP → ootel ettepanek → isikuvormi kinnitamis-API terviklik töövoog."""
+import server.git_ops as git_ops
 import json
 from pathlib import Path
 
@@ -120,7 +121,7 @@ async def test_mcp_ettepanekust_toimetaja_kinnitamiseni(
         with open(path, "w", encoding="utf-8") as handle:
             json.dump(data, handle)
         return {"success": True}
-    monkeypatch.setattr(registries, "save_config_with_git", write)
+    monkeypatch.setattr(git_ops, "save_config_with_git", write)
 
     fresh = json.loads((await mcp.call_tool("get_person_enrichment_context",
                                             {"person_id": card["id"]})).content[0].text)["updated_at"]

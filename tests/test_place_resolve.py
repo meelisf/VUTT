@@ -5,6 +5,7 @@ registrikoht annab `parent_key`, grupi ankur ainult `group`. Nimevaste
 Q-koodita kirjega ja grupita koht EI lähe registrisse, vaid ülevaatusse.
 Päritolu täidetakse ainult sünnikohast ja ainult tühjana.
 """
+import server.git_ops as git_ops
 import json
 
 import pytest
@@ -62,7 +63,6 @@ def register(tmp_path, monkeypatch):
     groups_file.write_text(json.dumps(GROUPS), encoding="utf-8")
     monkeypatch.setattr(po, "PLACES_FILE", str(places_file))
     monkeypatch.setattr(po, "ORIGIN_GROUPS_FILE", str(groups_file))
-    monkeypatch.setattr(pr, "PLACES_FILE", str(places_file))
     commits = []
 
     def fake_git(path, data, username, message=None, indent=2):
@@ -70,7 +70,7 @@ def register(tmp_path, monkeypatch):
             json.dump(data, f, ensure_ascii=False)
         commits.append(message)
 
-    monkeypatch.setattr(pr, "save_config_with_git", fake_git)
+    monkeypatch.setattr(git_ops, "save_config_with_git", fake_git)
     calls = []
 
     def fetch(q):

@@ -14,7 +14,7 @@ from typing import Optional
 
 from ..config import PLACES_FILE, ORIGIN_GROUPS_FILE, PROSOPOGRAPHY_DIR, get_logger
 from ..utils import atomic_write_json
-from ..git_ops import save_config_with_git
+from ..git_ops import mutate_config
 from ..git_ops import save_with_git
 from .locks import merge_operation_lock, person_lock
 from .enrichment import _wd_best_values, _wd_item_ids
@@ -37,9 +37,24 @@ _groups_cache: Optional[dict] = None
 _groups_cache_time: float = 0.0
 _CACHE_TTL = 300.0  # 5 min
 _cache_lock = threading.Lock()
-# places.json loe-muuda-kirjuta: admini `put_place` ja taustatöö automaatne
-# kohalisamine (#427, `place_resolve`) ei tohi teineteise muudatust üle kirjutada.
-places_write_lock = threading.RLock()
+# places.json / origin_groups.json loe-muuda-kirjuta käib AINULT `_mutate_places` /
+# `_mutate_groups` kaudu (`git_ops.mutate_config`, D11-02): faili lukk, VÄRSKE
+# koopia (mitte vahemälu objekt — ebaõnnestunud salvestus ei jää vahemällu),
+# pärast salvestust vahemälu uuesti.
+
+
+def _mutate_places(fn, username: str, message):
+    try:
+        return mutate_config(PLACES_FILE, fn, username, message, missing_ok=True)
+    finally:
+        _load_places_cache(force_reload=True)
+
+
+def _mutate_groups(fn, username: str, message):
+    try:
+        return mutate_config(ORIGIN_GROUPS_FILE, fn, username, message, missing_ok=True)
+    finally:
+        _load_origin_groups(force_reload=True)
 
 
 def _load_places_cache(force_reload: bool = False) -> dict:
@@ -345,46 +360,43 @@ def put_group(key: str, data: dict, username: str = "Automaatne") -> dict:
     """Lisab või uuendab gruppi origin_groups.json-s."""
     if not key or not key.strip():
         raise ValueError("Grupi võti on kohustuslik")
-    groups = _load_origin_groups(force_reload=True)
-    parent = data.get("parent") or None
-    if parent and parent not in groups:
-        raise ValueError(f"Parent grupp ei leitud: {parent!r}")
-    if parent == key:
-        raise ValueError("Grupp ei saa olla oma parent")
-    entry = dict(groups.get(key, {}))
-    if "labels" in data:
-        entry["labels"] = data["labels"]
-    if "sort_order" in data:
-        entry["sort_order"] = int(data["sort_order"])
-    entry["parent"] = parent
-    groups[key] = entry
-    save_config_with_git(ORIGIN_GROUPS_FILE, groups, username,
-                         message=f"Päritolugrupp: uuenda {key}")
-    _load_origin_groups(force_reload=True)
+    def _put(groups):
+        parent = data.get("parent") or None
+        if parent and parent not in groups:
+            raise ValueError(f"Parent grupp ei leitud: {parent!r}")
+        if parent == key:
+            raise ValueError("Grupp ei saa olla oma parent")
+        entry = dict(groups.get(key, {}))
+        if "labels" in data:
+            entry["labels"] = data["labels"]
+        if "sort_order" in data:
+            entry["sort_order"] = int(data["sort_order"])
+        entry["parent"] = parent
+        groups[key] = entry
+        return entry
+    entry = _mutate_groups(_put, username, f"Päritolugrupp: uuenda {key}")
     return {"key": key, "entry": entry}
 
 
 def delete_group(key: str, username: str = "Automaatne") -> None:
     """Kustutab grupi origin_groups.json-st. Blokeerib kui kasutusel."""
-    groups = _load_origin_groups(force_reload=True)
-    if key not in groups:
-        raise ValueError(f"Grupp ei leitud: {key!r}")
-    places = _load_places_cache(force_reload=True)
-    used_by_places = [k for k, e in places.items() if e.get("group") == key]
-    if used_by_places:
-        raise ValueError(
-            f"Ei saa kustutada: gruppi kasutab {len(used_by_places)} koht(a): "
-            + ", ".join(used_by_places[:5])
-        )
-    child_groups = [k for k, e in groups.items() if e.get("parent") == key]
-    if child_groups:
-        raise ValueError(
-            f"Ei saa kustutada: grupil on alamgrupid: {', '.join(child_groups)}"
-        )
-    del groups[key]
-    save_config_with_git(ORIGIN_GROUPS_FILE, groups, username,
-                         message=f"Päritolugrupp: kustuta {key}")
-    _load_origin_groups(force_reload=True)
+    def _delete(groups):
+        if key not in groups:
+            raise ValueError(f"Grupp ei leitud: {key!r}")
+        places = _load_places_cache(force_reload=True)
+        used_by_places = [k for k, e in places.items() if e.get("group") == key]
+        if used_by_places:
+            raise ValueError(
+                f"Ei saa kustutada: gruppi kasutab {len(used_by_places)} koht(a): "
+                + ", ".join(used_by_places[:5])
+            )
+        child_groups = [k for k, e in groups.items() if e.get("parent") == key]
+        if child_groups:
+            raise ValueError(
+                f"Ei saa kustutada: grupil on alamgrupid: {', '.join(child_groups)}"
+            )
+        del groups[key]
+    _mutate_groups(_delete, username, f"Päritolugrupp: kustuta {key}")
 
 
 AUTO_PARENT_MAP = {
@@ -404,21 +416,22 @@ AUTO_PARENT_MAP = {
 
 def auto_assign_group_parents(username: str = "Automaatne") -> dict:
     """Rakendab AUTO_PARENT_MAP automaatselt teadaolevatele alamgruppidele."""
-    groups = _load_origin_groups(force_reload=True)
     assigned = 0
     skipped = []
-    for child_key, parent_key in AUTO_PARENT_MAP.items():
-        if child_key not in groups:
-            skipped.append(child_key)
-            continue
-        if parent_key not in groups:
-            skipped.append(f"{child_key}->{parent_key}(missing)")
-            continue
-        groups[child_key]["parent"] = parent_key
-        assigned += 1
-    save_config_with_git(ORIGIN_GROUPS_FILE, groups, username,
-                         message=f"Päritolugrupid: automaatne parent {assigned} grupile")
-    _load_origin_groups(force_reload=True)
+
+    def _assign(groups):
+        nonlocal assigned
+        for child_key, parent_key in AUTO_PARENT_MAP.items():
+            if child_key not in groups:
+                skipped.append(child_key)
+                continue
+            if parent_key not in groups:
+                skipped.append(f"{child_key}->{parent_key}(missing)")
+                continue
+            groups[child_key]["parent"] = parent_key
+            assigned += 1
+    _mutate_groups(_assign, username,
+                   lambda _g: f"Päritolugrupid: automaatne parent {assigned} grupile")
     logger.info("auto_assign_group_parents: %d uuendatud, %d vahele jäetud", assigned, len(skipped))
     return {"assigned": assigned, "skipped": skipped}
 
@@ -445,8 +458,7 @@ def put_place(key: str, data: dict, username: str = "Automaatne") -> dict:
             if not (-90 <= float(lat) <= 90 and -180 <= float(lon) <= 180):
                 raise ValueError("coordinates väärtused on väljaspool lubatud vahemikku")
 
-    with places_write_lock:
-        places = _load_places_cache(force_reload=True)
+    def _put(places):
         if data.get("_create_only") and key in places:
             raise ValueError(f"Koht on juba registris: {key}")
         qid = data.get("id")
@@ -461,10 +473,8 @@ def put_place(key: str, data: dict, username: str = "Automaatne") -> dict:
             if field in data:
                 entry[field] = data[field]
         places[key] = entry
-        save_config_with_git(PLACES_FILE, places, username,
-                             message=f"Koht: uuenda {key}")
-        _load_places_cache(force_reload=True)
-    return entry
+        return entry
+    return _mutate_places(_put, username, f"Koht: uuenda {key}")
 
 
 # ── Wikidata rikastamine ───────────────────────────────────────────────────
@@ -647,22 +657,21 @@ def refresh_all_place_labels(username: str = "Automaatne") -> int:
         result = fetch_place_wikidata(qid)
         if result and result.get("labels"):
             fetched[key] = (qid, result["labels"])
-    with places_write_lock:
-        places = _load_places_cache(force_reload=True)
-        updated = 0
+    updated = 0
+
+    def _refresh(places):
+        nonlocal updated
         for key, (qid, labels) in fetched.items():
             entry = places.get(key)
             if entry is not None and entry.get("id") == qid:
                 places[key] = {**entry, "labels": labels}
                 updated += 1
-        if updated:
-            save_config_with_git(PLACES_FILE, places, username,
-                                 message=f"Kohad: {updated} labelit Wikidatast")
-            _load_places_cache(force_reload=True)
+    # Muutusteta (samad sildid) ei commiti.
+    _mutate_places(_refresh, username, lambda _p: f"Kohad: {updated} labelit Wikidatast")
     return updated
 
 
-def _merge_places_locked(source_key: str, target_key: str, username: str) -> dict:
+def _merge_places_locked(places: dict, source_key: str, target_key: str, username: str) -> dict:
     """
     Ühendab source_key sihtkoha target_key alla.
     1. Uuendab kõik isikud kelle origin.place == source_key → target_key.
@@ -672,8 +681,6 @@ def _merge_places_locked(source_key: str, target_key: str, username: str) -> dic
     """
     if source_key == target_key:
         raise ValueError("Ei saa kohta iseendaga ühendada")
-
-    places = _load_places_cache(force_reload=True)
 
     if source_key not in places:
         raise ValueError(f"Source koht ei leitud: {source_key!r}")
@@ -732,12 +739,8 @@ def _merge_places_locked(source_key: str, target_key: str, username: str) -> dic
     target["historical_names"] = hist
     places[target_key] = target
 
-    # 3. Kustuta source
+    # 3. Kustuta source (salvestus: `merge_places` → `_mutate_places`)
     del places[source_key]
-
-    save_config_with_git(PLACES_FILE, places, username,
-                         message=f"Kohad: liida {source_key} → {target_key}")
-    _load_places_cache(force_reload=True)
 
     logger.info("merge_places: %s → %s, %d isikut ümber suunatud", source_key, target_key, redirected)
     return {"redirected": redirected, "target_key": target_key}
@@ -745,8 +748,10 @@ def _merge_places_locked(source_key: str, target_key: str, username: str) -> dic
 
 def merge_places(source_key: str, target_key: str, username: str = "system") -> dict:
     """Serialiseerib kohaliitmise teiste isiku- ja kohaliitmiste suhtes."""
-    with merge_operation_lock, places_write_lock:
-        return _merge_places_locked(source_key, target_key, username)
+    with merge_operation_lock:
+        return _mutate_places(
+            lambda places: _merge_places_locked(places, source_key, target_key, username),
+            username, f"Kohad: liida {source_key} → {target_key}")
 
 
 def delete_place(key: str, username: str = "Automaatne") -> None:
@@ -754,9 +759,7 @@ def delete_place(key: str, username: str = "Automaatne") -> None:
     Kustutab koha places.json-st.
     Blokeerib kui kohale on seotud alamkohti või isikuid.
     """
-    with places_write_lock:
-        places = _load_places_cache(force_reload=True)
-
+    def _delete(places):
         if key not in places:
             raise ValueError(f"Koht ei leitud: {key!r}")
 
@@ -787,8 +790,6 @@ def delete_place(key: str, username: str = "Automaatne") -> None:
             )
 
         del places[key]
-        save_config_with_git(PLACES_FILE, places, username,
-                             message=f"Koht: kustuta {key}")
-        _load_places_cache(force_reload=True)
+    _mutate_places(_delete, username, f"Koht: kustuta {key}")
 
     logger.info("delete_place: %s kustutatud", key)

@@ -87,6 +87,12 @@ luku all. Loetamatu fail → `ConfigUnreadable` (HTTP 503), mitte tühi register
 tühja registri salvestus pühiks faili. Kasutusel: kogude loomine/muutmine/kustutamine
 ja arhiivide kolm kirjutusteed. Kogu kustutus uuendab teoseid luku all
 `bulk_update_works(all_or_nothing=True)` kaudu (üks commit) ja nõuab avalikuks
-muutuvate teoste arvu kinnitust (`confirm_public`, D11-07). Kohad, päritolugrupid ja
-registrid kasutavad veel oma lukke (`places_write_lock`, `registries._LOCK`);
-üleviimine `mutate_config`-ile on järgmine samm.
+muutuvate teoste arvu kinnitust (`confirm_public`, D11-07). Täiendus 2026-12-12 (#922): ka kohad
+(`places_ops._mutate_places`, sh `place_resolve` automaatlisamine ja kohaliitmine),
+päritolugrupid (`_mutate_groups` — varem lukuta) ning ameti-/asutuseregister
+(`registries._mutate`) käivad sama tee kaudu; eraldi lukud `places_write_lock` ja
+`registries._LOCK` on eemaldatud. Lukk on faili kaupa `RLock`. Muudetakse VÄRSKET
+koopiat, mitte vahemälu objekti — ebaõnnestunud salvestus ei jää vahemällu.
+Muutusteta tulemus ei kirjuta ega commiti. Lukkude järjekord kohaliitmisel:
+`merge_operation_lock` → faili lukk → `person_lock` → git. Töökollektsioonid
+(`work_sets/`) jäävad oma `revision`-luku peale (ADR 0042).

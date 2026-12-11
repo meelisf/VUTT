@@ -107,12 +107,15 @@ def test_upstream_error_is_http_429_with_retry_after(monkeypatch):
     assert error.value.headers['Retry-After'] == '12'
 
 
-def test_cannot_create_duplicate_qid_or_overwrite_name_collision(monkeypatch):
-    places = {'Tonder': {'id': 'Q3223979', 'labels': {'en': 'Tønder'}}}
-    monkeypatch.setattr(po, '_load_places_cache', lambda **kwargs: places)
-    monkeypatch.setattr(po, 'save_config_with_git', lambda *args, **kwargs: pytest.fail('Must not write'))
+def test_cannot_create_duplicate_qid_or_overwrite_name_collision(monkeypatch, tmp_path):
+    import json
+    import server.git_ops as git_ops
+    places_file = tmp_path / 'places.json'
+    places_file.write_text(json.dumps({'Tonder': {'id': 'Q3223979', 'labels': {'en': 'Tønder'}}}))
+    monkeypatch.setattr(po, 'PLACES_FILE', str(places_file))
+    monkeypatch.setattr(git_ops, 'save_config_with_git', lambda *args, **kwargs: pytest.fail('Must not write'))
     with pytest.raises(ValueError, match='juba registris'):
         po.put_place('Tønder', {'id': 'Q3223979', '_create_only': True})
     with pytest.raises(ValueError, match='juba registris'):
         po.put_place('Tonder', {'id': 'Q123', '_create_only': True})
-    assert places['Tonder']['id'] == 'Q3223979'
+    assert json.loads(places_file.read_text())['Tonder']['id'] == 'Q3223979'
