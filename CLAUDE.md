@@ -594,7 +594,10 @@ ehk teadlikult päise all. `z-50` EI OLE piisav.
 
 **Frontend, muu** — number-sisenditel `type="text" + inputMode="numeric"` (mitte `type="number"`,
 tühjendamine katki). Salvestamata muudatuste jaoks on ÜKS dialoog (`UnsavedChangesDialog` +
-`useUnsavedChangesGuard`) — ära lisa uut confirm-varianti. Muu tagasiside käib AINULT
+`useUnsavedChangesGuard`) — ära lisa uut confirm-varianti.
+Redaktori salvestamata oleku otsustab AINULT redaktor (`useEditorSave.runSaveDetailed`:
+redaktori tekst vs saadetud tekst mõlemas vastuseharus); Workspace ei nulli seda ise. Lahkumine
+käib `handleSaveWithDrafts` kaudu (`true` = salvestatud JA midagi ei jäänud üle, D11-04). Muu tagasiside käib AINULT
 `FeedbackContext`-i kaudu: kinnitus `useConfirm()` (`await askConfirm(…)`), teade `useNotify()`
 (viga / `'warning'` nt `git_committed === false` / `'success'`); natiivset `alert`/`confirm`
 EI kasutata (valvur `noNativeDialogsGuard.test.ts`, #672). Kerib AKEN, mitte konteiner (v.a

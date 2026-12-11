@@ -91,17 +91,21 @@ export function useEditorSave({
   ), [t]);
 
   /**
-   * Tagastab `true` AINULT siis, kui salvestus õnnestus ja `savedState`/`isDirty`
-   * on uuendatud. Salvestamata muudatuste dialoog sõltub sellest: `false` korral
-   * ei tohi navigeerida, muidu kaob tekst (vt UnsavedChangesDialog).
+   * Salvestuse tulemus kahe küsimusena (D11-04):
+   * - `saved` — server võttis salvestuse vastu ja `savedState` on uuendatud;
+   * - `clean` — lisaks ei jäänud redaktorisse midagi salvestamata (keegi ei
+   *   trükkinud vastuse ootamise ajal edasi). AINULT siis tohib lehelt lahkuda.
+   * Teksti „puhtuse" otsustab ÜKS võrdlus mõlemas vastuseharus: redaktori tekst
+   * vastuse saabumisel vs saadetud tekst. Workspace seda ise ei nulli.
    */
-  const runSave = useCallback(async (
+  const runSaveDetailed = useCallback(async (
     updatedPage: Page,
     nextSaved: Omit<EditorSavedState, 'text'>,
     afterSave?: () => void,
     baseOverride?: PageFields,
-  ): Promise<boolean> => {
-    if (isSavingRef.current) return false;
+  ): Promise<{ saved: boolean; clean: boolean }> => {
+    const NOT_SAVED = { saved: false, clean: false };
+    if (isSavingRef.current) return NOT_SAVED;
     isSavingRef.current = true;
     setIsSaving(true);
     const base = baseOverride ?? baseFromSavedState(savedStateRef.current);
@@ -110,6 +114,10 @@ export function useEditorSave({
       afterSave?.();
       // Lehe kirjastiil arvutatakse salvestamisel uuesti (ADR 0077, 2a).
       viewRef.current?.dispatch({ effects: recomputeScriptMode.of(null) });
+      const saadetud = updatedPage.text_content;
+      const editorText = viewRef.current ? viewRef.current.state.doc.toString() : saadetud;
+      // Vastuse ootamise ajal trükitu jääb salvestamata tööks — mõlemas harus.
+      const clean = editorText === saadetud;
       if (merged) {
         // Server liitis vahepealse ketta seisu (#455): see ON nüüd salvestatud
         // seis. Tekst pannakse redaktorisse SIIN — Workspace `page` kaudu see
@@ -119,8 +127,6 @@ export function useEditorSave({
         // peale: muidu kaoks kas tema trükitu või järgmine Ctrl+S kirjutaks
         // teise toimetaja read üle.
         const view = viewRef.current;
-        const saadetud = updatedPage.text_content;
-        const editorText = view ? view.state.doc.toString() : saadetud;
         if (view && merged.text_content !== saadetud) {
           const serveri = ChangeSet.of(minimalTextChange(saadetud, merged.text_content), saadetud.length);
           const vahepeal = ChangeSet.of(minimalTextChange(saadetud, editorText), saadetud.length);
@@ -136,27 +142,30 @@ export function useEditorSave({
           page_tags: merged.page_tags,
           text_annotations: merged.text_annotations,
         });
-        setIsDirty(editorText !== saadetud);
-        return true;
       } else {
-        setSavedState({ ...nextSaved, text: updatedPage.text_content });
+        setSavedState({ ...nextSaved, text: saadetud });
       }
-      setIsDirty(false);
-      return true;
+      setIsDirty(!clean);
+      return { saved: true, clean };
     } catch (e: any) {
       if (e instanceof PageConflictError) {
         // Midagi ei salvestatud; kasutaja otsustab dialoogis.
         setPageConflict({ error: e, updatedPage, savedState: { ...nextSaved, text: updatedPage.text_content }, afterSave, base });
-        return false;
+        return NOT_SAVED;
       }
       console.error('Save error:', e);
       setSaveError(formatSaveError(e));
-      return false;
+      return NOT_SAVED;
     } finally {
       isSavingRef.current = false;
       setIsSaving(false);
     }
   }, [formatSaveError, onSave, setComments, setIsDirty, setIsSaving, setPageTags, setSaveError, setSavedState, setTextAnnotations, viewRef]);
+
+  /** Kas salvestus õnnestus (kohapeal jätkamiseks: Ctrl+S, annotatsioonid, konflikt). */
+  const runSave = useCallback(async (...args: Parameters<typeof runSaveDetailed>): Promise<boolean> => (
+    (await runSaveDetailed(...args)).saved
+  ), [runSaveDetailed]);
 
   /** „Salvesta minu versioon": konfliktis üksustes võidab minu seis, teiste muudatused mujal jäävad. */
   const resolveConflictKeepMine = useCallback(async (): Promise<boolean> => {
@@ -241,19 +250,22 @@ export function useEditorSave({
     return runSave(updatedPage, { status, comments, page_tags, text_annotations: textAnnotations });
   }, [comments, makePage, page_tags, runSave, status, textAnnotations]);
 
-  // Salvestus "Salvesta ja jätka" jaoks: enne salvestust liidab kommentaari-mustandi
-  // kommentaaride hulka, et see ei läheks kaduma.
+  // Salvestus LAHKUMISEKS („Salvesta ja jätka", ettepaneku järgmine leht): enne
+  // salvestust liidab kommentaari-mustandi kommentaaride hulka, et see ei läheks
+  // kaduma. `true` AINULT siis, kui salvestus õnnestus JA midagi ei jäänud
+  // salvestamata (D11-04) — muidu kaoks vastuse ootamise ajal trükitu lahkumisel.
   const handleSaveWithDrafts = useCallback(async (): Promise<boolean> => {
     if (isSavingRef.current) return false;
     const flushed = commentFlushRef.current?.() ?? null;
     const effectiveComments = flushed ?? comments;
     const updatedPage = makePage(effectiveComments, textAnnotations);
-    return runSave(
+    const { saved, clean } = await runSaveDetailed(
       updatedPage,
       { status, comments: effectiveComments, page_tags, text_annotations: textAnnotations },
       flushed ? () => setComments(flushed) : undefined,
     );
-  }, [commentFlushRef, comments, makePage, page_tags, runSave, setComments, status, textAnnotations]);
+    return saved && clean;
+  }, [commentFlushRef, comments, makePage, page_tags, runSaveDetailed, setComments, status, textAnnotations]);
 
   // Annotatsioonide kohene salvestus (möödub state async viivitusest)
   const handleSaveAnnotations = useCallback(async (updatedComments: Annotation[]) => {

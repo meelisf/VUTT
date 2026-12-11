@@ -63,3 +63,20 @@ describe('/save saadab lehe põlvkonna', () => {
     expect(sentBody().content_generation).toBeNull();
   });
 });
+
+// D11-08 (#921): salvestuse tulemus ei kaota kasutajale olulist infot.
+describe('/save tulemus', () => {
+  it('puuduv failitee: viga, mitte vaikne edu ilma päringuta', async () => {
+    await expect(savePage({ ...page, original_path: undefined } as unknown as Page)).rejects.toThrow();
+    await expect(savePage({ ...page, image_url: '' } as unknown as Page)).rejects.toThrow();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+  it('git-hoiatus jõuab kutsujale', async () => {
+    const body = { status: 'success', warning: 'Git commit ebaõnnestus.' };
+    fetchMock.mockResolvedValue({ ok: true, json: async () => body, text: async () => JSON.stringify(body) });
+    expect((await savePage(page)).gitWarning).toBe(true);
+  });
+  it('hoiatuseta salvestus', async () => {
+    expect((await savePage(page)).gitWarning).toBe(false);
+  });
+});

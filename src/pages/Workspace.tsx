@@ -16,6 +16,7 @@ import TextEditor from '../components/TextEditor';
 import UnsavedChangesDialog from '../components/UnsavedChangesDialog';
 import LanguageSwitcher from '../components/LanguageSwitcher';
 import { useUser } from '../contexts/UserContext';
+import { useNotify } from '../contexts/FeedbackContext';
 import { imageFileFromUrl } from '../components/lineFollow/useLineBoxes';
 import { useImageToken, withImageToken } from '../contexts/ImageTokenContext';
 import { getWorkImageEpoch, withWorkImageEpoch } from '../utils/workImageEpoch';
@@ -39,6 +40,7 @@ import { buildManageLink } from '../utils/manageDeeplink';
 
 const Workspace: React.FC = () => {
   const { t } = useTranslation(['workspace', 'common', 'auth']);
+  const notify = useNotify();
   const { user, authToken, logout, sessionExpired, clearSessionExpired, isLoading: authInitializing } = useUser();
   const isAdmin = isAtLeast(user?.role, 'admin');
   const { collections, selection, setSelectedCollection } = useCollection();
@@ -342,12 +344,15 @@ const Workspace: React.FC = () => {
     // on viimati laaditud/salvestatud `page.status` (#455).
     const baseWithStatus = { ...base, status: page?.status ?? base.status };
     try {
-      const { page: savedPage, merged } = await savePage(
+      const { page: savedPage, merged, gitWarning } = await savePage(
         pageWithStatus, t('history.action.saved_changes'), user.name, authToken, baseWithStatus, proposal,
       );
       setPage(savedPage);
       setCurrentStatus(savedPage.status);
-      setEditorChanges(false);
+      // Salvestamata oleku otsustab AINULT redaktor (`onUnsavedChanges`, D11-04):
+      // siin nullimine kustutaks hoiatuse ka siis, kui salvestuse ajal trükiti edasi.
+      // Sisu on kettal, ajalookirje puudub — nagu metaandmete salvestusel (D11-08).
+      if (gitWarning) notify(t('common:error.gitCommitFailed'), 'warning');
       return { merged };
     } catch (e: any) {
       if (e.message === 'AUTH_EXPIRED' || e.status === 401) {
