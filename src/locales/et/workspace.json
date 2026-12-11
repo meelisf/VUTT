@@ -499,7 +499,20 @@
         "loadError": "Kastide laadimine ebaõnnestus.",
         "incomplete": "Mittetäielik: kõigile ridadele pole kasti, „Sobib\" pole lubatud.",
         "conflict": "Kirje muutus vahepeal; laadisin uuesti, vaata üle ja otsusta uuesti.",
-        "error": "Ülevaatuse salvestamine ebaõnnestus."
+        "error": "Ülevaatuse salvestamine ebaõnnestus.",
+        "noBox": "kast puudub",
+        "resetRow": "Taasta tuvastatud kast",
+        "prev": "Eelmine",
+        "next": "Järgmine",
+        "trial": {
+          "summary_one": "Mõõdetud {{count}} leht, keskmine {{avg}} s",
+          "summary_other": "Mõõdetud {{count}} lehte, keskmine {{avg}} s",
+          "copy": "Kopeeri tulemused",
+          "clear": "Tühjenda",
+          "copied": "Mõõtmistulemused kopeeritud.",
+          "copyError": "Kopeerimine ebaõnnestus.",
+          "edited": "Kohendatud — katseversioon ei salvesta kaste, Sobib läheb ainult kohalikku logisse"
+        }
       },
       "openReview": "Vaata üle"
     }

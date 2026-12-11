@@ -499,7 +499,20 @@
         "loadError": "Failed to load boxes.",
         "incomplete": "Incomplete: not every row has a box, \"Fits\" is not allowed.",
         "conflict": "The entry changed meanwhile; reloaded, review and decide again.",
-        "error": "Failed to save the review."
+        "error": "Failed to save the review.",
+        "noBox": "no box",
+        "resetRow": "Restore detected box",
+        "prev": "Previous",
+        "next": "Next",
+        "trial": {
+          "summary_one": "Measured {{count}} page, average {{avg}} s",
+          "summary_other": "Measured {{count}} pages, average {{avg}} s",
+          "copy": "Copy results",
+          "clear": "Clear",
+          "copied": "Measurements copied.",
+          "copyError": "Copying failed.",
+          "edited": "Adjusted — the trial version does not save boxes, OK goes to the local log only"
+        }
       },
       "openReview": "Review"
     }

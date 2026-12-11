@@ -30,6 +30,7 @@ const renderModal = (onReviewed = vi.fn()) => render(
     onClose={vi.fn()} onReviewed={onReviewed} />);
 
 beforeEach(() => {
+  localStorage.clear();
   vi.mocked(sha256OfUrl).mockResolvedValue('h1');
   vi.mocked(getPageLineBoxes).mockResolvedValue(entry() as never);
   vi.mocked(reviewLineBoxes).mockResolvedValue({ status: 'ok', review: { state: 'ok' } });
@@ -135,5 +136,46 @@ describe('LineBoxReviewModal', () => {
     renderModal();
     await screen.findByText('manage.lineBoxes.review.changed');
     expect((screen.getByTestId('review-ok') as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('tekstipaanil on read; klõps real valib kasti', async () => {
+    renderModal();
+    await waitFor(() => expect(screen.getAllByTestId('line-text-row')).toHaveLength(2));
+    fireEvent.click(screen.getAllByTestId('line-text-row')[1]);
+    const rects = screen.getAllByTestId('line-box-rect');
+    expect(rects[1].getAttribute('data-selected')).toBe('true');
+    expect(rects[0].getAttribute('data-selected')).toBeNull();
+    expect(screen.getByTestId('handle-tl')).toBeTruthy();
+    expect(screen.getByTestId('handle-br')).toBeTruthy();
+  });
+
+  it('kohendatud leht + Sobib → serverisse ei saadeta, logisse läheb uus kast', async () => {
+    const onReviewed = vi.fn();
+    renderModal(onReviewed);
+    await waitFor(() => expect(screen.getAllByTestId('line-text-row')).toHaveLength(2));
+    fireEvent.keyDown(window, { key: 'ArrowDown' });   // rida 0
+    // jsdom: pildikast 0×0 → lohistus ei saa koordinaate; anname mõõdud
+    const imgBox = screen.getByAltText('a.jpg').parentElement!;
+    imgBox.getBoundingClientRect = () => ({ left: 0, top: 0, width: 100, height: 100 } as DOMRect);
+    fireEvent.pointerDown(screen.getByTestId('handle-br'));
+    fireEvent.pointerMove(window, { clientX: 95, clientY: 25 });
+    fireEvent.pointerUp(window);
+    fireEvent.keyDown(window, { key: '1' });
+    await waitFor(() => expect(screen.getByTestId('trial-summary').textContent)
+      .toContain('manage.lineBoxes.review.trial.summary'));
+    expect(reviewLineBoxes).not.toHaveBeenCalled();
+    expect(onReviewed).not.toHaveBeenCalled();
+    const log = JSON.parse(localStorage.getItem('vutt_linebox_trial')!);
+    expect(log).toHaveLength(1);
+    expect(log[0]).toMatchObject({ file: 'a.jpg', entry_id: 'e1', decision: 'ok_edited' });
+    expect(log[0].edits['0']).toEqual([0.1, 0.1, 0.95, 0.25]);
+  });
+
+  it('kohendamata Sobib logitakse koos serverisse saatmisega', async () => {
+    renderModal();
+    await waitFor(() => expect(screen.getAllByTestId('line-box-rect')).toHaveLength(2));
+    fireEvent.keyDown(window, { key: '1' });
+    await waitFor(() => expect(reviewLineBoxes).toHaveBeenCalled());
+    await waitFor(() => expect(JSON.parse(localStorage.getItem('vutt_linebox_trial')!)[0].decision).toBe('ok'));
   });
 });
