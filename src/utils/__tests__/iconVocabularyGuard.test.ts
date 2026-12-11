@@ -18,6 +18,7 @@ const VOCABULARY = [
   'GalleryHorizontal', 'ArchiveRestore', 'ListRestart', 'Undo2',
   'Stamp',
   'Rows3',
+  'Ruler',
 ];
 
 // Üldised „muuda/kirjuta" variandid: konkureeriksid igas tähenduses Pencil'iga.

@@ -789,7 +789,11 @@
     "downloadImage": "Download image",
     "facsimileAlt": "Facsimile",
     "lineFollow": "Follow line on image",
-    "lineFollowNoBoxes": "Follow line on image — no line boxes on this page"
+    "lineFollowNoBoxes": "Follow line on image — no line boxes on this page",
+    "ruler": "Ruler (Shift+click on the image moves it there)",
+    "rulerMove": "Drag the ruler",
+    "rulerTilt": "Drag to tilt; double-click to level",
+    "rulerHint": "Shift+click: move the line"
   },
   "thumbnails": {
     "smaller": "Smaller thumbnails",

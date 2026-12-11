@@ -789,7 +789,11 @@
     "downloadImage": "Lae pilt alla",
     "facsimileAlt": "Faksiimile",
     "lineFollow": "Järgi rida pildil",
-    "lineFollowNoBoxes": "Järgi rida pildil — sellel lehel reakaste pole"
+    "lineFollowNoBoxes": "Järgi rida pildil — sellel lehel reakaste pole",
+    "ruler": "Joonlaud (Shift+klõps pildil viib joone sinna)",
+    "rulerMove": "Lohista joonlauda",
+    "rulerTilt": "Lohista kallutamiseks; topeltklõps võtab kalde maha",
+    "rulerHint": "Shift+klõps: joone liigutamine"
   },
   "thumbnails": {
     "smaller": "Väiksemad pisipildid",

@@ -16,8 +16,6 @@ import TextEditor from '../components/TextEditor';
 import UnsavedChangesDialog from '../components/UnsavedChangesDialog';
 import LanguageSwitcher from '../components/LanguageSwitcher';
 import { useUser } from '../contexts/UserContext';
-import { useLineFollowEnabled } from '../components/lineFollow/useLineFollowEnabled';
-import { useLineFollowToggle } from '../components/lineFollow/lineFollowStore';
 import { imageFileFromUrl } from '../components/lineFollow/useLineBoxes';
 import { useImageToken, withImageToken } from '../contexts/ImageTokenContext';
 import { getWorkImageEpoch, withWorkImageEpoch } from '../utils/workImageEpoch';
@@ -43,9 +41,6 @@ const Workspace: React.FC = () => {
   const { t } = useTranslation(['workspace', 'common', 'auth']);
   const { user, authToken, logout, sessionExpired, clearSessionExpired, isLoading: authInitializing } = useUser();
   const isAdmin = isAtLeast(user?.role, 'admin');
-  // Rea järgimine (#897): redaktori aktiivse rea gutteri aktsent, kui lüliti on sees
-  const lineFollowAllowed = useLineFollowEnabled();
-  const [lineFollowOn] = useLineFollowToggle();
   const { collections, selection, setSelectedCollection } = useCollection();
   const index = useMeiliIndex();
   const [viewerToken, setViewerToken] = useState<string | null>(null);
@@ -724,7 +719,8 @@ const Workspace: React.FC = () => {
 
         {/* Right: Text Editor */}
         <div className="w-full h-1/2 md:w-1/2 md:h-full bg-white relative flex flex-col">
-          <div className={`flex-1 min-h-0${lineFollowAllowed && lineFollowOn ? ' vutt-line-follow' : ''}`}>
+          {/* Aktiivne rida (#897): kursori rida sinisena alati toimetusrežiimis (index.css) */}
+          <div className={`flex-1 min-h-0${canEditWork(user, work) ? ' vutt-active-line' : ''}`}>
           <TextEditor
             page={page}
             work={work}
