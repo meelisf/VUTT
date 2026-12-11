@@ -85,3 +85,12 @@ def test_reset_set_password_nork_parool_400(client, login):
     reset_token = gen["reset_url"].split("token=")[1].split("&")[0]
     sp = client.post("/reset/set-password", json={"token": reset_token, "password": "lyhike"})
     assert sp.status_code == 400
+
+
+def test_taastelink_kannab_koodi_fragmendis(client, login):
+    """D11-06 (#921)."""
+    token = login("superadmin", "superpass")
+    gen = client.post("/admin/users/reset-password", json={"username": "contrib"},
+                      headers={"Authorization": f"Bearer {token}"}).json()
+    path, _, fragment = gen["reset_url"].partition("#")
+    assert "token=" not in path and fragment.startswith("token=")

@@ -155,7 +155,9 @@ async def approve_registration(request: Request, user=Depends(require_role("admi
     # `lang` kannab saaja keele lehele: kiri on tema keeles, aga brauser, kus ta
     # lingi avab, võib olla kolmandas keeles ja sisse ta veel loginud ei ole
     # (`user_settings` keelt seega ei ole). Vt `utils/detectLanguage.ts`.
-    invite_url = f"/set-password?token={token_data['token']}&lang={language}"
+    # Kood FRAGMENDIS (D11-06, #921): fragment ei jõua serveri ligipääsulogisse ega
+    # Referer'isse. `lang` jääb päringusse — see ei ole saladus ja keeletuvastus loeb seda.
+    invite_url = f"/set-password?lang={language}#token={token_data['token']}"
     invite_absolute_url = f"{PUBLIC_BASE_URL}{invite_url}"
     response = {
         "status": "success",
@@ -334,7 +336,7 @@ async def admin_reset_password(request: Request, user=Depends(require_role("admi
     # kasutaja, kes on Seadetes keelt vahetanud, saab kirja selles keeles
     # (ADR 0033). Sama keel läheb `lang`-iga lehele kaasa.
     language = await run_in_threadpool(get_user_language, target)
-    reset_url = f"/set-password?token={token_data['token']}&reset=1&lang={language}"
+    reset_url = f"/set-password?reset=1&lang={language}#token={token_data['token']}"  # D11-06
     reset_absolute_url = f"{PUBLIC_BASE_URL}{reset_url}"
     response = {
         "status": "success",

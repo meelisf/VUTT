@@ -1,10 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, Key, Loader2, CheckCircle, AlertCircle, Eye, EyeOff } from 'lucide-react';
 import LanguageSwitcher from '../components/LanguageSwitcher';
 import { FILE_API_URL } from '../config';
 import { fetchWithTimeout } from '../utils/fetchWithTimeout';
+import { extractSetPasswordToken } from './setPasswordToken';
 
 interface TokenInfo {
   valid: boolean;
@@ -17,8 +18,17 @@ interface TokenInfo {
 const SetPassword: React.FC = () => {
   const { t } = useTranslation(['register', 'common']);
   const [searchParams] = useSearchParams();
-  const token = searchParams.get('token') || '';
+  const location = useLocation();
+  const navigate = useNavigate();
+  // Kood loetakse üks kord (fragmendist või vana lingi päringust) ja hoitakse
+  // olekus: aadressist eemaldatakse ta kohe (D11-06).
+  const [token] = useState(() => extractSetPasswordToken(location.pathname, location.search, location.hash).token);
   const isReset = searchParams.get('reset') === '1';
+
+  useEffect(() => {
+    const { cleanUrl } = extractSetPasswordToken(location.pathname, location.search, location.hash);
+    if (cleanUrl) navigate(cleanUrl, { replace: true });
+  }, [location.pathname, location.search, location.hash, navigate]);
 
   const [tokenInfo, setTokenInfo] = useState<TokenInfo | null>(null);
   const [tokenError, setTokenError] = useState<string | null>(null);
@@ -50,7 +60,12 @@ const SetPassword: React.FC = () => {
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({ token }),
             })
-          : await fetchWithTimeout(`${FILE_API_URL}/invite/${token}`);
+          // Kood POST-i kehas, mitte teerajas: teerada jõuab ligipääsulogisse (D11-06).
+          : await fetchWithTimeout(`${FILE_API_URL}/invite/validate`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ token }),
+            });
         const data = await response.json();
 
         if (data.status === 'success' && data.valid) {
