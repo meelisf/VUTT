@@ -54,7 +54,6 @@ Ikoonid imporditi igas komponendis otse `lucide-react`-ist, nii et ükski koht e
 | Pööra vasakule / paremale | `RotateLeftIcon` / `RotateRightIcon` | `RotateCcw` / `RotateCw` |
 | Eksemplaride kõrvutus | `CompareIcon` | `GalleryHorizontal` |
 | Vesimärk / paber (vaatlused, ADR 0091) | `WatermarkIcon` | `Stamp` |
-| Reakastid: tuvastus, lehe olek (#897) | `LineBoxesIcon` | `Rows3` |
 | Joonlaud pildil (#897) | `RulerIcon` | `Ruler` |
 | Taasta (prügikastist, ajaloost, originaal) | `RestoreIcon` | `ArchiveRestore` |
 | Lähtesta vaikeväärtustele | `ResetIcon` | `ListRestart` |

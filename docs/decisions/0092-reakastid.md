@@ -1,6 +1,16 @@
 # 0092 — Reakastid: eraldi hoidla gitis, aegumine pildi räsi järgi
 
-**Staatus:** vastu võetud, teostatud (2026-12-04). Issue #897.
+**Staatus:** TÜHISTATUD (2026-12-13), kood eemaldatud. Oli: vastu võetud, teostatud (2026-12-04). Issue #897.
+
+> **Tühistamine 2026-12-13.** Reakastidega rea järgimine ei toiminud käsikirjades: Gemini
+> kastid nihkusid/lagunesid ja horisontaalne ristkülik ei taba kaldus käsikirjarida (partii 1:
+> käsikirjades 21–29 % kastidest kahe rea vahel). Töölaual asendas selle joonlaud + aktiivne rida
+> (PR #915, spekk `2026-12-11-joonlaud-ja-aktiivne-rida-design.md`). Kogu reakastide kood
+> (server `line_boxes`, `line_box_jobs`, `line_rows`, router, Gemini `align_lines`, klient
+> `lineFollow/`, `lineBoxApi`, halduse tuvastus/ülevaatus) on eemaldatud; viimane seis on gitis
+> enne PR-i „chore: reakastide kood maha". Tootmisandmetes jäänud `data/{slug}/_line_boxes.json`
+> failid on nüüd lugejata. Kui rida pildil tuleb tagasi, lahendatakse see tõenäoliselt
+> põhimõtteliselt teisiti — allolev on ajalugu, mitte kehtiv invariant.
 Spets: [`2026-12-03-rea-jargimine-design.md`](../superpowers/specs/2026-12-03-rea-jargimine-design.md).
 
 ## Kontekst

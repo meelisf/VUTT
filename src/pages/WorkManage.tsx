@@ -724,9 +724,7 @@ const WorkManage: React.FC = () => {
     getWorkPageOpsStatus(workId, authToken)
       .then((st) => {
         const kind = resumeFollower(st);
-        // Reatuvastust (`line_boxes`) haldus enam ei käivita ega jälgi (#897 peatatud):
-        // lehetoimingute jälgija tühjendaks selle lõpus ootel plaani.
-        if (kind && kind !== 'line_boxes') void followJob(kind, st.total ?? 0);
+        if (kind) void followJob(kind, st.total ?? 0);
       })
       .catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps

@@ -184,9 +184,8 @@ const ImageViewer: React.FC<ImageViewerProps> = ({ src, pageNum, skipFade = fals
     return () => clearTimeout(timer);
   }, [isImageLoading]);
 
-  // Rea järgimine reakastidega (#897) on töölaualt eemaldatud (2026-12-11, joonlaua proov):
-  // kastid ei taba käsikirjaridu. Moodulid `lineFollow/` ja serveri andmed on alles —
-  // lõplik otsus pärast proovi (spekk `2026-12-11-joonlaud-ja-aktiivne-rida-design.md`).
+  // Rea järgimine reakastidega (#897) on eemaldatud (2026-12-13, ADR 0092 tühistatud):
+  // kastid ei taba käsikirjaridu. Asemel joonlaud (spekk `2026-12-11-joonlaud-ja-aktiivne-rida-design.md`).
 
   // ── Joonlaud (#897) ───────────────────────────────────────────────────
   // Kõigile rollidele, serverit ei vaja. Kõrvutusvaates väljas nagu rea järgimine.

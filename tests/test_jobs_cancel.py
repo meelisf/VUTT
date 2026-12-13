@@ -27,8 +27,8 @@ def _blokeeriv_too(reg, key, kind="a"):
 
 def test_cancel_sama_liik():
     reg = JobRegistry("t")
-    lase = _blokeeriv_too(reg, "w1", "line_boxes")
-    assert reg.cancel("w1", "line_boxes") is True
+    lase = _blokeeriv_too(reg, "w1", "b")
+    assert reg.cancel("w1", "b") is True
     assert reg.is_cancelled("w1") is True
     lase.set()
     _oota(reg, "w1")
@@ -37,7 +37,7 @@ def test_cancel_sama_liik():
 def test_cancel_teine_liik_false():
     reg = JobRegistry("t")
     lase = _blokeeriv_too(reg, "w1", "page_ops")
-    assert reg.cancel("w1", "line_boxes") is False
+    assert reg.cancel("w1", "b") is False
     assert reg.is_cancelled("w1") is False
     lase.set()
     assert _oota(reg, "w1")["state"] == "done"
@@ -45,18 +45,18 @@ def test_cancel_teine_liik_false():
 
 def test_cancel_idle_false():
     reg = JobRegistry("t")
-    assert reg.cancel("w1", "line_boxes") is False
+    assert reg.cancel("w1", "b") is False
     assert reg.is_cancelled("w1") is False
 
 
 def test_katkestatud_too_olek_cancelled():
     reg = JobRegistry("t")
-    lase = _blokeeriv_too(reg, "w1", "line_boxes")
-    reg.cancel("w1", "line_boxes")
+    lase = _blokeeriv_too(reg, "w1", "b")
+    reg.cancel("w1", "b")
     lase.set()
     st = _oota(reg, "w1")
     assert st["state"] == "cancelled"
     assert st["result"] == {"x": 1}
     # lõpetatud töö katkestamine ei tee midagi
-    assert reg.cancel("w1", "line_boxes") is False
+    assert reg.cancel("w1", "b") is False
     assert reg.is_cancelled("w1") is False
