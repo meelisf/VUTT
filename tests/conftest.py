@@ -27,6 +27,16 @@ def _koha_wikidata_ilma_vorguta(monkeypatch):
     monkeypatch.setattr(places_ops, "fetch_place_wikidata", lambda qid: None)
 
 
+@pytest.fixture(autouse=True)
+def _sildid_wikidata_ilma_vorguta(monkeypatch):
+    """Siltide taustapärimine (`entity_labels_ops`) läks muidu päris Wikidatasse
+    (koodiülevaade 11.12). Asendus on võrgupiiril: ülekirjutuste kiht
+    (`_fetch_wikidata_labels`) jääb testitavaks. Tühi vastus = midagi ei saabunud,
+    `labels.json`-i ei kirjutata. Test, mis vastust vajab, asendab selle ise."""
+    from server import entity_labels_ops
+    monkeypatch.setattr(entity_labels_ops, "_fetch_wikidata_labels_raw", lambda qcodes: {})
+
+
 @pytest.fixture(scope="session", autouse=True)
 def _ops_fassaadi_valvur():
     """Testid ei patchi `server.prosopography.ops`-i (#690 samm 3).

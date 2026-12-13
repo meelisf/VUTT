@@ -233,7 +233,7 @@ const EntityPicker: React.FC<EntityPickerProps> = ({
       }
     }, 250);
     return () => clearTimeout(timer);
-  }, [inputValue, showSuggestions, isPersonSearch, mixedPersonSearch, value]);
+  }, [inputValue, showSuggestions, isPersonSearch, mixedPersonSearch, value, token]);
 
   // Väline otsing (Wikidata/GND/VIAF) — person-režiimis ainult nõudmisel, muidu automaatne
   useEffect(() => {
