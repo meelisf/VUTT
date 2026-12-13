@@ -24,7 +24,6 @@ const EXCEPTIONS = new Set([
   'src/pages/Dashboard.tsx',                  // staatiline about.html
   'src/components/editor/useTranscriptionGuide.ts', // staatiline juhend
   'src/components/ImageViewer.tsx',           // pildi blob
-  'src/components/lineFollow/imageHash.ts',   // pildi blob (räsi aegumise kontrolliks), mitte backend-API
   'src/components/editor/useSpecialChars.ts', // staatiline special_characters.json (/user-chars käib apiClient-iga)
 ]);
 

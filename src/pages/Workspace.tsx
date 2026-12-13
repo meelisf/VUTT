@@ -17,7 +17,7 @@ import UnsavedChangesDialog from '../components/UnsavedChangesDialog';
 import LanguageSwitcher from '../components/LanguageSwitcher';
 import { useUser } from '../contexts/UserContext';
 import { useNotify } from '../contexts/FeedbackContext';
-import { imageFileFromUrl } from '../components/lineFollow/useLineBoxes';
+import { imageFileFromUrl } from '../utils/imageFileFromUrl';
 import { useImageToken, withImageToken } from '../contexts/ImageTokenContext';
 import { getWorkImageEpoch, withWorkImageEpoch } from '../utils/workImageEpoch';
 import { getViewerToken, type ViewerTokenResponse } from '../services/workApi';

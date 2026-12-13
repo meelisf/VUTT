@@ -3,10 +3,6 @@ import { render, cleanup, fireEvent, screen } from '@testing-library/react';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (k: string) => k }) }));
-vi.mock('../../services/apiClient', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../services/apiClient')>()),
-  apiGet: vi.fn().mockResolvedValue({ line_follow_enabled: false }),
-}));
 
 import ImageViewer from '../ImageViewer';
 import { _resetRulerStore, getRuler } from '../ruler/rulerStore';

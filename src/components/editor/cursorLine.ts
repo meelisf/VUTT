@@ -1,6 +1,6 @@
 /**
- * Kursori rida (#897) — ÜKS reegel redaktori esiletõstule (tekst + reanumber) ja
- * pildi vööle (`lineFollowStore`). CodeMirrori `highlightActiveLine(Gutter)` võtab
+ * Kursori rida (#897) — ÜKS reegel redaktori esiletõstule (tekst + reanumber).
+ * CodeMirrori `highlightActiveLine(Gutter)` võtab
  * valiku pea rea; rea valimine (lohistus, kolmikklõps, Shift+Alla) lõpeb aga JÄRGMISE
  * rea alguses, nii et märgiti rida, mida kasutaja ei valinud.
  */
