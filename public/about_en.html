@@ -112,115 +112,119 @@
     .about-content .references li {
       margin-bottom: 0.25rem;
     }
+  
+    table.datasets { width: 100%; border-collapse: collapse; font-size: 13px; margin: 8px 0 16px; }
+    table.datasets th, table.datasets td { border-bottom: 1px solid #e5e7eb; padding: 6px 8px; text-align: left; vertical-align: top; }
+    table.datasets th { color: #6b7280; font-weight: 600; }
+    table.datasets td.num { text-align: right; white-space: nowrap; }
+    table.datasets .links { font-size: 12px; }
   </style>
 </head>
 
 <body>
   <div class="about-content">
-
     <h2>Project Description</h2>
 
     <p>
-      <strong>VUTT</strong> (Early Modern Text Workspace) is a web application for viewing and editing
-      transcriptions of historical documents. The application displays scanned document images and
-      LLM-recognized text side-by-side, allowing for text correction and annotation.
+      <strong>VUTT</strong> (Early Modern Text Workspace) is a web application for viewing, editing and searching
+      transcriptions of historical prints and manuscripts. It displays the scanned page and the machine-read text
+      side by side, allowing the text to be corrected and annotated. The corpus is linked to a register of persons
+      (prosopography) connecting authors, respondents and persons in other roles to their works.
     </p>
 
     <div class="highlight">
-      The project's goal is to make available and searchable texts from the Early Modern University of Tartu
-      printing house (disputations, orations, etc.).
+      The project's goal is to make available and searchable texts connected with the Early Modern University of Tartu
+      and Livonia — disputations, orations, occasional prints and manuscripts.
     </div>
 
     <h2>Corpus</h2>
 
     <p>
-      The corpus brings together material connected with early modern Livonia and Estonia (regardless of place of
-      printing) — disputations, orations, etc. The material is organized into collections:
+      The corpus brings together Early Modern material related to Livonia and Estonia (regardless of place of printing).
+      Public collections:
     </p>
     <ul>
-      <li><strong>Academia Gustaviana</strong> (1632–1665)</li>
-      <li><strong>Academia Gustavo-Carolina</strong> (1690–1710)</li>
-      <li><strong>Funeral prints</strong> — a thematic collection of funeral publications</li>
+      <li><strong>Swedish Era University (1632–1710)</strong>: Academia Gustaviana (1632–1665) and Academia Gustavo-Carolina (1690–1710)</li>
+      <li><strong>Klingeriana</strong> — manuscripts related to Friedrich Maximilian Klinger</li>
       <li><strong>Pedagogical-Philological Seminar</strong></li>
+      <li><strong>EMIL</strong> — systematic slip catalogue of the UT Library manuscript collection</li>
     </ul>
     <p>
-      The texts originate mostly from the digitized collections of the <a href="https://utlib.ut.ee/en" target="_blank">UT Library</a>
-      and are largely based on copies of publications collected during the compilation of Ene-Lille Jaanson, comp., <i>Druckerei der Universität Dorpat 1632-1710: Geschichte und Bibliographie der
-        Druckschriften</i> (Tartu University Library, 2000).
+      In total over 1,500 works and nearly 40,000 pages; mainly in Latin, German, Greek and Swedish, to a lesser extent
+      French, Estonian and Hebrew. Current figures: <a href="/stats">statistics</a>.
+    </p>
+    <p>
+      The texts come mostly from the digitised collections of the <a href="https://utlib.ut.ee/en" target="_blank">University of Tartu Library</a>.
+      The prints of the Swedish-era university are largely based on copies collected while compiling Ene-Lille Jaanson, comp.,
+      <i>Tartu Ülikooli trükikoda 1632-1710: Ajalugu ja trükiste bibliograafia = Druckerei der Universität Dorpat 1632-1710:
+        Geschichte und Bibliographie der Druckschriften</i>, with Mare Rand et al. (Tartu University Library, 2000).
     </p>
 
     <h2>Recognition Models</h2>
 
     <p>
-      VUTT uses two page-based recognition models: one for printed works and one for handwritten texts.
+      VUTT uses two page-level recognition models: one for prints and one for manuscripts. Both are based on the open
+      model <a href="https://huggingface.co/Qwen/Qwen3.5-9B" target="_blank">Qwen3.5-9B</a> and fine-tuned (LoRA) to
+      transcribe a whole page together with VUTT markup (marginalia, script, additions). The model reads the whole page
+      at once, not single lines.
     </p>
 
-    <h3>Print model</h3>
+    <h3>Print Model</h3>
 
     <p>
-      The print model is based on Qwen3.5-8B and has been fine-tuned in two stages:
+      The print model (November 2026) is trained on ~2,500 pages: ~1,800 pages completed in VUTT (mainly disputations
+      and orations of the Tartu Academia Gustaviana and Gustavo-Carolina) and 693 pages from Gezelius's Greek-Latin
+      lexicon and <i>Ianua</i>.
     </p>
-    <ul>
-      <li><strong>First stage:</strong> on ~1500 pages of transcribed printed text originating from various databases
-        (including inspiration from data at
-        <a href="https://zenodo.org/records/15764161" target="_blank">zenodo.org/records/15764161</a>).</li>
-      <li><strong>Second stage:</strong> on pages already edited to completion in VUTT, so that the model learns the VUTT markup.</li>
-    </ul>
 
-    <p><strong>Sources, text authorship and funding:</strong></p>
+    <p><strong>Authorship and funding of sources and texts:</strong></p>
 
     <ul>
-      <li><strong>Gezelius's Greek–Latin lexicon</strong> — produced within the ETAg research project PUT 132 (“Humanist
-        Greek in Early Modern Estonia and Livonia: A Cultural Bridge to the European Present and Past”, 2013–2016, PI J.
-        Päll) and the project Helleno-Nordica: Humanist Greek in the Swedish Empire (PI Janika Päll, sub-project of the
-        Lund University project “Helleno-Nordica. The Humanist Greek Heritage of the Swedish Empire”, PI Johanna
-        Akujärvi, 2016–2022), as well as with the support of University of Tartu base-funded grants.</li>
-      <li><strong>Gallicorpora</strong> (bpt*/data_*, French tragicomedies) — <a
-          href="https://github.com/Gallicorpora/HTR-imprime-17e-siecle"
-          target="_blank">github.com/Gallicorpora/HTR-imprime-17e-siecle</a></li>
-      <li><strong>All remaining material</strong> (Tartu Academia Gustaviana disputations, orations, etc.) has been
-        transcribed manually and in the Transkribus/eScriptorium environments. Transcription authors and reviewers
-        (in alphabetical order): Ove Averin, Meelis Friedenthal, Jaana Jurtšenkova, Kristiina Kase, Vallo Kask, Kristin
+      <li><strong>Gezelius's Greek-Latin Lexicon</strong> — produced within the Estonian Research Council project PUT 132
+        (“Humanist Greek in Early Modern Estonia and Livonia: A Cultural Bridge to the European Present and Past”,
+        2013–2016, PI J. Päll) and the project Helleno-Nordica: Humanist Greek in the Swedish Empire (PI Janika Päll,
+        subproject of the Lund University project “Helleno-Nordica. The Humanist Greek Heritage of the Swedish Empire”,
+        PI Johanna Akujärvi, 2016–2022), as well as with support from University of Tartu base-funded grants.</li>
+      <li><strong>All other material</strong> (Tartu Academia Gustaviana disputations, orations, etc.) has been
+        transcribed manually and in Transkribus/eScriptorium and VUTT. Transcription authors and reviewers
+        (alphabetically): Ove Averin, Meelis Friedenthal, Jaana Jurtšenkova, Kristiina Kase, Vallo Kask, Kristin
         Klaus, Hant Mikit Kolk, Pärtel Piirimäe, Agne Pilvisto, Anni Polding, Janika Päll, Kaarina Rein, Rahel Toomik.</li>
     </ul>
 
-    <h3>Handwriting model</h3>
+    <h3>Manuscript Model</h3>
 
     <p>
-      For handwritten texts there is a separate model, trained on public handwriting datasets
-      (~16,600 pages in total, mainly 14th–19th century German and Swedish chancery and Kurrent hands).
-      Datasets used:
+      The manuscript model (December 2026) is trained on ~22,500 pages. About 20,400 pages come from public datasets
+      (mainly 16th–19th century German Kurrent and Swedish chancery hands, plus Latin and Estonian) and about 2,100 pages
+      from VUTT: edited manuscripts (incl. Klingeriana, Kant's correspondence, Moravian Church materials, an Estonian translation
+      manuscript of the <i>Iliad</i>) and ~1,000 printed pages, so that the model also recognises printed text.
     </p>
-    <ul>
-      <li>kurrent_xix — German, 19th c., ~8,000 pp. (CC BY 4.0)<sup>1</sup></li>
-      <li>aaeb_xiv_xvii — German, 14th–17th c., ~1,990 pp. (CC BY 4.0)<sup>2</sup></li>
-      <li>bullinger_autoren — German/Latin, 16th c., ~1,840 pp. (CC BY 4.0)<sup>3</sup></li>
-      <li>bergskollegium_rel_seg — Swedish/German, 17th–18th c., ~1,440 pp.<sup>4</sup></li>
-      <li>hanse_kurrent_xvi — German, 16th c., ~1,140 pp. (MIT)<sup>5</sup></li>
-      <li>svea_hovratt_seg — Swedish, 17th–18th c., ~850 pp.<sup>6</sup></li>
-      <li>trolldomskommissionen_seg — Swedish, 17th c., ~760 pp.<sup>7</sup></li>
-      <li>krigshovrattens_seg — Swedish, 17th–18th c., ~340 pp.<sup>8</sup></li>
-      <li>jonkopings_seg — Swedish, 17th–18th c., ~57 pp.<sup>9</sup></li>
-      <li>bergskollegium_adv_seg — Swedish/German, 17th–18th c., ~53 pp.<sup>10</sup></li>
-      <li>gota_hovratt_seg — Swedish, 17th–18th c., ~51 pp.<sup>11</sup></li>
-      <li>koenigsfelden_adhr — German, 19th c., ~34 pp. (CC BY 4.0)<sup>12</sup></li>
-      <li>dresdner_hofdiarium_1673 — German, 1673, ~20 pp. (CC BY-NC-SA 4.0)<sup>13</sup></li>
-    </ul>
-
-    <h3>Numbers</h3>
-    <ul>
-      <li>ca 1,260 works</li>
-      <li>ca 20,500 pages</li>
-      <li>Languages: Latin, German, Swedish, Greek, Hebrew</li>
-    </ul>
+      <table class="datasets">
+      <tr><th>Source</th><th>Pages</th><th>License</th></tr>
+      <tr><td>Zurich government records etc. (Kurrent, 18th–20th c.), AAEB (14th–17th c.), Bullinger correspondence (16th c.), Königsfelden<br><span class="links"><a href="https://huggingface.co/datasets/dh-unibe/image-text_kurrent-xix" target="_blank">dh-unibe/kurrent-xix</a> · <a href="https://huggingface.co/datasets/dh-unibe/image-text_aaeb-xiv-xvii" target="_blank">aaeb-xiv-xvii</a> · <a href="https://huggingface.co/datasets/dh-unibe/image-text_bullinger-autoren" target="_blank">bullinger-autoren</a> · <a href="https://huggingface.co/datasets/dh-unibe/image-text_koenigsfelden-adhr-colmar" target="_blank">koenigsfelden-adhr-colmar</a></span></td><td class="num">7 840</td><td>MIT</td></tr>
+      <tr><td>Deutsches Textarchiv: notes of Humboldt's Kosmos lectures (1827–1829), Geusau travel diary (1740), letters of Daniel Sanders (1859–1881)<br><span class="links"><a href="https://www.deutschestextarchiv.de/" target="_blank">deutschestextarchiv.de</a></span></td><td class="num">3 510</td><td>CC BY 4.0 / CC BY-SA 4.0</td></tr>
+      <tr><td>Riksarkivet: Bergskollegium, Svea and Göta hovrätt, Trolldomskommissionen, Krigshovrätten, Jönköping town court (17th–18th c.)<br><span class="links"><a href="https://huggingface.co/datasets/Riksarkivet/bergskollegium_relationer_och_skrivelser_seg" target="_blank">bergskollegium_rel</a> · <a href="https://huggingface.co/datasets/Riksarkivet/bergskollegium_advokatfiskalskontoret_seg" target="_blank">bergskollegium_adv</a> · <a href="https://huggingface.co/datasets/Riksarkivet/svea_hovratt_seg" target="_blank">svea_hovratt</a> · <a href="https://huggingface.co/datasets/Riksarkivet/gota_hovratt_seg" target="_blank">gota_hovratt</a> · <a href="https://huggingface.co/datasets/Riksarkivet/trolldomskommissionen_seg" target="_blank">trolldomskommissionen</a> · <a href="https://huggingface.co/datasets/Riksarkivet/krigshovrattens_dombocker_seg" target="_blank">krigshovrattens_dombocker</a> · <a href="https://huggingface.co/datasets/Riksarkivet/jonkopings_radhusratts_och_magistrat_seg" target="_blank">jonkopings_radhusratt</a></span></td><td class="num">3 260</td><td>not specified</td></tr>
+      <tr><td>Hanseatic letters (16th–17th c.)<br><span class="links"><a href="https://huggingface.co/datasets/fgho/hanse-kurrent-xvi-rawxml" target="_blank">fgho/hanse-kurrent-xvi</a> · <a href="https://huggingface.co/datasets/fgho/hanse-kurrent-xvii-rawxml" target="_blank">hanse-kurrent-xvii</a></span></td><td class="num">2 370</td><td>MIT</td></tr>
+      <tr><td>National Archives of Estonia: Estonian parish court records (19th c.)<br><span class="links"><a href="https://huggingface.co/datasets/Rahvusarhiiv/et_handwriting_complete" target="_blank">Rahvusarhiiv/et_handwriting_complete</a></span></td><td class="num">1 460</td><td>CC0</td></tr>
+      <tr><td>Herrnhut Moravian Church reports<br><span class="links"><a href="https://github.com/bertsky/mkn-kurrent-gt" target="_blank">bertsky/mkn-kurrent-gt</a></span></td><td class="num">580</td><td>CC BY-SA 4.0</td></tr>
+      <tr><td>READ Bozen (Bozen council minutes)<br><span class="links"><a href="https://zenodo.org/records/218236" target="_blank">zenodo 218236</a></span></td><td class="num">380</td><td>CC BY 4.0</td></tr>
+      <tr><td>Leibniz manuscripts<br><span class="links"><a href="https://huggingface.co/datasets/DenisaBumba/htr_leibniz_dataset_v1" target="_blank">DenisaBumba/htr_leibniz_dataset_v1</a></span></td><td class="num">280</td><td>CC BY 4.0</td></tr>
+      <tr><td>Staatsbibliothek zu Berlin: Frauen* im Fokus, letters of Fanny Mendelssohn<br><span class="links"><a href="https://zenodo.org/records/11038498" target="_blank">zenodo 11038498</a> · <a href="https://zenodo.org/records/15223355" target="_blank">zenodo 15223355</a></span></td><td class="num">280</td><td>CC0 / CC BY 4.0</td></tr>
+      <tr><td>Dresdner Hofdiarium 1665<br><span class="links"><a href="https://doi.org/10.5281/zenodo.14356190" target="_blank">zenodo 14356190</a></span></td><td class="num">160</td><td>CC BY-NC-SA 4.0</td></tr>
+      <tr><td>Tübingen University senate minutes (1799–1847)<br><span class="links"><a href="https://github.com/ubtue/Ground-Truth" target="_blank">ubtue/Ground-Truth</a></span></td><td class="num">150</td><td>CC0</td></tr>
+      <tr><td>Rudolf Gwalther's handwriting (16th c., Latin)<br><span class="links"><a href="https://zenodo.org/records/4780947" target="_blank">zenodo 4780947</a></span></td><td class="num">140</td><td>CC BY-NC 4.0</td></tr>
+      <tr><td>FoNDUE: German manuscripts (18th c.)<br><span class="links"><a href="https://github.com/FoNDUE-HTR/FONDUE-DE-MSS-18" target="_blank">FoNDUE-HTR/FONDUE-DE-MSS-18</a></span></td><td class="num">50</td><td>CC BY 2.0</td></tr>
+      </table>
 
     <h2>Technology</h2>
 
     <ul>
       <li><strong>Frontend:</strong> React + TypeScript + Tailwind CSS</li>
-      <li><strong>Search Engine:</strong> Meilisearch</li>
-      <li><strong>OCR:</strong> fine-tuned Qwen3.5-8B model (print) and a separate handwriting model</li>
+      <li><strong>Backend:</strong> FastAPI; texts and their edit history in git</li>
+      <li><strong>Search engine:</strong> Meilisearch</li>
+      <li><strong>Text recognition:</strong> fine-tuned Qwen3.5-9B models (llama.cpp)</li>
     </ul>
+
     <p>
       VUTT is developed at <a href="https://utlib.ut.ee/en" target="_blank">UT Library</a>. The logo was suggested by Rahel Toomik
       and comes from the decorative frame of the title page of the sermon <a href="https://vutt.utlib.ut.ee/work/d746tk/1">Een kort och enfaldigh Lijkpredikan
@@ -253,24 +257,6 @@
         Texts and images: according to UT Library terms of use
       </div>
     </div>
-
-    <h2>Handwriting model dataset references</h2>
-
-    <ol class="references">
-      <li><a href="https://huggingface.co/datasets/dh-unibe/image-text_kurrent-xix" target="_blank">dh-unibe/image-text_kurrent-xix</a></li>
-      <li><a href="https://huggingface.co/datasets/dh-unibe/image-text_aaeb-xiv-xvii" target="_blank">dh-unibe/image-text_aaeb-xiv-xvii</a></li>
-      <li><a href="https://huggingface.co/datasets/dh-unibe/image-text_bullinger-autoren" target="_blank">dh-unibe/image-text_bullinger-autoren</a></li>
-      <li><a href="https://huggingface.co/datasets/Riksarkivet/bergskollegium_relationer_och_skrivelser_seg" target="_blank">Riksarkivet/bergskollegium_relationer_och_skrivelser_seg</a></li>
-      <li><a href="https://huggingface.co/datasets/fgho/hanse-kurrent-xvi-rawxml" target="_blank">fgho/hanse-kurrent-xvi-rawxml</a></li>
-      <li><a href="https://huggingface.co/datasets/Riksarkivet/svea_hovratt_seg" target="_blank">Riksarkivet/svea_hovratt_seg</a></li>
-      <li><a href="https://huggingface.co/datasets/Riksarkivet/trolldomskommissionen_seg" target="_blank">Riksarkivet/trolldomskommissionen_seg</a></li>
-      <li><a href="https://huggingface.co/datasets/Riksarkivet/krigshovrattens_dombocker_seg" target="_blank">Riksarkivet/krigshovrattens_dombocker_seg</a></li>
-      <li><a href="https://huggingface.co/datasets/Riksarkivet/jonkopings_radhusratts_och_magistrat_seg" target="_blank">Riksarkivet/jonkopings_radhusratts_och_magistrat_seg</a></li>
-      <li><a href="https://huggingface.co/datasets/Riksarkivet/bergskollegium_advokatfiskalskontoret_seg" target="_blank">Riksarkivet/bergskollegium_advokatfiskalskontoret_seg</a></li>
-      <li><a href="https://huggingface.co/datasets/Riksarkivet/gota_hovratt_seg" target="_blank">Riksarkivet/gota_hovratt_seg</a></li>
-      <li><a href="https://huggingface.co/datasets/dh-unibe/image-text_koenigsfelden-adhr-colmar" target="_blank">dh-unibe/image-text_koenigsfelden-adhr-colmar</a></li>
-      <li><a href="https://zenodo.org/records/15303243" target="_blank">Zenodo 10.5281/zenodo.15303243 (dresdner_hofdiarium_1673)</a></li>
-    </ol>
 
   </div>
 </body>
