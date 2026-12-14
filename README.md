@@ -12,6 +12,7 @@ material is transcribed, corrected, described and made searchable.
 **Live:** [vutt.utlib.ut.ee](https://vutt.utlib.ut.ee) ·
 **About the project:** [vutt.utlib.ut.ee/about_en.html](https://vutt.utlib.ut.ee/about_en.html) ·
 **Transcription guide:** [vutt.utlib.ut.ee/transcription_guide_en.html](https://vutt.utlib.ut.ee/transcription_guide_en.html) ·
+**Statistics:** [vutt.utlib.ut.ee/stats](https://vutt.utlib.ut.ee/stats?collection=all) ·
 [Eesti keeles](README.et.md)
 
 ![Browsing and searching works in VUTT](docs/screenshot.png)
@@ -28,7 +29,8 @@ The material is grouped into collections, among them:
 
 At the time of writing the workspace holds more than **1,500 works and nearly 40,000 pages**,
 mainly in Latin, German, Greek and Swedish (also French, Estonian and Hebrew), along with a
-register of about **2,500 persons** connected to the material.
+register of about **2,500 persons** connected to the material. Current figures:
+[statistics](https://vutt.utlib.ut.ee/stats?collection=all).
 
 Most page images come from the [UT Library](https://utlib.ut.ee/en) digitised collections and
 largely follow the copies collected for Ene-Lille Jaanson's bibliography of the Dorpat University

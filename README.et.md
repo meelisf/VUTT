@@ -12,6 +12,7 @@ transkribeeritakse, parandatakse, kirjeldatakse ja otsitavaks tehakse.
 **Kasutusel:** [vutt.utlib.ut.ee](https://vutt.utlib.ut.ee) ·
 **Projektist lähemalt:** [vutt.utlib.ut.ee/about.html](https://vutt.utlib.ut.ee/about.html) ·
 **Transkribeerimisjuhend:** [vutt.utlib.ut.ee/transcription_guide.html](https://vutt.utlib.ut.ee/transcription_guide.html) ·
+**Statistika:** [vutt.utlib.ut.ee/stats](https://vutt.utlib.ut.ee/stats?collection=all) ·
 [In English](README.md)
 
 ![Teoste sirvimine ja otsing VUTT-is](docs/screenshot.png)
@@ -28,7 +29,7 @@ Materjal on jaotatud kollektsioonidesse, nende hulgas:
 
 Käesoleval hetkel on töölaual üle **1500 teose ja ligi 40 000 lehekülje** peamiselt ladina,
 saksa, kreeka ja rootsi keeles (vähemal määral prantsuse, eesti ja heebrea) ning umbes
-**2500 isikut** hõlmav isikute register.
+**2500 isikut** hõlmav isikute register. Jooksev seis: [statistika](https://vutt.utlib.ut.ee/stats?collection=all).
 
 Enamik lehepilte pärineb [TÜ raamatukogu](https://utlib.ut.ee) digiteeritud kogudest ja järgib
 suuresti neid trükisekoopiaid, mis koguti Ene-Lille Jaanson, koost., *Tartu Ülikooli trükikoda
