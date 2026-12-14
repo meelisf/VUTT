@@ -22,13 +22,13 @@ The material is grouped into collections, among them:
 
 - **Swedish Era University (1632–1710)** — with Academia Gustaviana (1632–1665) and Academia
   Gustavo-Carolina (1690–1710)
-- **Funeral prints** — a thematic collection of funeral publications
+- **Klingeriana** — manuscripts related to Friedrich Maximilian Klinger
 - **Pedagogical-Philological Seminar**
-- **Herrnhuter materials**
+- **EMIL** — the systematic slip catalogue of the UT Library manuscript collection
 
-At the time of writing the workspace holds more than **1,200 works and over 20,000 pages** in
-Latin, German, Swedish, Greek and Hebrew, along with a register of about **2,100 persons**
-connected to the material.
+At the time of writing the workspace holds more than **1,500 works and nearly 40,000 pages**,
+mainly in Latin, German, Greek and Swedish (also French, Estonian and Hebrew), along with a
+register of about **2,500 persons** connected to the material.
 
 Most page images come from the [UT Library](https://utlib.ut.ee/en) digitised collections and
 largely follow the copies collected for Ene-Lille Jaanson's bibliography of the Dorpat University
@@ -72,12 +72,13 @@ The interface is available in Estonian and English.
 ## Recognition models
 
 Page recognition uses two page-based models, one for printed material and one for handwritten
-texts. The print model is based on Qwen3.5-8B and was fine-tuned in two rounds — first on roughly
-1,500 pages of transcribed printed text from various sources, then on pages finished in VUTT so
-that the model learns the VUTT markup. The handwriting model is trained on about 16,600 pages of
-public datasets, mainly 14th–19th century German and Swedish chancery and Kurrent hands. The full
-model description, dataset list and credits are on the
-[about page](https://vutt.utlib.ut.ee/about_en.html).
+texts. Both are based on [Qwen3.5-9B](https://huggingface.co/Qwen/Qwen3.5-9B), fine-tuned (LoRA)
+to transcribe a whole page at once together with the VUTT markup, and served with llama.cpp. The
+print model is trained on about 2,500 pages — pages finished in VUTT plus Gezelius's Greek-Latin
+lexicon. The handwriting model is trained on about 22,500 pages: some 20,400 pages from public
+datasets (mainly 16th–19th century German Kurrent and Swedish chancery hands, plus Latin and
+Estonian) and about 2,100 pages edited in VUTT. The full model description, dataset list with
+licences and credits are on the [about page](https://vutt.utlib.ut.ee/about_en.html).
 
 VUTT prepares the page images and publishes them to the recognition server; the OCR service itself
 is a separate system. Uploaded PDFs and JPEGs are split into pages in VUTT before recognition.
@@ -87,7 +88,7 @@ is a separate system. Uploaded PDFs and JPEGs are split into pages in VUTT befor
 ### Prerequisites
 
 - Node.js 20+ and npm
-- Python 3.9+
+- Python 3.12
 - Docker and Docker Compose
 - Git
 
@@ -172,7 +173,7 @@ metadata.
 ```
 src/        React frontend (pages/, components/, prosopography/, services/, locales/)
 server/     FastAPI backend (routers/, prosopography/, upload/, meili_*.py)
-mcp/        read-only MCP server for local AI assistants
+mcp/        MCP server for local AI assistants (read access + pending proposals)
 scripts/    index building, migrations, maintenance
 docs/       decision records (ADR), data architecture, deployment guide
 ```
@@ -207,9 +208,10 @@ Re-index the data when the metadata or the index settings have changed:
 
 ## MCP server
 
-`mcp/` contains a read-only [MCP](https://modelcontextprotocol.io) server that gives local AI
-assistants (Claude Code, Codex CLI, Gemini CLI) search access to the corpus and the persons
-register over the public API. See [mcp/README.md](mcp/README.md).
+`mcp/` contains an [MCP](https://modelcontextprotocol.io) server that gives local AI
+assistants (Claude Code, Codex CLI, Gemini CLI, Antigravity) search access to the corpus and the
+persons register over the public API. Its only write is a pending proposal (e.g. person data, work
+parts, page text) submitted with an editor's code and reviewed in VUTT. See [mcp/README.md](mcp/README.md).
 
 ## Credits
 

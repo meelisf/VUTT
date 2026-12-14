@@ -22,12 +22,13 @@ Materjal on jaotatud kollektsioonidesse, nende hulgas:
 
 - **Rootsi aja ülikool (1632–1710)** — Academia Gustaviana (1632–1665) ja Academia
   Gustavo-Carolina (1690–1710)
-- **Matusetrükised** — temaatiline kogu matusetrükistest
+- **Klingeriana** — Friedrich Maximilian Klingeriga seotud käsikirjad
 - **Pedagoogilis-filoloogiline seminar**
-- **Vennastekoguduse materjalid**
+- **EMIL** — TÜ raamatukogu manuskriptide kogu süstemaatiline sedelkataloog
 
-Käesoleval hetkel on töölaual üle **1200 teose ja 20 000 lehekülje** ladina, saksa,
-rootsi, kreeka ja heebrea keeles ning umbes **2100 isikut** hõlmav isikute register.
+Käesoleval hetkel on töölaual üle **1500 teose ja ligi 40 000 lehekülje** peamiselt ladina,
+saksa, kreeka ja rootsi keeles (vähemal määral prantsuse, eesti ja heebrea) ning umbes
+**2500 isikut** hõlmav isikute register.
 
 Enamik lehepilte pärineb [TÜ raamatukogu](https://utlib.ut.ee) digiteeritud kogudest ja järgib
 suuresti neid trükisekoopiaid, mis koguti Ene-Lille Jaanson, koost., *Tartu Ülikooli trükikoda
@@ -71,12 +72,14 @@ Kasutajaliides on eesti ja inglise keeles.
 ## Tuvastusmudelid
 
 Korpus sisaldab nii trükiseid kui käsikirju, seetõttu on lehekülgede tuvastamiseks kaks
-leheküljepõhist mudelit: üks trükiste ja teine käsikirjade jaoks. Trükimudel põhineb Qwen3.5-8B-l
-ja on peenhäälestatud kahes ringis — esmalt umbes 1500 leheküljel eri allikatest pärineval
-transkribeeritud trükitekstil, seejärel VUTT-is valmis toimetatud lehtedel, et mudel õpiks VUTT-i
-märgendust. Käsikirjamudel on treenitud ligikaudu 16 600 leheküljel avalikel andmestikel, peamiselt
-XIV–XIX sajandi saksa ja rootsi kantselei- ja Kurrent-kirjal. Mudelite täpsem kirjeldus, andmestike
-loend ja autorid on [projektilehel](https://vutt.utlib.ut.ee/about.html).
+leheküljepõhist mudelit: üks trükiste ja teine käsikirjade jaoks. Mõlemad põhinevad mudelil
+[Qwen3.5-9B](https://huggingface.co/Qwen/Qwen3.5-9B), on peenhäälestatud (LoRA) terve lehekülje
+korraga transkribeerimiseks koos VUTT-i märgendusega ja jooksevad llama.cpp-ga. Trükimudel on
+treenitud umbes 2500 leheküljel — VUTT-is valmis toimetatud lehed ja Gezeliuse kreeka-ladina
+leksikon. Käsikirjamudel on treenitud ligikaudu 22 500 leheküljel: umbes 20 400 lehekülge avalikest
+andmestikest (peamiselt XVI–XIX sajandi saksa Kurrent- ja rootsi kantseleikiri, lisaks ladina ja eesti)
+ning umbes 2100 VUTT-is toimetatud lehekülge. Mudelite täpsem kirjeldus, andmestike loend koos
+litsentsidega ja autorid on [projektilehel](https://vutt.utlib.ut.ee/about.html).
 
 VUTT valmistab lehepildid ette ja avaldab need tuvastusserverile; OCR-teenus ise on eraldi
 süsteem. Üleslaaditud PDF-id ja JPEG-id poolitatakse enne tuvastust VUTT-is lehtedeks.
@@ -86,7 +89,7 @@ süsteem. Üleslaaditud PDF-id ja JPEG-id poolitatakse enne tuvastust VUTT-is le
 ### Eeltingimused
 
 - Node.js 20+ ja npm
-- Python 3.9+
+- Python 3.12
 - Docker ja Docker Compose
 - Git
 
@@ -171,7 +174,7 @@ uuesti.
 ```
 src/        Reacti frontend (pages/, components/, prosopography/, services/, locales/)
 server/     FastAPI backend (routers/, prosopography/, upload/, meili_*.py)
-mcp/        ainult lugemisõigusega MCP-server kohalikele AI-assistentidele
+mcp/        MCP-server kohalikele AI-assistentidele (lugemine + ootel ettepanekud)
 scripts/    indeksi ehitamine, migratsioonid, hooldus
 docs/       arhitektuuriotsused (ADR), andmete arhitektuur, paigaldusjuhend
 ```
@@ -206,9 +209,10 @@ Indeks ehita uuesti, kui metaandmed või indeksi seaded on muutunud:
 
 ## MCP-server
 
-`mcp/` sisaldab ainult lugemisõigusega [MCP](https://modelcontextprotocol.io) serverit, mis annab
-kohalikele AI-assistentidele (Claude Code, Codex CLI, Gemini CLI) otsingu ligipääsu korpusele ja
-isikute registrile avaliku API kaudu. Vt [mcp/README.md](mcp/README.md).
+`mcp/` sisaldab [MCP](https://modelcontextprotocol.io) serverit, mis annab kohalikele
+AI-assistentidele (Claude Code, Codex CLI, Gemini CLI, Antigravity) otsingu ligipääsu korpusele ja
+isikute registrile avaliku API kaudu. Ainus kirjutus on toimetaja koodiga esitatud ootel ettepanek
+(nt isikuandmed, teose osad, lehe tekst), mis vaadatakse üle VUTT-is. Vt [mcp/README.md](mcp/README.md).
 
 ## Autorid
 
