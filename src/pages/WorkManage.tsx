@@ -68,6 +68,8 @@ import ExemplarOriginSelect from './manage/ExemplarOriginSelect';
 import type { Exemplar } from '../types';
 import ExemplarProposalsTab from './manage/exemplars/ExemplarProposalsTab';
 import { listExemplarProposals } from '../services/exemplarProposalsApi';
+import MetadataProposalsTab from './manage/metadata/MetadataProposalsTab';
+import { listMetadataProposals } from '../services/metadataProposalsApi';
 import { bumpWorkImageEpoch } from '../utils/workImageEpoch';
 
 const CHUNK_MAX_FILES = 20;
@@ -266,7 +268,8 @@ const WorkManage: React.FC = () => {
   };
 
 
-  useEffect(() => {
+  // Pealkiri ja OCR-mudel; uuesti ka pärast metaandmete ettepaneku kinnitust (#935).
+  const loadWorkMeta = useCallback(() => {
     if (!workId || !authToken) return;
     getWorkMetadata(workId, authToken)
       .then(d => {
@@ -279,6 +282,7 @@ const WorkManage: React.FC = () => {
       })
       .catch(() => {});
   }, [workId, authToken]);
+  useEffect(() => { loadWorkMeta(); }, [loadWorkMeta]);
 
   useEffect(() => {
     if (isAdmin) loadPages();
@@ -299,6 +303,25 @@ const WorkManage: React.FC = () => {
       .catch(() => {});
   }, [workId, authToken, agentAccess]);
   useEffect(() => { loadExemplarProposalCount(); }, [loadExemplarProposalCount]);
+
+  // Agendi metaandmete ettepanekud (#935): sama muster mis eksemplaridel.
+  const [metadataProposalRows, setMetadataProposalRows] = useState<{ total: number; pending: number }>(
+    { total: 0, pending: 0 });
+  const loadMetadataProposalCount = useCallback(() => {
+    if (!workId || !authToken || !agentAccess) return;
+    listMetadataProposals(workId, authToken)
+      .then(ps => {
+        const rows = ps.flatMap(p => p.rows);
+        setMetadataProposalRows({ total: rows.length,
+          pending: rows.filter(r => r.review_state === 'pending').length });
+      })
+      .catch(() => {});
+  }, [workId, authToken, agentAccess]);
+  useEffect(() => { loadMetadataProposalCount(); }, [loadMetadataProposalCount]);
+  const onMetadataProposalsChanged = () => {
+    loadMetadataProposalCount();
+    loadWorkMeta();
+  };
   const onExemplarProposalsChanged = () => {
     loadExemplarProposalCount();
     // Kinnitus võis lisada eksemplari — lehtede päritolu valikud kasutavad seda loendit.
@@ -1025,6 +1048,23 @@ const WorkManage: React.FC = () => {
               )}
             </button>
           )}
+          {agentAccess && (metadataProposalRows.total > 0 || activeTab === 'metadata') && (
+            <button
+              onClick={() => switchTab('metadata')}
+              className={`px-4 py-2 text-sm font-medium border-b-2 -mb-px transition-colors ${
+                activeTab === 'metadata'
+                  ? 'border-primary-600 text-primary-700'
+                  : 'border-transparent text-gray-500 hover:text-gray-700'
+              }`}
+            >
+              {t('manage.metadataProposals.tab')}
+              {metadataProposalRows.pending > 0 && (
+                <span className="ml-1.5 text-xs bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded-full">
+                  {metadataProposalRows.pending}
+                </span>
+              )}
+            </button>
+          )}
           <button
             onClick={() => switchTab('replace')}
             className={`flex items-center gap-1.5 px-4 py-2 text-sm font-medium border-b-2 -mb-px transition-colors ${
@@ -1072,6 +1112,10 @@ const WorkManage: React.FC = () => {
 
         {activeTab === 'exemplars' && workId && agentAccess && (
           <ExemplarProposalsTab workId={workId} token={authToken} onChanged={onExemplarProposalsChanged} />
+        )}
+
+        {activeTab === 'metadata' && workId && agentAccess && (
+          <MetadataProposalsTab workId={workId} token={authToken} onChanged={onMetadataProposalsChanged} />
         )}
 
         {activeTab === 'pages' && (

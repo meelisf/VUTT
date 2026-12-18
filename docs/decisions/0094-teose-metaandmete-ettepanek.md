@@ -1,6 +1,6 @@
 # 0094 — Teose metaandmete ettepanek: väljapõhised toimingud agendikoodiga
 
-**Staatus:** ettepanek (2026-12-18), arutlusel. Issue: #935.
+**Staatus:** vastu võetud, teostatud (2026-12-18). Issue: #935.
 **Seotud:** ADR 0058 (MCP esitab ainult ootel ettepaneku), ADR 0012 (muutusteta salvestus on no-op),
 ADR 0031/0069 (õigused, kogu nähtavus), ADR 0057 (osad), ADR 0075 (seosed), ADR 0076 (eksemplarid,
 `archive_refs` tuletatakse)
@@ -53,8 +53,8 @@ Teose bibliograafilistele väljadele ettepanekut ei ole.
    suletud alles siis, kui kõik read on otsustatud. Otsustatud read säilivad ka ettepaneku
    aegumisel, nagu eksemplari ettepanekul.
 7. **Kinnitus käib olemasoleva tee kaudu ja kontrollib `seen`-i uuesti luku all.** Valitud read
-   rakendatakse ühe `save_work_metadata` kutsega `metadata_lock`-i all. Luku SEES loetakse
-   `_metadata.json` uuesti ja iga valitud rea `seen` võrreldakse kettal olevaga, sest ülevaatusvaate
+   rakendatakse ühe `metadata_ops.bulk_update_works(all_or_nothing=True)` kutsega: selle
+   transform jookseb `metadata_lock`-i SEES, loeb `_metadata.json`-i uuesti ja iga valitud rea `seen` võrreldakse kettal olevaga, sest ülevaatusvaate
    avamise järel võis väli muutuda. Kui mõni valitud rida on aegunud, lükatakse kogu kinnitus
    tagasi vastusega 409 ja aegunud read nimetatakse. Midagi ei kirjutata, toimetaja näeb uut
    seisu ja valib uuesti. Edu korral on tulemus üks commit (autor on toimetaja, treiler
@@ -66,7 +66,14 @@ Teose bibliograafilistele väljadele ettepanekut ei ole.
 - Uus väli lubatud loendis tähendab valideerimist hoidlas JA ülevaatusvaates. Laiendada ainult siis,
   kui väljal ei ole oma kirjutusteed.
 - Agent ei saa ühegi rea kaudu muuta teose nähtavust ega ligipääsu.
+- Teostus: hoidla `server/work_metadata_proposals.py` (`state/work_metadata_proposals.sqlite3`),
+  otspunktid `server/routers/work_metadata_proposals.py` (`POST /works/metadata-proposals/source`
+  ja `…/submit` koodiga, `GET /works/{id}/metadata-proposals`, `POST …/decide`), MCP
+  `get_work_metadata_source` + `submit_work_metadata_proposal`, vahekaart „Metaandmed”
+  (`src/pages/manage/metadata/MetadataProposalsTab.tsx`, `/work/{id}/manage?tab=metadata`).
+  `seen` võrreldakse projektsioonis `fields_view` / `_key`: olem id järgi (sildi rikastus ei
+  aegu), keeled hulgana, isikud (id, roll) järjendina.
 - Ülevaatus on `/admin/agents` all nagu teistel liikidel: diff välja kaupa, valik ja tagasilükkamine
   rea kaupa.
 - Uus tuletatud väli (nagu `year` `dating`-ust) ei kuulu lubatud loendisse. Lubatud on ainult
-  autoriteetne väli, mille tuletuse teeb `save_work_metadata` tee.
+  autoriteetne väli, mille tuletuse teeb `metadata_ops` kirjutustee (`dating_updates`).

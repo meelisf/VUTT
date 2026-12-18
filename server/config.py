@@ -319,6 +319,9 @@ RATE_LIMITS = {
     # Agendi lehe teksti ettepanekud (#641): source/submit on autentimata (kood on õigus).
     '/works/text-proposals-submit': (30, 300),
     '/works/text-proposals-source': (120, 300),
+    # Agendi metaandmete ettepanekud (#935, ADR 0094): source/submit on autentimata (kood on õigus).
+    '/works/metadata-proposals-submit': (30, 300),
+    '/works/metadata-proposals-source': (120, 300),
 }
 
 # =========================================================

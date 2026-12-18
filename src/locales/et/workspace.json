@@ -462,7 +462,54 @@
     "pairsRemoved_other": "{{count}} eksemplari pildipaari eemaldati, sest lehed muutusid.",
     "scanOrigin": "Skaneering:",
     "scanOriginUnset": "alus märkimata",
-    "scanOriginMark": "Märgi alus…"
+    "scanOriginMark": "Märgi alus…",
+    "metadataProposals": {
+      "tab": "Metaandmed",
+      "title": "Agendi metaandmete ettepanekud",
+      "help": "Iga rida muudab ühte välja või märgib kahtluse. Kinnita või lükka tagasi rea kaupa; valimata read jäävad ootele. Kinnitamisel kontrollitakse, et väli pole vahepeal muutunud.",
+      "none": "Selle teose kohta ettepanekuid ei ole.",
+      "loadError": "Ettepanekute laadimine ebaõnnestus.",
+      "decideError": "Otsust ei salvestatud.",
+      "accepted": "Ettepanek kinnitatud.",
+      "rejected": "Ettepanek tagasi lükatud.",
+      "acceptSelected": "Kinnita valitud",
+      "accept": "Kinnita",
+      "acknowledge": "Nähtud",
+      "reject": "Lükka tagasi",
+      "select": "Vali rida",
+      "colField": "Väli",
+      "colCurrent": "Praegu",
+      "colProposed": "Ettepanek",
+      "colSource": "Allikas",
+      "flag": "Kahtlus",
+      "workFlag": "Agendi hinnangul ei pruugi skaneeringud ja metaandmed kirjeldada sama teost. Otsusta enne väljaridade kinnitamist, kas parandada metaandmeid või pilte.",
+      "wholeWork": "terve teos",
+      "page": "lk {{page}}",
+      "typeWarning": "Tüüp määrab OCR-mudeli ja otsingufiltri. Kinnitus uut OCR-i ei käivita.",
+      "derivedYear": "aasta: {{year}}",
+      "notCommitted": "Metaandmed salvestati, aga Git versioonihalduse commit ebaõnnestus.",
+      "fields": {
+        "title": "Pealkiri",
+        "dating": "Dateering",
+        "location": "Trükikoht",
+        "publisher": "Trükkal",
+        "genre": "Žanr",
+        "languages": "Keeled",
+        "type": "Tüüp",
+        "creators": "Isikud"
+      },
+      "types": {
+        "Q1261026": "trükis",
+        "Q87167": "käsikiri"
+      },
+      "state": {
+        "stale": "väli on vahepeal muutunud",
+        "expired": "ettepanek on aegunud",
+        "accepted": "kinnitatud",
+        "rejected": "tagasi lükatud",
+        "pending": "ootel"
+      }
+    }
   },
   "metadata": {
     "title": "Metaandmed",

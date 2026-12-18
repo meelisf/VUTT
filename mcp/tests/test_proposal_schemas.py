@@ -10,10 +10,12 @@ import pytest
 from vutt_mcp import exemplars as exemplars_mod
 from vutt_mcp import page_text
 from vutt_mcp import parts as work_parts_mod
+from vutt_mcp import work_metadata as work_metadata_mod
 from vutt_mcp.server import build_server
 
 SUBMIT_TOOLS = ("submit_page_text_proposal", "submit_work_parts_proposal",
-                "submit_exemplar_proposal", "submit_person_enrichment_proposal")
+                "submit_exemplar_proposal", "submit_person_enrichment_proposal",
+                "submit_work_metadata_proposal")
 
 
 def _vaeljadeta_objektid(node, path, defs, found):
@@ -58,6 +60,7 @@ def capture(monkeypatch):
     monkeypatch.setattr(page_text, "submit", grab("page_text"))
     monkeypatch.setattr(work_parts_mod, "submit_parts", grab("parts"))
     monkeypatch.setattr(exemplars_mod, "submit_exemplars", grab("exemplars"))
+    monkeypatch.setattr(work_metadata_mod, "submit", grab("metadata"))
     return got
 
 
@@ -102,6 +105,21 @@ async def test_eksemplarid_jouavad_muutmata(capture):
     await _call(server, "submit_exemplar_proposal",
                 {"handoff_code": "c", "work_id": "w", "rows": rows})
     assert capture["exemplars"][3] == rows
+
+
+async def test_metaandmete_read_jouavad_muutmata(capture):
+    import json
+    server = build_server(client=object(), base_url="http://x")
+    rows = [{"op": "flag", "field": "*", "note": "n", "sources": [{"kind": "page", "page": 1, "quote": "q"}]},
+            {"op": "set", "field": "dating", "value": {"start": "1651-06-04"}, "seen": None,
+             "sources": [{"kind": "ester", "ref": "b2077327"}], "lisavoti": 1},
+            {"op": "set", "field": "creators", "value": [{"id": "vutt:Pa", "role": "auctor"}],
+             "seen": [], "sources": [{"kind": "ester", "ref": "b2077327"}]}]
+    await _call(server, "submit_work_metadata_proposal", {"handoff_code": "c", "work_id": "w", "rows": rows})
+    assert capture["metadata"][3] == rows
+    await _call(server, "submit_work_metadata_proposal",
+                {"handoff_code": "c", "work_id": "w", "rows": json.dumps(rows)})
+    assert capture["metadata"][3] == rows
 
 
 async def test_isikukaardi_kirjed_jouavad_muutmata():
