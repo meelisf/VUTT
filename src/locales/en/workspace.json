@@ -488,6 +488,9 @@
       "typeWarning": "The type selects the OCR model and the search filter. Accepting does not start a new OCR run.",
       "derivedYear": "year: {{year}}",
       "notCommitted": "The metadata was saved, but the Git commit failed.",
+      "saving": "Saving the changes and writing the version history…",
+      "savingDecision": "Saving the decision…",
+      "acceptedIndexing": "Changes saved. The search index is updating in the background — the workspace and search may show the old value for a moment.",
       "fields": {
         "title": "Title",
         "dating": "Dating",

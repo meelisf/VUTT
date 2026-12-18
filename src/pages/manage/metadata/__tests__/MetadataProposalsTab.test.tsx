@@ -101,6 +101,20 @@ describe('MetadataProposalsTab', () => {
       [{ proposal_id: 'p1', index: 1 }], 'reject', 'tok'));
   });
 
+  it('kinnituse ajal on ooteteade, edu järel teade taustal uuenevast indeksist', async () => {
+    api.listMetadataProposals.mockResolvedValue([proposal()]);
+    let resolve: (v: unknown) => void = () => {};
+    api.decideMetadataProposals.mockReturnValue(new Promise(r => { resolve = r; }));
+    render(<MetadataProposalsTab workId="w1" token="tok" />);
+    await screen.findByText('SveoGothicum jus civile');
+    expect(screen.queryByTestId('decide-status')).toBeNull();
+    fireEvent.click(rowOf('SveoGothicum jus civile').querySelector('button')!);
+    expect((await screen.findByTestId('decide-status')).textContent).toContain('manage.metadataProposals.saving');
+    resolve({ accepted: 1, rejected: 0, updated: true });
+    await waitFor(() => expect(notify).toHaveBeenCalledWith('manage.metadataProposals.acceptedIndexing', 'success'));
+    await waitFor(() => expect(screen.queryByTestId('decide-status')).toBeNull());
+  });
+
   it('commitimata salvestus on hoiatus, mitte edu', async () => {
     api.listMetadataProposals.mockResolvedValue([proposal()]);
     api.decideMetadataProposals.mockResolvedValue({ accepted: 1, rejected: 0, updated: true, git_committed: false });
