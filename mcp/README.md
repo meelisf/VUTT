@@ -114,6 +114,8 @@ Kolm asja, mis üllatavad:
 | `get_work_exemplars` | Teose eksemplarid püsiva `id`-ga (hoidja, kohaviit, konvoluut jm) + hoidjate register; piiratud teose kohta viga (#703) |
 | `get_works_exemplars` | Sama mitme teose kohta ühe päringuga (kuni 50 `work_id`-d); piiratud/puuduv teos läheb `errors`-i. Kasuta tsükli asemel — server piirab sagedust (nginx `vutt_api`, ~10 päringut sekundis kogu ülikooli IP kohta) |
 | `submit_exemplar_proposal` | Eksemplaride ettepanek ESTERi põhjal (uus eksemplar / olemasoleva muudatus `base`-iga, igal real ESTERi allikas); koodi andnud toimetaja kinnitab teose halduse „Eksemplarid" vahekaardil; teost ei muuda |
+| `get_work_metadata_source` | Teose parandatavate metaandmeväljade praegune väärtus (`seen` alus) + lubatud tüübid ja rollid; nõuab agendikoodi (#935) |
+| `submit_work_metadata_proposal` | Metaandmete ettepanek väljade kaupa (`set` koos `seen`-iga või `flag`; igal real `sources[]`: ESTER ja/või skaneeringu leht); koodi andnud toimetaja otsustab teose halduse „Metaandmed" vahekaardil rea kaupa; teost ei muuda (ADR 0094) |
 | `get_page_source` | Lehe toortekst (märgendus, reavahetused) + `stem` + `text_hash` + lubatud tägid; nõuab agendikoodi (#641) |
 | `submit_page_text_proposal` | Lehe teksti asendused (`old` → `new`) ootel ettepanekuna; koodi andnud toimetaja vaatab Workspace'is pildi kõrval üle; lehti ei muuda |
 | `list_filter_values` | Legaalsed filtriväärtused |
@@ -125,7 +127,7 @@ väga suure või vigase kaardi korral annab vea.
 admin (#869) loob selle VUTT-i agentide lehel (`/admin/agents` → „Loo agendikood",
 `POST /api/files/agent-handoff`) ja
 sama kood kehtib `submit_person_enrichment_proposal`-ile, `submit_work_parts_proposal`-ile,
-`submit_exemplar_proposal`-ile ning `get_page_source` / `submit_page_text_proposal`-ile — kõigis teostes ja kõigil
+`submit_exemplar_proposal`-ile, `submit_work_metadata_proposal`-ile ning `get_page_source` / `submit_page_text_proposal`-ile — kõigis teostes ja kõigil
 isikutel, 8 h, iga liigi esituste lae piires. Tööriistad talletavad ainult ajutise
 ettepaneku. Ootel ettepanekud on samal lehel ühes loendis (admin näeb oma koodiga tulnuid,
 superadmin kõiki)

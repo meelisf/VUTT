@@ -460,7 +460,7 @@
     "proposalsTitle": "Ootel ettepanekud",
     "error": "Toiming ebaõnnestus: {{error}}",
     "createCode": "Loo agendikood",
-    "codeHelp": "Kood kehtib kõigile teostele ja isikutele: lehe tekst (kuni {{text}} esitust), teose osad (kuni {{parts}}), eksemplarid (kuni {{exemplars}}) ja isikukaardid (kuni {{persons}}). Anna see agendile.",
+    "codeHelp": "Kood kehtib kõigile teostele ja isikutele: lehe tekst (kuni {{text}} esitust), teose osad (kuni {{parts}}), eksemplarid (kuni {{exemplars}}), metaandmed (kuni {{metadata}}) ja isikukaardid (kuni {{persons}}). Anna see agendile.",
     "copy": "Kopeeri",
     "copied": "Kopeeritud",
     "expires": "Aegub",
@@ -468,7 +468,8 @@
       "text": "Tekst",
       "parts": "Osad",
       "person": "Isik",
-      "exemplars": "Eksemplarid"
+      "exemplars": "Eksemplarid",
+      "metadata": "Metaandmed"
     },
     "pending": "ootel {{count}}",
     "stale": "aegunud {{count}}",

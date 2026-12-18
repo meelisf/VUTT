@@ -55,6 +55,7 @@ export default function AgentProposalsPanel({ token, showOwner = false }: {
     parts: t('agents.kind.parts'),
     person: t('agents.kind.person'),
     exemplars: t('agents.kind.exemplars'),
+    metadata: t('agents.kind.metadata'),
   };
 
   return (

@@ -13,6 +13,7 @@ from server import agent_proposals as ap
 from server import page_text_proposals as ptp
 from server import work_part_proposals as wpp
 from server import exemplar_proposals as epp
+from server import work_metadata_proposals as wmp
 from server.prosopography import enrichment_proposals as ep
 
 
@@ -25,7 +26,7 @@ ITEM = {"kind": "occupation", "match_status": "matched", "raw_occupation": "Prof
 
 @pytest.fixture
 def work(tmp_path, monkeypatch):
-    for mod, name in ((ptp, "ptp"), (wpp, "wpp"), (ep, "ep"), (epp, "epp")):
+    for mod, name in ((ptp, "ptp"), (wpp, "wpp"), (ep, "ep"), (epp, "epp"), (wmp, "wmp")):
         monkeypatch.setattr(mod, "DB_PATH", str(tmp_path / f"{name}.sqlite3"))
     d = tmp_path / "slug-w1"
     d.mkdir()
@@ -99,7 +100,7 @@ def test_handoff_registreerib_kolmes(client, work):
     assert r.status_code == 200
     h = r.json()
     assert h["max_uses"] == {"text": ptp.MAX_USES, "parts": wpp.MAX_USES, "persons": ep.ANY_MAX_USES,
-                             "exemplars": epp.MAX_USES}
+                             "exemplars": epp.MAX_USES, "metadata": wmp.MAX_USES}
     assert set(h) == {"code", "expires_at", "max_uses"}
     ptp.check_code(h["code"], "w1")                                      # ei viska
     assert wpp.submit(h["code"], "w1", work, wpp.pages_version(work), [LETTER])["status"] == "pending"
@@ -300,6 +301,21 @@ def test_loend_naitab_eksemplari_ettepanekut(client, work, monkeypatch):
     assert _by_kind(client.get("/agent-proposals").json(), "exemplars") == []
     client.state["user"] = {"username": "teine", "role": "superadmin"}
     assert len(_by_kind(client.get("/agent-proposals").json(), "exemplars")) == 1
+
+
+def test_loend_naitab_metaandmete_ettepanekut(client, work, monkeypatch):
+    from server import work_parts
+    monkeypatch.setattr(work_parts, "page_stems", lambda wd: ["t-001"])
+    code = client.post("/agent-handoff").json()["code"]
+    row = {"op": "set", "field": "title", "value": "Epistolae selectae", "seen": "Epistolae",
+           "sources": [{"kind": "page", "page": 1, "quote": "EPISTOLAE SELECTAE"}]}
+    res = wmp.submit(code, "w1", work, [row])
+    (item,) = _by_kind(client.get("/agent-proposals").json(), "metadata")
+    assert item == {"kind": "metadata", "proposal_id": res["proposal_id"], "target_id": "w1",
+                    "target_label": "Epistolae", "target_url": "/work/w1/manage?tab=metadata",
+                    "pending": 1, "stale": 0, "created_at": item["created_at"], "username": "ed"}
+    client.state["user"] = {"username": "teine", "role": "admin", "agent_access": True}
+    assert _by_kind(client.get("/agent-proposals").json(), "metadata") == []
 
 
 def test_otsus_voorale_ettepanekule_ainult_superadminil(client, work, monkeypatch):

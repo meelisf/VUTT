@@ -114,7 +114,7 @@ describe('AgentProposalsPanel', () => {
   it('koodi loomine näitab koodi ja lage', async () => {
     svc.listAgentProposals.mockResolvedValue([]);
     svc.createAgentHandoff.mockResolvedValue({
-      code: 'KOOD-123', expires_at: 1_700_000_000, max_uses: { text: 20, parts: 20, persons: 200, exemplars: 20 },
+      code: 'KOOD-123', expires_at: 1_700_000_000, max_uses: { text: 20, parts: 20, persons: 200, exemplars: 20, metadata: 20 },
     });
     const { container } = renderIt();
     fireEvent.click(screen.getByText('agents.createCode'));

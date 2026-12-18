@@ -462,7 +462,54 @@
     "pairsRemoved_other": "{{count}} exemplar image pairings were removed because pages changed.",
     "scanOrigin": "Scan:",
     "scanOriginUnset": "source not marked",
-    "scanOriginMark": "Mark source…"
+    "scanOriginMark": "Mark source…",
+    "metadataProposals": {
+      "tab": "Metadata",
+      "title": "Agent proposals for metadata",
+      "help": "Each row changes one field or raises a concern. Accept or reject row by row; unselected rows stay pending. Accepting checks that the field has not changed in the meantime.",
+      "none": "There are no proposals for this work.",
+      "loadError": "Failed to load proposals.",
+      "decideError": "The decision was not saved.",
+      "accepted": "Proposal accepted.",
+      "rejected": "Proposal rejected.",
+      "acceptSelected": "Accept selected",
+      "accept": "Accept",
+      "acknowledge": "Seen",
+      "reject": "Reject",
+      "select": "Select row",
+      "colField": "Field",
+      "colCurrent": "Current",
+      "colProposed": "Proposed",
+      "colSource": "Source",
+      "flag": "Concern",
+      "workFlag": "The agent thinks the scans and the metadata may not describe the same work. Before accepting field rows, decide whether to correct the metadata or the images.",
+      "wholeWork": "whole work",
+      "page": "p. {{page}}",
+      "typeWarning": "The type selects the OCR model and the search filter. Accepting does not start a new OCR run.",
+      "derivedYear": "year: {{year}}",
+      "notCommitted": "The metadata was saved, but the Git commit failed.",
+      "fields": {
+        "title": "Title",
+        "dating": "Dating",
+        "location": "Place of printing",
+        "publisher": "Printer",
+        "genre": "Genre",
+        "languages": "Languages",
+        "type": "Type",
+        "creators": "Persons"
+      },
+      "types": {
+        "Q1261026": "printed matter",
+        "Q87167": "manuscript"
+      },
+      "state": {
+        "stale": "the field has changed in the meantime",
+        "expired": "the proposal has expired",
+        "accepted": "accepted",
+        "rejected": "rejected",
+        "pending": "pending"
+      }
+    }
   },
   "metadata": {
     "title": "Metadata",

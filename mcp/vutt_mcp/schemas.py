@@ -17,7 +17,7 @@ serverile, kes annab mudelile arusaadava veateate. Seepärast:
 - tüübid on leebed (pydantic v2 ei tee int → str): vale väärtuse lükkab server
   tagasi oma veateatega.
 """
-from typing import NotRequired, TypedDict
+from typing import Any, NotRequired, TypedDict
 
 from pydantic import ConfigDict
 
@@ -167,6 +167,27 @@ class ExemplarRow(TypedDict):
     fields: NotRequired[ExemplarFields | None]
     base: NotRequired[ExemplarBase | None]
     source: NotRequired[ExemplarSource | None]
+
+
+# --- Teose metaandmed (submit_work_metadata_proposal) -------------------------------
+
+@_allow_extra
+class MetadataSource(TypedDict):
+    kind: str
+    ref: NotRequired[str | None]
+    page: NotRequired[int | None]
+    quote: NotRequired[str | None]
+
+
+@_allow_extra
+class MetadataRow(TypedDict):
+    """`value`/`seen` kuju sõltub väljast (string, objekt, massiiv või null) — server kontrollib."""
+    op: str
+    field: str
+    value: NotRequired[Any]
+    seen: NotRequired[Any]
+    sources: NotRequired[list[MetadataSource] | None]
+    note: NotRequired[str | None]
 
 
 # --- Isikukaart (submit_person_enrichment_proposal) -----------------------------------

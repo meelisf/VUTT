@@ -15,9 +15,10 @@ from . import format as fmt
 from . import page_text
 from . import parts as work_parts_mod
 from . import exemplars as exemplars_mod
+from . import work_metadata as work_metadata_mod
 from . import persons
 from . import queries
-from .schemas import EnrichmentItem, ExemplarRow, PageTextEdit, ProposedPerson, WorkPart
+from .schemas import EnrichmentItem, ExemplarRow, MetadataRow, PageTextEdit, ProposedPerson, WorkPart
 from . import work_sets as work_sets_mod
 from .client import VuttClient
 from .config import load_settings
@@ -667,6 +668,49 @@ def _register_person_tools(mcp: MCPServer, client, base_url: str) -> None:
         Kui sinu tööriistakiht kaotab objektide massiivi (saabub null), anna sama massiiv JSON-stringina.
         """
         return exemplars_mod.submit_exemplars(client, handoff_code, work_id, rows, note)
+
+    @mcp.tool(structured_output=False)
+    async def get_work_metadata_source(handoff_code: str, work_id: str) -> str:
+        """Teose parandatavate metaandmeväljade PRAEGUNE väärtus ettepaneku aluseks (JSON).
+
+        handoff_code tuleb toimetajalt VUTT-i agentide lehelt (/admin/agents); kehtib 8 h,
+        kõigis teostes. Lugemine kasutuskorda ei kuluta. Vastuses: fields (title, dating,
+        location, publisher, genre, languages, type, creators), pages (skaneeringute arv),
+        types (lubatud Q-koodid), roles (lubatud isikurollid). submit_work_metadata_proposal'i
+        `seen` = fields[väli] TÄPSELT siit, mitte get_work'i kuvatekst.
+        """
+        return work_metadata_mod.source(client, handoff_code, work_id)
+
+    @mcp.tool(structured_output=False)
+    async def submit_work_metadata_proposal(handoff_code: str, work_id: str, rows: list[MetadataRow],
+                                            note: str | None = None) -> str:
+        """Esitab teose metaandmete paranduse OOTEL ettepanekuna; teost ei muudeta.
+
+        Loe ENNE get_work_metadata_source. Rida on üks kahest:
+        - {op: "set", field, value, seen, sources, note?} — väli uueks väärtuseks; seen =
+          get_work_metadata_source'i fields[field]. Iga väli ettepanekus ainult üks kord.
+        - {op: "flag", field (väli või "*" = terve teos), note, sources} — kahtlus, väärtust
+          ei muuda. Kasuta, kui sa EI tea õiget väärtust.
+        Väljad ja value kuju:
+          title: string · dating: {start: "YYYY[-MM[-DD]]", end?, kind?: span|uncertain,
+          calendar?: julian|gregorian|swedish, approximate?: bool, note?, source_text?} —
+          aastat (year) eraldi EI pakuta, see tuletatakse · location: {label, id?: "Q…"} või
+          null · publisher (trükkal): {id: "vutt:P…"} või null · genre: [{id: "Q…", label}] ·
+          languages: ["lat", "deu", …] (ISO 639-3; teoses SISULISELT esinevad keeled) ·
+          type: "Q1261026" (trükis) | "Q87167" (käsikiri) · creators: [{id: "vutt:P…", role}]
+          — TERVE loend, ainult olemasolevad VUTT-i isikud (search_persons), nime paneb server.
+        Kogusid, osi, seoseid ega eksemplare/arhiiviviiteid siin EI muudeta (neil on oma
+        tööriistad).
+        sources (vähemalt üks igal real): {kind: "ester", ref: "b2077327", quote?} ja/või
+        {kind: "page", page: N (skaneeringu järjekorranumber), quote: SÕNASÕNALINE lõik lehelt}.
+
+        TEOSE IDENTITEET: kui skaneeringud ja metaandmed kirjeldavad ERI teoseid (tiitelleht
+        on teine trükis), esita ESMALT {op: "flag", field: "*", note: …} ja lisa väljaread
+        samasse ettepanekusse — toimetaja otsustab, kas parandada metaandmed või pildid.
+        Kuni 20 rida. Võrguvea järel ära saada sama ettepanekut pimesi uuesti.
+        Kui sinu tööriistakiht kaotab objektide massiivi (saabub null), anna sama massiiv JSON-stringina.
+        """
+        return work_metadata_mod.submit(client, handoff_code, work_id, rows, note)
 
     @mcp.tool(structured_output=False)
     async def get_page_source(handoff_code: str, work_id: str, page: int) -> str:

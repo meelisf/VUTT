@@ -6,7 +6,7 @@
 import { FILE_API_URL } from '../config';
 import { apiGet, apiPost } from './apiClient';
 
-export type AgentProposalKind = 'text' | 'parts' | 'person' | 'exemplars';
+export type AgentProposalKind = 'text' | 'parts' | 'person' | 'exemplars' | 'metadata';
 
 export interface AgentProposal {
   kind: AgentProposalKind;
@@ -26,7 +26,7 @@ export interface AgentProposal {
 export interface AgentHandoff {
   code: string;
   expires_at: number;
-  max_uses: { text: number; parts: number; persons: number; exemplars: number };
+  max_uses: { text: number; parts: number; persons: number; exemplars: number; metadata: number };
 }
 
 function call<T>(token: string, path: string, init: { method?: 'POST' } = {}): Promise<T> {
