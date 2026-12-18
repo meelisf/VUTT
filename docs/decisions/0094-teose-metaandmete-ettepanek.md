@@ -22,23 +22,42 @@ Teose bibliograafilistele väljadele ettepanekut ei ole.
    kontrollib koodi ENNE igat sisulist valideerimist (N19-06). Loend on `GET /agent-proposals` all ja
    nähtavus `proposal_scope` järgi.
 2. **Ettepanek koosneb väljapõhistest toimingutest, mitte `_metadata.json` tervikust.** Iga rida on
-   `{op, field, value, seen, source}`. Kirjutusvälja `seen` paneb agent sellest, mida ta luges.
-   Aegumine (`stale`) arvutatakse lugemisel välja kaupa. Aegunud rida ei blokeeri teisi.
-3. **Lubatud väljad on suletud loend:** `title`, `year`, `location`, `publisher`, `genre`,
+   `{op, field, value, seen, sources}`. Välja `seen` paneb agent sellest, mida ta luges.
+   Aegumine (`stale`) arvutatakse lugemisel välja kaupa, ja aegunud rida ei blokeeri teisi.
+3. **Lubatud väljad on suletud loend:** `title`, `dating`, `location`, `publisher`, `genre`,
    `languages`, `type`, `creators` (`set` kogu loendile; isik ainult olemasoleva `vutt:P…` ID-ga,
    roll lubatud rollide hulgast).
+   - **Dateering käib ainult `dating`-u kaudu, `year` ei ole lubatud.** `work_dating.dating_updates`
+     tuletab `dating`-ust `year` ja `year_display` välja. Ainult aasta muutmine jätaks need
+     `dating`-uga vastuollu. Väärtus valideeritakse submitil `clean_dating`-uga. Ülevaatusvaade
+     näitab ka tuletatud `year` / `year_display` muutust.
    - `type` on ainult `Q1261026` või `Q87167`. Muutus mõjutab OCR-mudeli valikut (`reocr`) ja
      Meili `type_ids`-i. Kinnitus EI käivita uut OCR-i. Ülevaatusvaade näitab hoiatust.
    - Välja jäävad **kogud** (nähtavus ja õigused, ADR 0031/0069), **osad** (ADR 0057), **seosed**
      (ADR 0075) ja **arhiiviviited** (tuletatakse eksemplaridest, ADR 0076; nende jaoks on
      eksemplari ettepanek).
-4. **Tõend on kohustuslik igal real:** `source.kind = "ester"` (server kontrollib kirje numbri kuju
-   nagu eksemplari ettepanekul) või `"page"` (skaneeringu järjekorranumber + sõnasõnaline tsitaat).
+4. **Tõend on kohustuslik: `sources[]`, vähemalt üks kirje igal real.** Kirje on kas
+   `{kind: "ester", ref}` (server kontrollib numbri kuju nagu eksemplari ettepanekul) või
+   `{kind: "page", page, quote}` (skaneeringu järjekorranumber ja sõnasõnaline tsitaat). Sama
+   parandust võivad toetada nii ESTER kui ka tiitelleht, ja ülevaatus näitab mõlemat.
 5. **Kahtlus on oma toiming:** `flag` (väli või `field = "*"` kogu teose kohta), vaba tekst, väärtust
-   ei muuda. Näiteks „skaneeringud ja metaandmed ei klapi”. Kinnitus tähendab „nähtud”: kirjutust
-   ei toimu.
-6. **Kinnitus käib olemasoleva tee kaudu:** valitud read rakendatakse ühe `save_work_metadata`
-   kutsega `metadata_lock`-i all. Tulemus on üks commit (autor on toimetaja, treiler
+   ei muuda. Kinnitus tähendab „nähtud”, kirjutust ei toimu.
+   - **Teose identiteedi vastuolu on esmajoones `flag`.** Kui skaneeringud ja metaandmed kirjeldavad
+     eri teoseid (näiteks `rl0xle`), on viga võib-olla hoopis piltide vales seostamises. Siis
+     esitab agent `flag "*"` ja võib lisada identiteedivälju muutvad read ainult sama ettepaneku
+     sees. Ülevaatus näitab neid lipu all ühe rühmana. Toimetaja otsustab, kumba parandada:
+     metaandmeid (kinnitab read) või pilte (lükkab read tagasi, parandus käib teist teed). Seda
+     juhist annab MCP tööriista kirjeldus, sest server ise vastuolu ära tunda ei oska.
+6. **Iga rida otsustatakse eraldi.** Rea olek on `pending`, `accepted` või `rejected`. Kinnitus ja
+   tagasilükkamine käivad valitud ridade kohta, ja valimata read jäävad ootele. Ettepanek on
+   suletud alles siis, kui kõik read on otsustatud. Otsustatud read säilivad ka ettepaneku
+   aegumisel, nagu eksemplari ettepanekul.
+7. **Kinnitus käib olemasoleva tee kaudu ja kontrollib `seen`-i uuesti luku all.** Valitud read
+   rakendatakse ühe `save_work_metadata` kutsega `metadata_lock`-i all. Luku SEES loetakse
+   `_metadata.json` uuesti ja iga valitud rea `seen` võrreldakse kettal olevaga, sest ülevaatusvaate
+   avamise järel võis väli muutuda. Kui mõni valitud rida on aegunud, lükatakse kogu kinnitus
+   tagasi vastusega 409 ja aegunud read nimetatakse. Midagi ei kirjutata, toimetaja näeb uut
+   seisu ja valib uuesti. Edu korral on tulemus üks commit (autor on toimetaja, treiler
    `Proposal: <id>`) ja üks Meili sünk. Õigus on `can_write_work`. Muutusteta tulemus on no-op
    (ADR 0012).
 
@@ -47,4 +66,7 @@ Teose bibliograafilistele väljadele ettepanekut ei ole.
 - Uus väli lubatud loendis tähendab valideerimist hoidlas JA ülevaatusvaates. Laiendada ainult siis,
   kui väljal ei ole oma kirjutusteed.
 - Agent ei saa ühegi rea kaudu muuta teose nähtavust ega ligipääsu.
-- Ülevaatus on `/admin/agents` all nagu teistel liikidel: diff välja kaupa, valik rea kaupa.
+- Ülevaatus on `/admin/agents` all nagu teistel liikidel: diff välja kaupa, valik ja tagasilükkamine
+  rea kaupa.
+- Uus tuletatud väli (nagu `year` `dating`-ust) ei kuulu lubatud loendisse. Lubatud on ainult
+  autoriteetne väli, mille tuletuse teeb `save_work_metadata` tee.
