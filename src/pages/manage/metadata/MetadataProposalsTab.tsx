@@ -10,7 +10,7 @@
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ExternalLink } from 'lucide-react';
+import { ExternalLink, Loader2 } from 'lucide-react';
 import { useNotify } from '../../../contexts/FeedbackContext';
 import { apiErrorMessage } from '../../../services/apiClient';
 import { esterRecordUrl } from '../../../services/exemplarProposalsApi';
@@ -43,6 +43,8 @@ const MetadataProposalsTab: React.FC<Props> = ({ workId, token, onChanged }) => 
   const [proposals, setProposals] = useState<MetadataProposal[] | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
+  // Mis parasjagu käib (kinnitus kirjutab + commitib, tagasilükkamine ainult märgib).
+  const [working, setWorking] = useState<'accept' | 'reject' | null>(null);
 
   // Laadimine sõltub ainult teosest ja tokenist (vt ExemplarProposalsTab).
   const feedback = useRef({ t, notify });
@@ -64,9 +66,12 @@ const MetadataProposalsTab: React.FC<Props> = ({ workId, token, onChanged }) => 
   const decide = async (picks: Pick[], action: 'accept' | 'reject') => {
     if (!token || picks.length === 0) return;
     setBusy(true);
+    setWorking(action);
     try {
       const res = await decideMetadataProposals(workId, picks, action, token);
       if (res.git_committed === false) notify(t('manage.metadataProposals.notCommitted'), 'warning');
+      // Fail ja commit on valmis, otsinguindeks uueneb taustal (Meili sünk on asünkroonne).
+      else if (res.updated) notify(t('manage.metadataProposals.acceptedIndexing'), 'success');
       else notify(t(action === 'accept' ? 'manage.metadataProposals.accepted' : 'manage.metadataProposals.rejected'),
         'success');
       setSelected(new Set());
@@ -74,9 +79,11 @@ const MetadataProposalsTab: React.FC<Props> = ({ workId, token, onChanged }) => 
     } catch (e) {
       notify(apiErrorMessage(e, (e as Error)?.message || t('manage.metadataProposals.decideError')), 'error');
     } finally {
-      setBusy(false);
-      // Ka vea järel: väli võis vahepeal muutuda (409 stale).
+      // Ka vea järel: väli võis vahepeal muutuda (409 stale). Ooteolek kestab värske loendini,
+      // muidu näeks kasutaja hetkeks vana olekuga ridu.
       await load();
+      setBusy(false);
+      setWorking(null);
     }
   };
 
@@ -155,6 +162,12 @@ const MetadataProposalsTab: React.FC<Props> = ({ workId, token, onChanged }) => 
       <div className="flex flex-wrap items-center gap-3">
         <h2 className="font-semibold text-gray-800">{t('manage.metadataProposals.title')}</h2>
         <p className="text-xs text-gray-500 flex-1">{t('manage.metadataProposals.help')}</p>
+        {working && (
+          <span role="status" className="inline-flex items-center gap-1.5 text-xs text-amber-800" data-testid="decide-status">
+            <Loader2 size={13} className="animate-spin" />
+            {working === 'accept' ? t('manage.metadataProposals.saving') : t('manage.metadataProposals.savingDecision')}
+          </span>
+        )}
         <button type="button" disabled={busy || chosen.length === 0} onClick={() => void decide(chosen, 'accept')}
           className="px-3 py-1.5 rounded text-sm font-medium bg-amber-600 text-white hover:bg-amber-700 disabled:opacity-50">
           {t('manage.metadataProposals.acceptSelected')} ({chosen.length})

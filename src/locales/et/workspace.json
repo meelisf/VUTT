@@ -488,6 +488,9 @@
       "typeWarning": "Tüüp määrab OCR-mudeli ja otsingufiltri. Kinnitus uut OCR-i ei käivita.",
       "derivedYear": "aasta: {{year}}",
       "notCommitted": "Metaandmed salvestati, aga Git versioonihalduse commit ebaõnnestus.",
+      "saving": "Salvestan muudatused ja kirjutan versiooniajalukku…",
+      "savingDecision": "Salvestan otsuse…",
+      "acceptedIndexing": "Muudatused salvestatud. Otsinguindeks uueneb taustal — töölaual ja otsingus võib vana väärtus veel mõne hetke paista.",
       "fields": {
         "title": "Pealkiri",
         "dating": "Dateering",
