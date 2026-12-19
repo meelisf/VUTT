@@ -224,12 +224,17 @@ app.include_router(agent_proposals_router)
 from .traffic_monitor import TrafficMiddleware
 app.add_middleware(TrafficMiddleware)
 
+# Konfi commiti tõrke päis (D19-01). Puhas ASGI, CORS-i sees: päis peab läbima expose_headers'i.
+from .config_commit_report import ConfigCommitReportMiddleware
+app.add_middleware(ConfigCommitReportMiddleware)
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=ALLOWED_ORIGINS,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
+    expose_headers=["X-Vutt-Git-Committed"],
 )
 
 # =========================================================

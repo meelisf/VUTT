@@ -42,6 +42,20 @@ export function setSessionExpiredHandler(handler: SessionExpiredHandler | null):
   sessionExpiredHandler = handler;
 }
 
+/**
+ * Konfi commiti tõrke teavitaja (D19-01). Server lisab päise
+ * `X-Vutt-Git-Committed: false`, kui muudatus jõudis kettale, aga git-ajalukku
+ * mitte (`server/config_commit_report.py`). `FeedbackProvider` registreerib
+ * hoiatuse; ilma selleta no-op.
+ */
+type GitCommitFailedHandler = () => void;
+
+let gitCommitFailedHandler: GitCommitFailedHandler | null = null;
+
+export function setGitCommitFailedHandler(handler: GitCommitFailedHandler | null): void {
+  gitCommitFailedHandler = handler;
+}
+
 
 function getStoredToken(): string | null {
   if (typeof localStorage === 'undefined') return null;
@@ -123,6 +137,10 @@ async function apiRequest<T>(
   // hoopis fetchWithTimeout'iga otse — kumbagi ei tohi sessiooni aegumiseks lugeda.
   if (response.status === 401 && token) {
     sessionExpiredHandler?.();
+  }
+
+  if (response.headers?.get('X-Vutt-Git-Committed') === 'false') {
+    gitCommitFailedHandler?.();
   }
 
   const data = await parseJsonSafe(response);

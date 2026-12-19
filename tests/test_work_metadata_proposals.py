@@ -344,3 +344,10 @@ def test_aegunud_kinnitus_on_409(client, work):
     r = client.post("/works/w1/metadata-proposals/decide",
                     json={"items": [{"proposal_id": pid, "index": 0}], "action": "accept"})
     assert r.status_code == 409 and r.json()["detail"].startswith("stale")
+
+
+@pytest.mark.parametrize("items", [123, "abc", {"proposal_id": "x", "index": 0}, None, []])
+def test_vigane_items_on_400_mitte_500(client, work, items):
+    # D19-02: mitte-loend `items` jõudis list comprehensioni → TypeError → 500.
+    r = client.post("/works/w1/metadata-proposals/decide", json={"items": items, "action": "accept"})
+    assert r.status_code == 400 and r.json()["detail"] == "invalid_decision"

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ApiError, apiGet, apiPost, setSessionExpiredHandler } from '../apiClient';
+import { ApiError, apiGet, apiPost, setGitCommitFailedHandler, setSessionExpiredHandler } from '../apiClient';
 
 function jsonResponse(data: unknown, init: ResponseInit = {}) {
   return new Response(JSON.stringify(data), {
@@ -106,4 +106,32 @@ describe('apiClient', () => {
       .rejects.toMatchObject({ status: 429, retryAfter: 12 });
   });
 
+});
+
+// D19-01: konfi commiti tõrge tuleb päisest, kutsuja vastuse kuju on iga otspunkti oma.
+describe('apiClient: X-Vutt-Git-Committed', () => {
+  afterEach(() => {
+    setGitCommitFailedHandler(null);
+    vi.restoreAllMocks();
+  });
+
+  it('teatab, kui server ütleb, et commit ebaõnnestus', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse(
+      { key: 'x' }, { headers: { 'Content-Type': 'application/json', 'X-Vutt-Git-Committed': 'false' } },
+    ));
+    const handler = vi.fn();
+    setGitCommitFailedHandler(handler);
+
+    await expect(apiPost('/config/archives', { id: 'x' })).resolves.toEqual({ key: 'x' });
+    expect(handler).toHaveBeenCalledOnce();
+  });
+
+  it('ei teata päiseta vastusel', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse({ ok: true }));
+    const handler = vi.fn();
+    setGitCommitFailedHandler(handler);
+
+    await apiPost('/config/archives', { id: 'x' });
+    expect(handler).not.toHaveBeenCalled();
+  });
 });

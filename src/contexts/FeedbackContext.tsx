@@ -1,4 +1,6 @@
-import React, { createContext, useCallback, useContext, useMemo, useRef, useState, ReactNode } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+import { setGitCommitFailedHandler } from '../services/apiClient';
 import ConfirmModal from '../components/ConfirmModal';
 import { ErrorBanner, type BannerVariant } from '../components/ErrorBanner';
 
@@ -53,6 +55,13 @@ export const FeedbackProvider: React.FC<{ children: ReactNode }> = ({ children }
     if (variant === 'success') setTimeout(() => dismiss(id), SUCCESS_TIMEOUT_MS);
   }, [dismiss]);
 
+  // Konfi commiti tõrge tuleb vastuse päisest, mitte kutsuja andmetest (D19-01).
+  const { t } = useTranslation('common');
+  useEffect(() => {
+    setGitCommitFailedHandler(() => notify(t('common:error.gitCommitFailed'), 'warning'));
+    return () => setGitCommitFailedHandler(null);
+  }, [notify, t]);
+
   const value = useMemo(() => ({ confirm, notify }), [confirm, notify]);
 
   return (
@@ -87,7 +96,7 @@ function useFeedback() {
   return ctx;
 }
 
-/** `if (!(await askConfirm(t('…')))) return;` — natiivse `confirm()` asendus. */
+/** `if (!(await askConfirm(tekst))) return;` — natiivse `confirm()` asendus. */
 export const useConfirm = (): Confirm => useFeedback().confirm;
 
 /** Mitteblokeeriv teade (vaikimisi viga) — natiivse `alert()` asendus. */
