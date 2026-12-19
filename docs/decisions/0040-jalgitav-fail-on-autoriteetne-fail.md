@@ -96,3 +96,14 @@ koopiat, mitte vahemälu objekti — ebaõnnestunud salvestus ei jää vahemäll
 Muutusteta tulemus ei kirjuta ega commiti. Lukkude järjekord kohaliitmisel:
 `merge_operation_lock` → faili lukk → `person_lock` → git. Töökollektsioonid
 (`work_sets/`) jäävad oma `revision`-luku peale (ADR 0042).
+
+**Täiendus 2026-12-19 (D19-01): commiti tõrge jõuab kasutajani.** `save_config_with_git`
+ei viska commiti veal — fail jääb kettale ja tagastus on `{"success": False}` (kettale
+kirjutamise viga viskab). `mutate_config` märgib sellise tõrke päringu kontekstis
+(`server/config_commit_report.py`) ja vahevara lisab vastusele päise
+`X-Vutt-Git-Committed: false` (CORS-is `expose_headers`). Klient: `apiClient` →
+`setGitCommitFailedHandler` (registreerib `FeedbackProvider`) → hoiatus
+`common:error.gitCommitFailed`. Tulemust EI kanta läbi kutsujate tagastuskuju — neid on
+palju ja vastuste kuju on erinev. Väljaspool päringut (taustalõim, BackgroundTasks) jääb
+tõrge ainult logisse. Uus konfi kirjutustee saab hoiatuse kaasa, kui ta käib `mutate_config`-i
+ja klient `apiClient`-i kaudu.

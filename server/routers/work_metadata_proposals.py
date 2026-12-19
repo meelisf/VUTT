@@ -100,7 +100,9 @@ def metadata_proposals_decide(work_id: str, background_tasks: BackgroundTasks,
                               body: dict = Body(...), user=Depends(require_agent_access())):
     """`{items: [{proposal_id, index}], action: "accept" | "reject"}` — valitud `set`-read = üks commit."""
     path = _writable(work_id, user)
-    picks = [(i.get("proposal_id"), i.get("index")) if isinstance(i, dict) else None
-             for i in (body or {}).get("items") or []]
-    return _call(wmp.decide, work_id, path, user["username"], picks, (body or {}).get("action"),
+    items = body.get("items")
+    # Mitte-loend läheb muutmata `_parse_picks`-i → 400 `invalid_decision`, mitte 500 (D19-02).
+    picks = ([(i.get("proposal_id"), i.get("index")) if isinstance(i, dict) else None for i in items]
+             if isinstance(items, list) else items)
+    return _call(wmp.decide, work_id, path, user["username"], picks, body.get("action"),
                  background_tasks=background_tasks, see_all=proposal_scope(user))

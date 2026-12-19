@@ -13,6 +13,8 @@ from datetime import datetime
 from git import Repo, Actor
 from git.exc import InvalidGitRepositoryError, GitCommandError
 from .config import BASE_DIR, get_logger
+from .config_commit_report import note_config_commit_failed
+from .keyed_locks import KeyedLocks
 from .utils import atomic_write_json, atomic_write_text, sanitize_id
 
 logger = get_logger(__name__)
@@ -833,15 +835,12 @@ class ConfigChangeRejected(Exception):
 
 
 # Faili kaupa lukk (D11-02, #917). Protsessi-lokaalne nagu teised lukud.
-_config_locks = None
+# Luuakse mooduli laadimisel: laisk loomine lukuta võis anda kaks registrit (D19-04).
+# RLock: kohtade ja registrite varasemad lukud olid taassisenetavad.
+_config_locks = KeyedLocks(factory=threading.RLock)
 
 
 def _config_lock(path):
-    global _config_locks
-    if _config_locks is None:
-        from .keyed_locks import KeyedLocks
-        # RLock: kohtade ja registrite varasemad lukud olid taassisenetavad.
-        _config_locks = KeyedLocks(factory=threading.RLock)
     return _config_locks.get(os.path.realpath(path))
 
 
@@ -858,7 +857,9 @@ def mutate_config(filepath, mutate, username, message, *, missing_ok=False):
     `mutate` võib visata (nt `ConfigChangeRejected`, `HTTPException`) — siis ei
     kirjutata midagi. Muutusteta tulemus ei kirjuta ega commiti (ADR 0012).
     `message` võib olla funktsioon `(data) -> str`.
-    Tagastab `mutate` tulemuse. Lukkude järjekord: konfi lukk → `metadata_lock` /
+    Tagastab `mutate` tulemuse. Commiti tõrge ei ole erind: fail jääb kettale ja
+    vastus kannab päist `X-Vutt-Git-Committed: false` (`config_commit_report`, D19-01).
+    Lukkude järjekord: konfi lukk → `metadata_lock` /
     kasutajate lukk → git; vastupidist ei tohi tekkida.
     """
     with _config_lock(filepath):
@@ -878,7 +879,10 @@ def mutate_config(filepath, mutate, username, message, *, missing_ok=False):
         if data == before:
             return result
         msg = message(data) if callable(message) else message
-        save_config_with_git(filepath, data, username, msg)
+        saved = save_config_with_git(filepath, data, username, msg)
+        if isinstance(saved, dict) and saved.get("success") is False:
+            # Fail on kettal, ajalugu jäi vahele: klient saab päise ja näitab hoiatust (D19-01).
+            note_config_commit_failed(filepath)
         return result
 
 
