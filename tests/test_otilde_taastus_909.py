@@ -30,3 +30,7 @@ def test_lehemargid_eemaldatakse_ainult_lehe_servast():
         "  Tekst\n  taane", ["<lk algus>", "<lk lōpp>"])
     keskel = "a\n<lk lõpp>\nb"
     assert strip_markers(keskel) == (keskel, [])
+
+
+def test_rootsi_kohanimi_saab_o_tapiga():
+    assert restore("Overslō (Söderm.)", ["Overslō"])[0] == "Overslö (Söderm.)"

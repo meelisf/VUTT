@@ -28,6 +28,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(os.path.dirname(HERE)))
 
 BACK = str.maketrans("ōŌ", "õÕ")
+# Rootsi kohanimi: rootsi keeles õ-d ei ole.
+EXACT = {"Overslō": "Overslö"}
 MARKER_WORK = "h2pne7"
 MARKER_MESSAGE = "Impordi lehemärgid <lk algus>/<lk lõpp> eemaldatud, {n} lehte"
 _START = re.compile(r"\A\s*<lk algus>[ \t]*(?:\n[ \t]*(?=\n))*(?:\n|\Z)")
@@ -46,7 +48,7 @@ def restore(text: str, words) -> tuple[str, list]:
 
     def swap(m):
         done.append(m.group())
-        return m.group().translate(BACK)
+        return EXACT.get(m.group(), m.group().translate(BACK))
     return pattern.sub(swap, text), done
 
 
