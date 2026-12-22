@@ -288,6 +288,13 @@ const ExemplarMaterial: React.FC<ExemplarMaterialProps> = ({
 
   const btn = 'text-xs px-2 py-1 rounded border border-gray-300 bg-white text-gray-700 hover:bg-gray-50';
 
+  // Kummalgi plokil oma nupp: kõrvutus algab selle ploki esimesest lehest/pildist.
+  const compareButton = (seqKey: string) => canCompare && (
+    <button type="button" onClick={() => onCompare(seqKey, 0)} className={`${btn} inline-flex items-center gap-1`}>
+      <CompareIcon size={13} />{t('exemplarPage.compare')}
+    </button>
+  );
+
   return (
     <div className="bg-white rounded-xl border border-gray-200 shadow-sm" data-testid="exemplar-material">
       {tabsDecision.tabs.includes('paper') && (
@@ -316,28 +323,25 @@ const ExemplarMaterial: React.FC<ExemplarMaterialProps> = ({
             onChange={e => setCols(MAX_COLS + MIN_COLS - Number(e.target.value))} aria-label={t('thumbnails.columns')} />
           <button type="button" onClick={() => setCols(c => Math.max(c - 1, MIN_COLS))} disabled={cols <= MIN_COLS}
             className="px-2 py-0.5 border rounded disabled:opacity-40" title={t('thumbnails.larger')}>+</button>
-          {canCompare && (
-            <button type="button" onClick={() => onCompare(hasImages ? images!.key : pages.key, 0)}
-              className={`ml-auto ${btn} inline-flex items-center gap-1`}>
-              <CompareIcon size={13} />{t('exemplarPage.compare')}
-            </button>
-          )}
         </div>
       )}
 
       {activeTab === 'images' && hasPages && (
-        <section className="px-4 sm:px-5 py-3">
+        <section className="px-4 sm:px-5 py-3" data-testid="pages-section">
           <div className="flex flex-wrap items-center gap-2 mb-2">
             {isExemplar ? (
               <h3 className="text-sm font-semibold text-gray-800">
                 {t(isWitness ? 'exemplarPage.witnessPages' : 'exemplarPage.usedPages', { n: pages.items.length })}
               </h3>
             ) : <span className="text-xs text-gray-500">{t('exemplarPage.viewOnly')}</span>}
-            {canEdit && (
-              <Link to={`/work/${workId}/manage`} className="ml-auto text-xs text-primary-700 hover:text-primary-900">
-                {t('exemplarPage.managePages')}
-              </Link>
-            )}
+            <span className="ml-auto flex flex-wrap items-center gap-2">
+              {canEdit && (
+                <Link to={`/work/${workId}/manage`} className="text-xs text-primary-700 hover:text-primary-900">
+                  {t('exemplarPage.managePages')}
+                </Link>
+              )}
+              {compareButton(pages.key)}
+            </span>
           </div>
           {isExemplar && <p data-testid="pages-hint" className="mb-3 text-xs text-gray-600">{pagesHint}</p>}
           {grid(pages)}
@@ -345,7 +349,7 @@ const ExemplarMaterial: React.FC<ExemplarMaterialProps> = ({
       )}
 
       {activeTab === 'images' && isExemplar && (hasImages || canEdit) && (
-        <section className={`px-4 sm:px-5 py-3 ${hasPages ? 'border-t border-gray-100' : ''}`}>
+        <section data-testid="images-section" className={`px-4 sm:px-5 py-3 ${hasPages ? 'border-t border-gray-100' : ''}`}>
           <div className="flex flex-wrap items-center gap-2 mb-2">
             {hasImages && (
               <h3 className="text-sm font-semibold text-gray-800">
@@ -353,8 +357,9 @@ const ExemplarMaterial: React.FC<ExemplarMaterialProps> = ({
               </h3>
             )}
             {!hasImages && manifest && <span className="text-sm text-gray-500">{t('exemplarPage.noImages')}</span>}
-            {canEdit && manifest && (
-              <span className="ml-auto flex flex-wrap gap-2">
+            <span className="ml-auto flex flex-wrap items-center gap-2">
+              {canEdit && manifest && (
+                <>
                 <button type="button" className={btn} onClick={() => setAddOpen(true)}>{t('exemplarImages.editor.upload')}</button>
                 <button type="button" className={btn} onClick={() => setAdaOpen(true)}>{t('exemplarPage.adaImport')}</button>
                 {hasImages && (
@@ -363,8 +368,10 @@ const ExemplarMaterial: React.FC<ExemplarMaterialProps> = ({
                     {selecting ? t('exemplarImages.manage.selectDone') : t('exemplarImages.manage.select')}
                   </button>
                 )}
-              </span>
-            )}
+                </>
+              )}
+              {hasImages && compareButton(images!.key)}
+            </span>
           </div>
           {hasImages && (
             <p data-testid="images-hint" className="mb-3 text-xs text-gray-600">
