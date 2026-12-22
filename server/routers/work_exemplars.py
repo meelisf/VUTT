@@ -8,7 +8,7 @@ from fastapi import APIRouter, BackgroundTasks, Body, Depends, HTTPException, Re
 from starlette.concurrency import run_in_threadpool
 
 from ..access_ops import can_read_work, can_write_work
-from ..deps import optional_user, proposal_scope, require_agent_access, require_role
+from ..deps import optional_user, parse_items, proposal_scope, require_agent_access, require_role
 from ..utils import find_directory_by_id
 from ..work_sets_access import load_work_metadata_by_id
 from .. import work_exemplars as we
@@ -261,8 +261,7 @@ def exemplar_proposals_decide(work_id: str, background_tasks: BackgroundTasks,
                               body: dict = Body(...), user=Depends(require_agent_access())):
     """`{items: [{proposal_id, index}], action: "accept" | "reject"}` — partii = üks commit."""
     path = _writable(work_id, user)
-    picks = [(i.get("proposal_id"), i.get("index")) if isinstance(i, dict) else None
-             for i in (body or {}).get("items") or []]
+    picks = parse_items(body)
     return _epp(epp.decide, work_id, path, user["username"], picks, (body or {}).get("action"),
                 background_tasks=background_tasks)
 

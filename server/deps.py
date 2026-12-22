@@ -82,9 +82,30 @@ def admin_image_access(kind: str, param: str):
     return dependency
 
 
-async def get_json_data(request: Request):
-    """Loeb ja tagastab request body JSON-ina."""
-    return await request.json()
+async def get_json_data(request: Request) -> dict:
+    """Päringu keha JSON-objektina; vigane JSON või muu tüüp → 400.
+
+    Ruuter ei kutsu `request.json()`-it otse: käsitlemata viga annaks 500 ja kirje
+    admini vealogisse, ka sisselogimata päringu peale (D22-02). Erandid, mis vigast
+    keha ise käsitlevad, on loetletud valvuris `tests/test_vigane_json_keha.py`.
+    """
+    try:
+        data = await request.json()
+    except (ValueError, RecursionError):   # sh JSONDecodeError, UnicodeDecodeError
+        raise HTTPException(status_code=400, detail="Vigane JSON")
+    if not isinstance(data, dict):
+        raise HTTPException(status_code=400, detail="Vigane JSON")
+    return data
+
+
+def json_str(data: dict, key: str) -> str:
+    """Tekstiväli kehast; puuduv või null → "", muu tüüp → 400."""
+    value = data.get(key)
+    if value is None:
+        return ""
+    if not isinstance(value, str):
+        raise HTTPException(status_code=400, detail=f"Vigane väli: {key}")
+    return value
 
 
 def optional_user(request: Request):
@@ -142,3 +163,15 @@ def has_valid_session(headers: dict) -> bool:
     raw = (headers.get(b"authorization") or b"").decode("latin-1")
     token = raw.removeprefix("Bearer ").strip()
     return session_is_valid(token)
+
+
+def parse_items(body: dict):
+    """Ettepanekuotsuse `items: [{proposal_id, index}]` → paarid hoidlale.
+
+    Ühine kolmele ettepanekuliigile (D22-03). Mitte-loend läheb muutmata edasi:
+    hoidla vastab `invalid_decision` (400), mitte 500 (D19-02).
+    """
+    items = body.get("items")
+    if not isinstance(items, list):
+        return items
+    return [(i.get("proposal_id"), i.get("index")) if isinstance(i, dict) else None for i in items]

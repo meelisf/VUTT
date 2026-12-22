@@ -17,7 +17,7 @@ from ..client_errors import (
 )
 from ..cache_invalidation import _sitemap_cache, _home_cache
 from ..config import BASE_DIR
-from ..deps import optional_user as _get_optional_user, require_role
+from ..deps import get_json_data, optional_user as _get_optional_user, require_role
 from ..metadata_handler import build_home_meta_html, build_meta_html, build_person_meta_html, build_persons_meta_html, build_sitemap_xml, cached_person_meta_html, cached_work_meta_html
 from ..metadata_ops import save_work_metadata
 from ..prosopography.indices import _load_index_readonly, _load_work_collections
@@ -32,7 +32,7 @@ router = APIRouter()
 @router.post("/work/{work_id}/shareable")
 async def toggle_shareable(work_id: str, request: Request, background_tasks: BackgroundTasks, user=Depends(require_role("editor"))):
     """Seab teose shareable lipu. Body: {shareable: bool}. Nähtav editorile ja adminile."""
-    body = await request.json()
+    body = await get_json_data(request)
     shareable = bool(body.get("shareable", False))
 
     folder = await run_in_threadpool(find_directory_by_id, work_id)

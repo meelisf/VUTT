@@ -129,7 +129,7 @@ def delete_archive(archive_id: str, force: bool = False, user=Depends(require_ro
 @router.put("/admin/collections/{collection_id}")
 async def admin_update_collection(collection_id: str, request: Request, background_tasks: BackgroundTasks, user=Depends(require_role("superadmin"))):
     """Uuendab kollektsiooni name, description, description_long, color, visibility ja default_sort välju."""
-    body = await request.json()
+    body = await get_json_data(request)
 
     # Õigused liikusid eraldi delta-toimingule (ADR 0043 p2):
     # POST /admin/users/collection-rights. Vana väli lükatakse tagasi ENNE
@@ -273,7 +273,7 @@ def admin_collection_users(collection_id: str, user=Depends(require_role("admin"
 @router.post("/admin/collections")
 async def admin_create_collection(request: Request, user=Depends(require_role("superadmin"))):
     """Loob uue kollektsiooni. Body: {id, name_et, name_en, parent?, color?, is_virtual?}"""
-    body = await request.json()
+    body = await get_json_data(request)
     collection_id = body.get("id", "").strip()
     name_et = body.get("name_et", "").strip()
     name_en = body.get("name_en", "").strip()

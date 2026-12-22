@@ -75,8 +75,8 @@ def load_people_aliases():
         try:
             with open(PEOPLE_FILE, 'r', encoding='utf-8') as f:
                 return json.load(f)
-        except Exception:
-            pass
+        except Exception as e:
+            logger.warning(f"SÜNK: {PEOPLE_FILE} loetamatu, indeks jääb vaesem: {e}")
     return {}
 
 
@@ -86,8 +86,8 @@ def load_labels_store():
         try:
             with open(LABELS_FILE, 'r', encoding='utf-8') as f:
                 return json.load(f)
-        except Exception:
-            pass
+        except Exception as e:
+            logger.warning(f"SÜNK: {LABELS_FILE} loetamatu, indeks jääb vaesem: {e}")
     return {}
 
 
@@ -199,8 +199,8 @@ def sync_work_to_meilisearch(dir_name):
         try:
             with open(ARCHIVES_FILE, 'r', encoding='utf-8') as f:
                 _archives = json.load(f)
-        except Exception:
-            pass
+        except Exception as e:
+            logger.warning(f"SÜNK: {ARCHIVES_FILE} loetamatu, indeks jääb vaesem: {e}")
 
     collections = load_collections()
     people_data = load_people_aliases()

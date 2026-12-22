@@ -583,3 +583,9 @@ def test_vigane_kood_enne_sisu_kontrolli(work, version, parts):
     """Koodita küsija ei tohi sisuveaga teose olemasolu teada saada (N19-06)."""
     with pytest.raises(wpp.ProposalError, match="invalid_or_expired_handoff"):
         wpp.submit("vale-kood", "w1", work, version, parts)
+
+
+@pytest.mark.parametrize("items", [123, "abc", {"proposal_id": "x"}, None, []])
+def test_vigane_items_on_400(client, items):
+    r = client.post("/works/w1/parts/proposals/accept", json={"items": items})
+    assert r.status_code == 400 and r.json()["detail"] == "invalid_decision"

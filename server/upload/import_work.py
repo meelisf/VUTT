@@ -40,7 +40,9 @@ def normalize_txt_file(path: str, languages=None, manuscript=None):
             with open(path, 'w', encoding='utf-8') as f:
                 f.write(fixed)
     except Exception:
-        pass  # normaliseerimise tõrge ei tohi importi katkestada
+        # Ei katkesta importi, aga leht jääb normaliseerimata — jälg peab jääma (D22-05).
+        logger.error("OCR-teksti normaliseerimine ebaõnnestus, leht jääb toorkujule: %s",
+                     path, exc_info=True)
 
 
 def blank_import_pages(importable):
