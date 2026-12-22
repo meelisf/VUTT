@@ -119,8 +119,9 @@ def convert_ocr_text(text, languages, context="", manuscript=False):
     OCR tildet, see ei tohi korpusesse uut kuju tuua. Valvuriga keele tildega
     sõnad logitakse — korpuse migratsiooni aruanne (samm 5) leiab nad uuesti.
 
-    `languages is None` (keel teadmata) → tekst muutumata: tilde jääb migratsioonile,
-    vale teisendus (eesti õ → ō) oleks hullem.
+    Keel teadmata (`None` = metaandmed lugemata, `[]` = keeled täitmata) → tekst
+    muutumata: allesjäänud tilde on hiljem leitav, vale teisendus (eesti õ → ō) ei ole
+    (#909, ADR 0062 täiendus 2026-12-22).
 
     `manuscript=True` → tekst muutumata (ADR 0062 täiendus 2026-11-25): Kurrendi mudel
     kirjutab lühendi makronina ise (GT makroniga alates v4), tilde tema väljundis on
@@ -128,7 +129,7 @@ def convert_ocr_text(text, languages, context="", manuscript=False):
     valvur ei rakendunud — eesti õ muutus ō-ks."""
     if manuscript:
         return text
-    if languages is None:
+    if not languages:
         logger.warning("Makron: teose keeled teadmata, OCR-tekst teisendamata (%s)", context)
         return text
     new, _, report = convert_text(text, languages)

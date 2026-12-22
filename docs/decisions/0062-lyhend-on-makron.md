@@ -83,3 +83,15 @@ mitte lühend. Trükise tee jääb muutmata (keelevalvur nagu varem).
 (redaktoris parandatav); eesti õ kaotamine oli hullem. Juba ō-ga salvestatud lehed tuleb re-OCR-ida
 või käsitsi parandada (teisendust tagasi ei tehta — ō võib olla ka päris lühend).
 Valvur: `tests/test_macron_ocr_postprocess.py` (käsikiri tühja keeleloendiga).
+
+## Täiendus 2026-12-22 — täitmata keeltega trükist ei teisendata (#909)
+
+**Kontekst.** Trükise tee teisendas ka siis, kui `languages` oli `[]`: valvur eristas ainult
+lugemata metaandmeid (`None`). Eesti trükis, mille keeled olid täitmata, sai iga OCR-iga õ asemel ō.
+
+**Otsus.** `convert_ocr_text` käsitleb tühja loendit nagu `None`-i: tekst jääb muutumata ja logisse
+läheb hoiatus. Trükimudel on alates 20261006 treenitud makroniga, seega on allesjääv tilde haruldane.
+
+**Piir.** Valvur vaatab endiselt metaandmeid, mitte sisu. Teos, mille `languages` on täidetud, aga
+`est` puudub (nt `lat` + eestikeelne lõik), teisendatakse edasi; abi on keelte korrastamisest
+(ADR 0019). Korpuse migratsiooni `convert_text` jäi muutmata. Juba rikutud lehed: #909.
