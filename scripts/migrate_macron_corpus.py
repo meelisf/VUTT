@@ -61,7 +61,10 @@ def read(path: str) -> str:
         return f.read()
 
 
-def apply_work(work_dir: str, plans: dict) -> dict:
+MESSAGE = "Lühend: tilde → makron, {n} lehte (ADR 0062)"
+
+
+def apply_work(work_dir: str, plans: dict, message: str = MESSAGE) -> dict:
     """plans: {txt_path: (vana, uus)}. Tagastab {'written', 'raced', 'commit'}."""
     from server.git_ops import save_with_git
     from server.page_locks import page_lock
@@ -83,7 +86,7 @@ def apply_work(work_dir: str, plans: dict) -> dict:
     n_pages = sum(1 for p, _ in writes if p.endswith(".txt"))
     first, first_text = writes[0]
     res = save_with_git(first, first_text, "Automaatne",
-                        message=f"Lühend: tilde → makron, {n_pages} lehte (ADR 0062)",
+                        message=message.format(n=n_pages),
                         additional_files=writes[1:])
     return {"written": n_pages, "raced": raced, "commit": (res.get("commit_hash") or "")[:8]}
 
