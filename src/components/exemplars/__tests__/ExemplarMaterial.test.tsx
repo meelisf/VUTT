@@ -265,15 +265,31 @@ describe('ExemplarMaterial — mida vaadatakse: pealkirjad ja selgitused', () =>
     </MemoryRouter>,
   );
 
-  it('erandlehed + oma pildid: mõlemal pealkiri, lehenumbrid, alus, kattuvus ja allikas', () => {
+  it('erandlehed + oma pildid: ruudustikus ainult oma pildid, teose lehed lingina tekstis', () => {
     show('e1', [ada('a'), ada('b')]);
+    expect(screen.queryByTestId('pages-section')).toBeNull();
+    expect(screen.getAllByTestId('material-thumb').map(b => b.getAttribute('data-key'))).toEqual(['a', 'b']);
+    expect(screen.getByText('exemplarPage.ownImages:{"n":2}')).toBeTruthy();
+    expect(screen.getByTestId('images-hint').textContent).not.toContain('exemplarPage.ownImagesOverlap');
+    expect(within(screen.getByTestId('images-hint')).getByRole('link').getAttribute('href')).toBe('https://hdl.handle.net/10062/1');
+    const used = screen.getByTestId('used-pages');
+    expect(used.textContent).toBe('exemplarPage.usedInWork:{"count":1} 2');
+    expect(within(used).getByRole('link').getAttribute('href')).toBe('/work/w1/2');
+  });
+
+  it('erandlehed ilma oma piltideta: teose lehed on ruudustikus', () => {
+    show('e1', []);
     expect(screen.getByText('exemplarPage.usedPages:{"n":1}')).toBeTruthy();
     expect(screen.getByTestId('pages-hint').textContent)
       .toBe('exemplarPage.usedPagesHint:{"pages":"2"} exemplarPage.witnessIs:{"name":"KK"}');
-    expect(screen.getByText('exemplarPage.ownImages:{"n":2}')).toBeTruthy();
+    expect(screen.queryByTestId('used-pages')).toBeNull();
+  });
+
+  it('alus oma piltidega: lehed ja lisapildid mõlemad', () => {
+    show('e2', [ada('a')]);
+    expect(screen.getByTestId('pages-section')).toBeTruthy();
     expect(screen.getByTestId('images-hint').textContent).toContain('exemplarPage.ownImagesOverlap');
-    expect(screen.getByRole('link').getAttribute('href')).toBe('https://hdl.handle.net/10062/1');
-    expect(screen.queryByText('exemplarPage.viewOnly')).toBeNull();
+    expect(screen.queryByTestId('used-pages')).toBeNull();
   });
 
   it('alus: selgitus, et tekst põhineb sellel eksemplaril', () => {
@@ -295,7 +311,7 @@ describe('ExemplarMaterial — mida vaadatakse: pealkirjad ja selgitused', () =>
     const onCompare = vi.fn();
     render(
       <MemoryRouter>
-        <ExemplarMaterial workId="w1" selected="e1" data={two} manifest={{ revision: 1, imports: {}, images: [ada('a')] }}
+        <ExemplarMaterial workId="w1" selected="e2" data={two} manifest={{ revision: 1, imports: {}, images: [ada('a')] }}
           canEdit={false} canCompare imageToken={null} authToken={null} onOpen={() => {}} onCompare={onCompare}
           onManifest={() => {}} onImported={() => {}} />
       </MemoryRouter>,
@@ -303,6 +319,6 @@ describe('ExemplarMaterial — mida vaadatakse: pealkirjad ja selgitused', () =>
     fireEvent.click(within(screen.getByTestId('pages-section')).getByText('exemplarPage.compare'));
     expect(onCompare).toHaveBeenLastCalledWith('pages', 0);
     fireEvent.click(within(screen.getByTestId('images-section')).getByText('exemplarPage.compare'));
-    expect(onCompare).toHaveBeenLastCalledWith('e1', 0);
+    expect(onCompare).toHaveBeenLastCalledWith('e2', 0);
   });
 });

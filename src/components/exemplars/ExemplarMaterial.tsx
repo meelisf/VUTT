@@ -1,7 +1,8 @@
 /**
  * Eksemplari lehe kaart „pildimaterjal" (spets „Pildimaterjal: üks reegel"):
- * valitud võtme teose lehed ja eksemplari oma pildid samas kaardis. Eksemplaril on
- * kummalgi osal alati pealkiri ja selgitus: sama lehekülg võib olla mõlemas.
+ * eksemplari koosseis. Oma piltidega eksemplaril näidatakse AINULT neid; sellest teosesse
+ * võetud lehed on üks tekstirida linkidega (muidu oleks sama lehekülg kaks korda). Teose lehed
+ * on ruudustikus alusel (tema lehed ONGI eksemplar) ja eksemplaril, millel oma pilte pole.
  * Tühi jaotis on adminile üks rida; avalikule lugejale tühja kaarti ei näidata.
  */
 import React, { useEffect, useRef, useState } from 'react';
@@ -114,8 +115,12 @@ const ExemplarMaterial: React.FC<ExemplarMaterialProps> = ({
     ? imagesSequence(workId, selected, applyOrder(manifest.images, draft), data.page_numbers)
     : parts.images;
   const isExemplar = selected !== PAGES_KEY;
-  const hasPages = pages.items.length > 0;
   const hasImages = (images?.items.length ?? 0) > 0;
+  // Manifest võib veel laadida → arv eksemplarivaate eelvaatest.
+  const imageCount = images ? images.items.length : (isExemplar ? data.images?.[selected]?.count ?? 0 : 0);
+  // Oma piltidega mitte-alus: teose lehti ruudustikus ei korrata.
+  const pagesAsText = isExemplar && !isWitness && imageCount > 0 && pages.items.length > 0;
+  const hasPages = pages.items.length > 0 && !pagesAsText;
   const both = hasPages && hasImages;
   const sign = (url: string) => withImageToken(url, imageToken);
 
@@ -206,10 +211,8 @@ const ExemplarMaterial: React.FC<ExemplarMaterialProps> = ({
     }
   };
 
-  // Vahekaardid „Pildid | Paber" (#696). Pildimaterjal = teose lehed + oma pildid; manifest võib
-  // veel laadida → arv eksemplarivaate eelvaatest.
-  const imageCount = images ? images.items.length : (isExemplar ? data.images?.[selected]?.count ?? 0 : 0);
-  const materialCount = pages.items.length + imageCount;
+  // Vahekaardid „Pildid | Paber" (#696): arv = ruudustikus näidatav.
+  const materialCount = (hasPages ? pages.items.length : 0) + imageCount;
   const tabsDecision = decideMaterialTabs({ tabParam, isExemplar, canEdit, materialCount, observationCount });
   const activeTab = tabsDecision.active;
   useEffect(() => {
@@ -383,6 +386,17 @@ const ExemplarMaterial: React.FC<ExemplarMaterialProps> = ({
                     className="text-primary-700 hover:text-primary-900">{adaSource.text}</a>
                 </>
               )}
+            </p>
+          )}
+          {hasImages && pagesAsText && (
+            <p data-testid="used-pages" className="mb-3 text-xs text-gray-600">
+              {t('exemplarPage.usedInWork', { count: pages.items.length })}{' '}
+              {pageNums.split(', ').map((range, i) => (
+                <React.Fragment key={range}>
+                  {i > 0 && ', '}
+                  <Link to={`/work/${workId}/${parseInt(range, 10)}`} className="text-primary-700 hover:text-primary-900">{range}</Link>
+                </React.Fragment>
+              ))}
             </p>
           )}
           {hasImages && <div data-testid="exemplar-images">{grid(images!)}</div>}
