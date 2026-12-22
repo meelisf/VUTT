@@ -309,3 +309,17 @@ Nüüd saab superadmin anda ligipääsu **üksikule adminile**.
   Loendi read kannavad `username`-i (superadmini filter).
 - **Üks koht:** kood ja ettepanekute loend kolisid `/review` lehelt uude „Agendid"
   kaarti (`/admin/agents`). Otsus käib endiselt sihtvaates.
+
+## Täiendus 2026-12-22: hoidlate ühisosa (`server/proposal_store.py`)
+
+Viis hoidlat olid üksteise koopiad ja sama viga tuli parandada mitmes kohas (D22-03, D22-04).
+
+- **Ühine kõigile:** `ProposalError`, `open_db` (faili õigused, `ATTACH`, WAL-i keeld),
+  `decision_lock` (iga hoidla oma lukk), `read_meta`, `parse_picks`.
+- **Ühine reapõhistele** (eksemplarid, metaandmed): esitus, loend, kokkuvõte ja otsuse
+  salvestus. `submit_rows` kontrollib koodi enne, kui liigi `clean` sisu näeb (N19-06).
+- **Liigi omaks jäävad** rea valideerimine, olek elava seisu vastu, vastuvõtu kirjutus,
+  piirarvud ja `DB_PATH`. Osade, lehe teksti ja isiku payload on teise kujuga, need
+  kasutavad ainult esimest kihti.
+- **Uus liik** kasutab reapõhist kihti, kui tema payload on loend iseseisvalt
+  otsustatavaid ridu. Andmebaasi skeem ei muutunud.

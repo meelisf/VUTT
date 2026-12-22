@@ -50,6 +50,8 @@ Mõju on väike, sest vaja on agendiligipääsu. Tähtsam on põhjus, vt D22-04.
 
 **Soovitus:** enne **kuuendat** liiki tõsta ühine osa moodulisse `proposal_store.py`: skeem ja aegumine, `_parse_picks`, otsuste lukk, „kood enne sisu” järjekord (N19-06) ja kokkuvõtte loend. Liigipõhine valideerimine ja rakendamine jäävad eraldi.
 
+**Lahendus:** `server/proposal_store.py` (ADR 0058 täiendus 2026-12-22): ühendus, viga, lukk ja valiku kontroll kõigil viiel, esitus/loend/otsus kahel reapõhisel liigil.
+
 ### D22-05 · P2 · OCR-i teksti normaliseerimise tõrge neelatakse impordil logita
 
 [`normalize_txt_file`](../../server/upload/import_work.py#L23) lõpeb `except Exception: pass`-iga. Impordi jätkumine on õige, vaikus mitte: leht jõuab korpusesse marginaalia-, makroni- ja fraktuurireegleid läbimata ning sellest ei jää jälge.
