@@ -27,7 +27,7 @@ const api = vi.hoisted(() => Object.fromEntries([
   'getWorkPages', 'getWorkExemplars', 'getWorkMetadata', 'getReocrStatus', 'getWorkPageOpsStatus',
   'getDeletedWorkPages', 'getModifiedImages', 'restoreDeletedWorkPage', 'deleteWork', 'deleteWorkPages',
   'startReocrBatch', 'cancelReocrJob', 'applyReocrResults', 'discardReocrResults',
-  'addWorkPages', 'addWorkPdf',
+  'addWorkPages', 'addWorkPdf', 'startWorkPageOps',
 ].map(n => [n, vi.fn()])) as Record<string, ReturnType<typeof vi.fn>>);
 vi.mock('../../services/workApi', async (orig) => ({
   ...(await orig<typeof import('../../services/workApi')>()), ...api,
@@ -237,5 +237,49 @@ describe('WorkManage: lehtede lisamine', () => {
     submit();
     await screen.findByText('manage.jobs.otherRunning');
     expect(api.addWorkPdf).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('WorkManage: taustatöö jälgimine', () => {
+  const planSplitAll = () => {
+    fireEvent.click(button('manage.select.all'));
+    fireEvent.click(button('manage.pageOps.split'));
+  };
+  const apply = () => {
+    fireEvent.click(button('manage.pageOps.apply'));
+    const dialog = screen.getByText(/^manage\.pageOps\.confirm:/).closest('div.fixed') as HTMLElement;
+    const buttons = within(dialog).getAllByRole('button');
+    fireEvent.click(buttons[buttons.length - 1]);
+  };
+
+  it('lehetoimingute lõpp tühjendab plaani ja valiku', async () => {
+    api.startWorkPageOps.mockResolvedValue({ status: 'started', total: 3 });
+    await open();
+    planSplitAll();
+    expect(screen.getAllByTestId('pending-op-badge')).toHaveLength(3);
+    api.getWorkPageOpsStatus.mockResolvedValue({ state: 'done', kind: 'page_ops', result: { split: 3, pairs_removed: 1 } });
+    apply();
+    await screen.findByText(/^manage\.pageOps\.done/, {}, { timeout: 4000 });
+    await waitFor(() => expect(screen.queryAllByTestId('pending-op-badge')).toHaveLength(0));
+    expect(notify).toHaveBeenCalledWith(expect.stringContaining('manage.pairsRemoved'), 'warning');
+    expect(api.getWorkPages).toHaveBeenCalledTimes(2);
+  });
+
+  it('vea korral jääb tegemata osa plaanist alles', async () => {
+    api.startWorkPageOps.mockResolvedValue({ status: 'started', total: 3 });
+    await open();
+    planSplitAll();
+    api.getWorkPageOpsStatus.mockResolvedValue({ state: 'error', kind: 'page_ops', error: 'ketas täis', applied: ['p1.jpg'], transformed: [] });
+    apply();
+    await screen.findByText('ketas täis', {}, { timeout: 4000 });
+    await waitFor(() => expect(screen.getAllByTestId('pending-op-badge')).toHaveLength(2));
+  });
+
+  it('lehe avamisel jätkub PDF-i töö oma jälgijaga', async () => {
+    api.getWorkPageOpsStatus.mockResolvedValueOnce({ state: 'running', kind: 'add_pdf', total: 4 })
+      .mockResolvedValue({ state: 'done', kind: 'add_pdf', result: { inserted: [{ filename: 'p1.jpg' }] } });
+    await open();
+    await screen.findByText('manage.addPdf.progress:{"done":0,"total":4}');
+    await screen.findByText('manage.addPdf.done:{"count":1}', {}, { timeout: 4000 });
   });
 });

@@ -4,7 +4,7 @@ import { hasAgentAccess, isAtLeast } from '../utils/roleUtils';
 import { useTranslation } from 'react-i18next';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { parseFocusParam, buildBackToEditorPath } from '../utils/manageDeeplink';
-import { ArrowLeft, Plus, Loader2, Wrench, AlertTriangle, Upload, RefreshCw } from 'lucide-react';
+import { ArrowLeft, Loader2, Wrench, AlertTriangle, Upload, RefreshCw } from 'lucide-react';
 import Header from '../components/Header';
 import ConfirmModal from '../components/ConfirmModal';
 import UnsavedChangesDialog from '../components/UnsavedChangesDialog';
@@ -15,12 +15,9 @@ import { useNotify } from '../contexts/FeedbackContext';
 import { useImageToken } from '../contexts/ImageTokenContext';
 import { ApiError } from '../services/apiClient';
 import {
-  addWorkPages,
   startWorkPageOps,
   getWorkPageOpsStatus,
   PageOpsStatus,
-  WorkJobKind,
-  addWorkPdf,
   deleteWorkPages,
   getWorkMetadata,
   getWorkPages,
@@ -31,8 +28,6 @@ import {
 } from '../services/workApi';
 import { useGeminiEnabled } from '../hooks/useGeminiEnabled';
 import { useJobPoll } from '../hooks/useJobPoll';
-import { naturalCompare } from '../utils/naturalSort';
-import { planChunks } from '../utils/bulkAddChunks';
 import { computeBlockMoveOrder, VisiblePage } from '../utils/blockReorder';
 import PageCard from './manage/PageCard';
 import PartsTab from './manage/parts/PartsTab';
@@ -44,25 +39,22 @@ import {
   dropApplied, setPendingSplit, setPendingSplitX, toRequest,
 } from './manage/pageOpsPlan';
 import { jobConflictAction, resumeFollower } from './manage/jobKind';
-import { afterToAnchor, classifyAddFiles } from './manage/addFiles';
 import type { PageAdjust } from './upload/types';
 import { clampSplitX } from '../components/pagePrep/geometry';
 import { mapReocrState, selectableNoTextFiles } from '../utils/reocrStatus';
 import { useWorkReocr } from './manage/useWorkReocr';
 import ReocrStatusPanel from './manage/ReocrStatusPanel';
+import { useWorkBulkAdd } from './manage/useWorkBulkAdd';
+import AddPagesSection from './manage/AddPagesSection';
 import TrashTab from './manage/TrashTab';
 import { useWorkTrash } from './manage/useWorkTrash';
 import { useDeleteWork } from './manage/useDeleteWork';
-import ExemplarOriginSelect from './manage/ExemplarOriginSelect';
 import type { Exemplar } from '../types';
 import ExemplarProposalsTab from './manage/exemplars/ExemplarProposalsTab';
 import { listExemplarProposals } from '../services/exemplarProposalsApi';
 import MetadataProposalsTab from './manage/metadata/MetadataProposalsTab';
 import { listMetadataProposals } from '../services/metadataProposalsApi';
 import { bumpWorkImageEpoch } from '../utils/workImageEpoch';
-
-const CHUNK_MAX_FILES = 20;
-const CHUNK_MAX_BYTES = 200 * 1024 * 1024;
 
 type PageInfo = WorkPageInfo;
 
@@ -106,24 +98,8 @@ const WorkManage: React.FC = () => {
     bumpWorkImageEpoch(workId, now);
   };
 
-  // Lehekülje lisamine
-  const [showAddForm, setShowAddForm] = useState(false);
-  const [addAfterPage, setAddAfterPage] = useState<number>(-1);
   // Eksemplarid (ADR 0076): uue pildi päritolu on eksemplaridega teosel kohustuslik.
   const [exemplars, setExemplars] = useState<Exemplar[]>([]);
-  const [addOrigin, setAddOrigin] = useState('');
-  const [addFiles, setAddFiles] = useState<File[]>([]);
-  const [showAllNames, setShowAllNames] = useState(false);
-  const [uploadProgress, setUploadProgress] = useState<{ done: number; total: number } | null>(null);
-  const cancelRef = useRef(false);
-  const [addingPage, setAddingPage] = useState(false);
-  const [addPageError, setAddPageError] = useState<string | null>(null);
-  const [addPageResult, setAddPageResult] = useState<string | null>(null);
-  // PDF-i renderduse edenemine (ADR 0074) — eraldi piltide üleslaadimise tükkidest.
-  const [pdfProgress, setPdfProgress] = useState<{ done: number; total: number } | null>(null);
-  // Äsja PDF-ist lisatud lehed: vaate olek, ei salvestata.
-  const [highlightedFiles, setHighlightedFiles] = useState<Set<string>>(new Set());
-  const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Lehekülgede järjekorra muutmine
   const [draftPositions, setDraftPositions] = useState<Record<string, number>>({});
@@ -141,8 +117,6 @@ const WorkManage: React.FC = () => {
   const [pageOpsResult, setPageOpsResult] = useState<string | null>(null);
   // Taustatöö edenemine (#431): null = tööd ei jälgita.
   const [pageOpsProgress, setPageOpsProgress] = useState<{ done: number; total: number } | null>(null);
-  const pageOpsPollAlive = useRef(true);
-  useEffect(() => { pageOpsPollAlive.current = true; return () => { pageOpsPollAlive.current = false; }; }, []);
   const pollJob = useJobPoll();
 
   // Hulgivalik + liigutamine
@@ -408,6 +382,11 @@ const WorkManage: React.FC = () => {
   });
   const { reocrStatus, batchConfirm, setBatchConfirm, batchError, batchProvider, setBatchProvider, handleBatchReocr } = reocr;
 
+  const bulkAdd = useWorkBulkAdd({
+    workId, authToken, pages, exemplars, loadPages, onInserted: setSelectedFiles,
+  });
+  const { highlightedFiles, followPdf } = bulkAdd;
+
   const handleSelectNoText = () =>
     setSelectedFiles(new Set(selectableNoTextFiles(pages, reocrStatus)));
 
@@ -476,92 +455,50 @@ const WorkManage: React.FC = () => {
   const handleReorderSave = () => { setReorderConfirmOpen(true); };
 
   /**
-   * Jälgib teose taustatööd kuni lõpuni (#431, ADR 0074). Pakk-poolitus või PDF-i
-   * renderdus võib kesta minuteid — riba näitab „12 / 65 lehte". Lõpu käsitlus
-   * sõltub liigist: ainult lehetoimingute lõpp puudutab ootel plaani.
+   * Jälgib lehetoimingute taustatööd kuni lõpuni (#431). Pakk-poolitus võib kesta
+   * minuteid — riba näitab „12 / 65 lehte". PDF-i lisamise jälgija on eraldi
+   * (`useWorkBulkAdd`): ainult lehetoimingute lõpp puudutab ootel plaani.
    */
-  const followJob = async (kind: WorkJobKind, total: number): Promise<boolean> => {
+  const followPageOps = async (total: number): Promise<boolean> => {
     if (!workId || !authToken) return false;
-    const isPdf = kind === 'add_pdf';
-    if (isPdf) {
-      setAddingPage(true);
-      setUploadProgress(null);
-      setPdfProgress({ done: 0, total });
-    } else {
-      setPageOpsSaving(true);
-      setPageOpsProgress({ done: 0, total });
-    }
+    setPageOpsSaving(true);
+    setPageOpsProgress({ done: 0, total });
     let ok = false;
     let keep: Pick<PageOpsStatus, 'applied' | 'transformed'> | null = null;
-    let inserted: string[] = [];
-    try {
-      const res = await pollJob<PageOpsStatus>({
-        request: () => getWorkPageOpsStatus(workId, authToken),
-        isRunning: (st) => st.state === 'running',
-        onStatus: (st) => {
-          if (st.state !== 'running') return;
-          const p = { done: st.done ?? 0, total: st.total ?? total };
-          if (isPdf) setPdfProgress(p);
-          else setPageOpsProgress(p);
-        },
-        intervalMs: 1000,
-      });
-      if (res.kind === 'cancelled') return false;
-      // Olekut ei saanud lugeda (HTTP-viga või korduv võrgutõrge): töö võib
-      // serveris veel käia — tulemust ei tea, käsitlus nagu katkestusel.
-      const st = res.kind === 'finished' ? res.status : null;
-      const lost = t(st ? 'manage.pageOps.interrupted' : 'manage.pageOps.statusUnavailable');
-      if (isPdf) {
-        if (st?.state === 'done') {
-          inserted = (st.result?.inserted ?? []).map((it) => it.filename);
-          setAddPageResult(t('manage.addPdf.done', { count: inserted.length }));
-          ok = true;
-        } else if (st?.state === 'error') {
-          setAddPageError(st.code === 'anchor_missing'
-            ? t('manage.addPdf.anchorMissing')
-            : (st.error || t('manage.addPageError')));
-        } else {
-          setAddPageError(lost);
-        }
-      } else if (st?.state === 'done') {
-        const r = st.result ?? {};
-        setPageOpsResult(t('manage.pageOps.done', { rotated: r.rotated ?? 0, adjusted: r.adjusted ?? 0, split: r.split ?? 0 }));
-        notifyPairsRemoved(r.pairs_removed);
-        ok = true;
-      } else if (st?.state === 'error') {
-        setPageOpsError(st.error || t('manage.pageOps.error'));
-        if (st.applied) keep = { applied: st.applied, transformed: st.transformed ?? [] };
-      } else {
-        setPageOpsError(lost);
-      }
-    } finally {
-      if (pageOpsPollAlive.current) {
-        if (isPdf) {
-          // Lisatud lehed jäävad valituks ja esile: pööre, poolitus ja OCR
-          // käivad kohe nende peal. Ootel lehetoimingute plaani EI puudutata.
-          await loadPages();
-          if (ok) {
-            setSelectedFiles(new Set(inserted));
-            setHighlightedFiles(new Set(inserted));
-            closeAddForm();
-          }
-          setPdfProgress(null);
-          setAddingPage(false);
-        } else {
-          // Vea korral jääb tegemata osa plaanist alles (server ütleb, mis tehti) —
-          // sadade lehtede uuesti märkimine oli 2026-10-12 tegelik kahju. Kui
-          // server seda ei tea (katkestus, ootamatu viga), plaan tühjaks: osaliselt
-          // tehtud pööre oleks uuel „Rakenda"-l teist korda pööratud.
-          const k = keep;
-          setPendingOps((ops) => (k ? dropApplied(ops, k.applied ?? [], k.transformed ?? []) : {}));
-          handleClearSelection();
-          await loadPages();
-          markImagesChanged();
-          setPageOpsProgress(null);
-          setPageOpsSaving(false);
-        }
-      }
+    const res = await pollJob<PageOpsStatus>({
+      request: () => getWorkPageOpsStatus(workId, authToken),
+      isRunning: (st) => st.state === 'running',
+      onStatus: (st) => {
+        if (st.state === 'running') setPageOpsProgress({ done: st.done ?? 0, total: st.total ?? total });
+      },
+      intervalMs: 1000,
+    });
+    if (res.kind === 'cancelled') return false;   // leht on lahkunud
+    // Olekut ei saanud lugeda (HTTP-viga või korduv võrgutõrge): töö võib
+    // serveris veel käia — tulemust ei tea, käsitlus nagu katkestusel.
+    const st = res.kind === 'finished' ? res.status : null;
+    if (st?.state === 'done') {
+      const r = st.result ?? {};
+      setPageOpsResult(t('manage.pageOps.done', { rotated: r.rotated ?? 0, adjusted: r.adjusted ?? 0, split: r.split ?? 0 }));
+      notifyPairsRemoved(r.pairs_removed);
+      ok = true;
+    } else if (st?.state === 'error') {
+      setPageOpsError(st.error || t('manage.pageOps.error'));
+      if (st.applied) keep = { applied: st.applied, transformed: st.transformed ?? [] };
+    } else {
+      setPageOpsError(t(st ? 'manage.pageOps.interrupted' : 'manage.pageOps.statusUnavailable'));
     }
+    // Vea korral jääb tegemata osa plaanist alles (server ütleb, mis tehti) —
+    // sadade lehtede uuesti märkimine oli 2026-10-12 tegelik kahju. Kui
+    // server seda ei tea (katkestus, ootamatu viga), plaan tühjaks: osaliselt
+    // tehtud pööre oleks uuel „Rakenda"-l teist korda pööratud.
+    const k = keep;
+    setPendingOps((ops) => (k ? dropApplied(ops, k.applied ?? [], k.transformed ?? []) : {}));
+    handleClearSelection();
+    await loadPages();
+    markImagesChanged();
+    setPageOpsProgress(null);
+    setPageOpsSaving(false);
     return ok;
   };
 
@@ -573,13 +510,13 @@ const WorkManage: React.FC = () => {
     setPageOpsResult(null);
     try {
       const r = await startWorkPageOps(workId, authToken, toRequest(pendingOps, splitX));
-      return await followJob('page_ops', r.total);
+      return await followPageOps(r.total);
     } catch (e: any) {
       if (e instanceof ApiError && e.status === 409) {
         // Teose töö juba käib (teine sakk, topeltklikk) — jälgi ainult oma liiki.
         const st = await getWorkPageOpsStatus(workId, authToken).catch(() => null);
         const action = st ? jobConflictAction(st, 'page_ops') : 'other';
-        if (action === 'follow') return await followJob('page_ops', st?.total ?? pageOpsCount);
+        if (action === 'follow') return await followPageOps(st?.total ?? pageOpsCount);
         if (action === 'retry' && !retried) return await savePageOps(true);
         setPageOpsError(t('manage.jobs.otherRunning'));
         return false;
@@ -596,7 +533,8 @@ const WorkManage: React.FC = () => {
     getWorkPageOpsStatus(workId, authToken)
       .then((st) => {
         const kind = resumeFollower(st);
-        if (kind) void followJob(kind, st.total ?? 0);
+        if (kind === 'add_pdf') void followPdf(st.total ?? 0);
+        else if (kind) void followPageOps(st.total ?? 0);
       })
       .catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -656,89 +594,6 @@ const WorkManage: React.FC = () => {
     setTimeout(() => setReplaceSuccess(null), 4000);
 
     await loadPages();
-  };
-
-  const closeAddForm = () => {
-    setShowAddForm(false);
-    setAddFiles([]);
-    setAddAfterPage(-1);
-    setAddOrigin('');
-    if (fileInputRef.current) fileInputRef.current.value = '';
-  };
-
-  /** PDF-i lisamine taustatööna (ADR 0074): server renderdab, klient jälgib. */
-  const handleAddPdf = async (file: File, retried = false) => {
-    if (!workId || !authToken) return;
-    setAddingPage(true);
-    setAddPageError(null);
-    setAddPageResult(null);
-    setHighlightedFiles(new Set());
-    try {
-      const r = await addWorkPdf(workId, authToken, file, afterToAnchor(addAfterPage, pages), addOrigin || null);
-      await followJob('add_pdf', r.total);
-    } catch (e: any) {
-      setAddingPage(false);
-      if (e instanceof ApiError && e.status === 409) {
-        const st = await getWorkPageOpsStatus(workId, authToken).catch(() => null);
-        const action = st ? jobConflictAction(st, 'add_pdf') : 'other';
-        if (action === 'follow') { await followJob('add_pdf', st?.total ?? 0); return; }
-        if (action === 'retry' && !retried && st?.state !== 'idle') { await handleAddPdf(file, true); return; }
-        // Töö ei käi → 409 tuli kadunud ankrust (leht kustutati/poolitati vahepeal).
-        setAddPageError(action === 'other' ? t('manage.jobs.otherRunning') : t('manage.addPdf.anchorMissing'));
-        await loadPages();
-        return;
-      }
-      setAddPageError(e?.message || t('manage.addPageError'));
-    }
-  };
-
-  const handleAddPage = async () => {
-    if (!workId || !authToken || addFiles.length === 0) return;
-    if (exemplars.length > 0 && !addOrigin) {
-      setAddPageError(t('manage.exemplarOrigin.required'));
-      return;
-    }
-    const picked = classifyAddFiles(addFiles);
-    if (picked.kind === 'invalid') {
-      setAddPageError(t(picked.reason === 'mixed' ? 'manage.addPdf.mixed' : 'manage.addPdf.multiplePdf'));
-      return;
-    }
-    if (picked.kind === 'pdf') { await handleAddPdf(picked.file); return; }
-    setAddingPage(true);
-    setAddPageError(null);
-    setAddPageResult(null);
-    cancelRef.current = false;
-
-    const sorted = [...addFiles].sort((a, b) => naturalCompare(a.name, b.name));
-    // Iga tükk on backendis eraldi git-commit (tükkide-ülest atomaarsust ei ole):
-    // vahepealse tüki viga jätab varasemad tükid sisse → kuvame addPagesPartialError.
-    const chunks = planChunks(sorted, addAfterPage, CHUNK_MAX_FILES, CHUNK_MAX_BYTES);
-    const total = sorted.length;
-    let done = 0;
-    let meiliWarned = false;
-    setUploadProgress({ done: 0, total });
-
-    try {
-      for (const chunk of chunks) {
-        // Tühistus on tüki-granulaarne: parajasti pooleliolev tükk jõuab veel
-        // serverisse committida; katkestus rakendub alles järgmise tüki ees.
-        if (cancelRef.current) break;
-        const data = await addWorkPages(workId, authToken, chunk.files, chunk.afterPageNum, addOrigin || null);
-        if (data.meili_warning) meiliWarned = true;
-        done += chunk.files.length;
-        setUploadProgress({ done, total });
-      }
-
-      await loadPages();
-      if (!cancelRef.current) closeAddForm();
-      if (meiliWarned && !cancelRef.current) setAddPageError(t('manage.addPagesMeiliWarning'));
-    } catch (e: any) {
-      await loadPages(); // peegelda osaline tulemus
-      setAddPageError(t('manage.addPagesPartialError', { added: done, error: e.message }));
-    } finally {
-      setUploadProgress(null);
-      setAddingPage(false);
-    }
   };
 
   if (!user) {
@@ -1019,138 +874,7 @@ const WorkManage: React.FC = () => {
               </div>
             )}
 
-            {/* Lisa leht */}
-            <div className="px-5 py-4 border-t border-gray-100">
-              {/* PDF-töö olek on nähtav ka suletud vormiga: töö võib olla
-                  üles võetud lehe värskenduse järel (resumeFollower). */}
-              {pdfProgress && (
-                <p className="text-sm text-gray-600 flex items-center gap-2 mb-2">
-                  <Loader2 size={14} className="animate-spin" />
-                  {t('manage.addPdf.progress', pdfProgress)}
-                </p>
-              )}
-              {addPageResult && !showAddForm && (
-                <p className="text-sm text-green-700 mb-2">{addPageResult}</p>
-              )}
-              {addPageError && !showAddForm && (
-                <p className="text-sm text-red-600 mb-2">{addPageError}</p>
-              )}
-              {!showAddForm ? (
-                <button
-                  onClick={() => setShowAddForm(true)}
-                  className="flex items-center gap-2 px-3 py-1.5 text-sm bg-primary-600 hover:bg-primary-700 text-white rounded transition-colors"
-                >
-                  <Plus size={15} />
-                  {t('manage.addPage')}
-                </button>
-              ) : (
-                <div className="bg-gray-50 border border-gray-200 rounded-lg p-4 space-y-3">
-                  <h3 className="text-sm font-semibold text-gray-700">{t('manage.addPageTitle')}</h3>
-
-                  <div>
-                    <label className="text-xs text-gray-500 block mb-1">{t('manage.addPageFile')}</label>
-                    <input
-                      ref={fileInputRef}
-                      type="file"
-                      accept="image/jpeg,image/png,application/pdf"
-                      multiple
-                      disabled={addingPage}
-                      onChange={(e) => {
-                        const list = Array.from(e.target.files || []);
-                        list.sort((a, b) => naturalCompare(a.name, b.name));
-                        setAddFiles(list);
-                        setShowAllNames(false);
-                      }}
-                      className="text-sm text-gray-700"
-                    />
-                    {addFiles.length > 1 && (
-                      <p className="text-xs text-gray-500 mt-1">
-                        {t('manage.addPagesFilesSelected', { count: addFiles.length })}
-                      </p>
-                    )}
-                  </div>
-
-                  <div>
-                    <label className="text-xs text-gray-500 block mb-1">{t('manage.addPagePosition')}</label>
-                    <select
-                      value={addAfterPage}
-                      onChange={(e) => setAddAfterPage(Number(e.target.value))}
-                      disabled={addingPage}
-                      className="text-sm border border-gray-300 rounded px-2 py-1 focus:outline-none focus:ring-2 focus:ring-primary-500 bg-white"
-                    >
-                      <option value={0}>{t('manage.addPageToBeginning')}</option>
-                      {pages.map((p) => (
-                        <option key={p.page_num} value={p.page_num}>
-                          {t('manage.addPageAfter', { num: p.page_num })}
-                        </option>
-                      ))}
-                      <option value={-1}>{t('manage.addPageToEnd')}</option>
-                    </select>
-                  </div>
-
-                  <ExemplarOriginSelect exemplars={exemplars} value={addOrigin} onChange={setAddOrigin} disabled={addingPage} />
-
-                  {addFiles.length > 1 && (
-                    <div className="text-xs text-gray-600">
-                      <p className="font-medium mb-1">{t('manage.addPagesPreview')}</p>
-                      <ol className="list-decimal list-inside space-y-0.5">
-                        {(showAllNames || addFiles.length <= 15
-                          ? addFiles
-                          : [...addFiles.slice(0, 10), ...addFiles.slice(-5)]
-                        ).map((f, i) => <li key={i} className="truncate">{f.name}</li>)}
-                      </ol>
-                      {addFiles.length > 15 && (
-                        <button
-                          type="button"
-                          onClick={() => setShowAllNames((v) => !v)}
-                          className="mt-1 text-primary-600 hover:underline"
-                        >
-                          {showAllNames
-                            ? t('manage.addPagesShowLess')
-                            : t('manage.addPagesShowAll', { count: addFiles.length })}
-                        </button>
-                      )}
-                    </div>
-                  )}
-
-                  {addPageError && (
-                    <p className="text-sm text-red-600">{addPageError}</p>
-                  )}
-
-
-                  <div className="flex flex-wrap items-center gap-2">
-                    <button
-                      onClick={handleAddPage}
-                      disabled={addFiles.length === 0 || addingPage || (exemplars.length > 0 && !addOrigin)}
-                      className="flex items-center gap-1.5 px-3 py-1.5 text-sm bg-primary-600 hover:bg-primary-700 disabled:opacity-40 text-white rounded transition-colors"
-                    >
-                      {addingPage ? <Loader2 size={14} className="animate-spin" /> : <Plus size={14} />}
-                      {addFiles.length > 1
-                        ? t('manage.addPagesSubmitMulti', { count: addFiles.length })
-                        : t('manage.addPageSubmit')}
-                    </button>
-                    <button
-                      onClick={() => { setShowAddForm(false); setAddFiles([]); setAddPageError(null); if (fileInputRef.current) fileInputRef.current.value = ''; }}
-                      className="px-3 py-1.5 text-sm border border-gray-300 text-gray-600 rounded hover:bg-gray-50 transition-colors"
-                    >
-                      {t('common:buttons.cancel', 'Tühista')}
-                    </button>
-                    {uploadProgress && (
-                      <div className="flex items-center gap-3 text-sm text-gray-600">
-                        <span>{t('manage.addPagesProgress', uploadProgress)}</span>
-                        <button
-                          type="button"
-                          onClick={() => { cancelRef.current = true; }}
-                          className="text-red-600 hover:underline"
-                        >
-                          {t('manage.addPagesCancel')}
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              )}
-            </div>
+            <AddPagesSection pages={pages} exemplars={exemplars} add={bulkAdd} />
           </div>
         )}
 
