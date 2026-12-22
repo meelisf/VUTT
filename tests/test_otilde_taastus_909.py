@@ -2,7 +2,7 @@
 import json
 from pathlib import Path
 
-from scripts.archive.otilde_taastus_909 import restore
+from scripts.archive.otilde_taastus_909 import restore, strip_markers
 
 LOEND = Path(__file__).resolve().parents[1] / "scripts/archive/otilde_taastus_909.json"
 
@@ -23,3 +23,10 @@ def test_loendis_ei_ole_varaseid_eesti_trykiseid():
     plan = json.loads(LOEND.read_text(encoding="utf-8"))
     assert not {"4934p1", "6otsr5", "s44rw8", "2wvi8o"} & set(plan)
     assert all("ō" in w.lower() for words in plan.values() for w in words)
+
+
+def test_lehemargid_eemaldatakse_ainult_lehe_servast():
+    assert strip_markers("<lk algus>\n\n  Tekst\n  taane\n\n<lk lōpp>\n") == (
+        "  Tekst\n  taane", ["<lk algus>", "<lk lōpp>"])
+    keskel = "a\n<lk lõpp>\nb"
+    assert strip_markers(keskel) == (keskel, [])
