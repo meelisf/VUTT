@@ -385,3 +385,9 @@ def test_kaas_korduspaering_ei_loe_jsone(tmp_path, monkeypatch):
     opened = _count_json_opens(monkeypatch)
     assert get_or_create_thumbnail(str(work)) == first
     assert opened == []
+
+
+def test_ootejarjekord_mahutab_pisipiltide_ruudustiku():
+    """Vaikimisi 5 → ListenOverflows ja nginxi 502, kui leht küsib korraga kümneid pilte."""
+    from server.image_server import SafeThreadingHTTPServer
+    assert SafeThreadingHTTPServer.request_queue_size >= 100

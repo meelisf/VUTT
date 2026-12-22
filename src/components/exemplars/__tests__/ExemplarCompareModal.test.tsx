@@ -100,6 +100,26 @@ describe('ExemplarCompareModal', () => {
     expect(within(screen.getByTestId('compare-side-right')).getByText(/Riga LUAB/)).toBeTruthy();
   });
 
+  it('6b. iga teose lehe juures on eksemplar; menüüs teose lehtede juures alust ei ole', () => {
+    renderModal({
+      sequences: [pages(8), images('b2', 6)],
+      seqLabel: k => (k === PAGES_KEY ? { main: 'Teose lehed', sub: 'KK' } : { main: k, sub: '6 pilti' }),
+    });
+    const right = within(screen.getByTestId('compare-side-right'));
+    expect(right.getByTestId('page-origin').textContent).toBe('KK');
+    expect(right.getByText('Teose lehed')).toBeTruthy();
+    expect(right.getByText('b2 · 6 pilti')).toBeTruthy();
+    expect(within(screen.getByTestId('compare-side-left')).queryByTestId('page-origin')).toBeNull();
+  });
+
+  it('6c. kohakuti seadmata hoiatus ainult siis, kui ühtki paari pole', () => {
+    renderModal();
+    expect(screen.getByTestId('compare-unaligned')).toBeTruthy();
+    cleanup();
+    renderModal({ sequences: [pages(8), images('b2', 6, [0, 's1'])] });
+    expect(screen.queryByTestId('compare-unaligned')).toBeNull();
+  });
+
   it('7. tühi jada on menüüs disabled', () => {
     renderModal();
     const select = within(screen.getByTestId('compare-side-left')).getByRole('combobox');

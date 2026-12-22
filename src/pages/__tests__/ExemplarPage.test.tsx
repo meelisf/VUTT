@@ -242,16 +242,16 @@ describe('ExemplarPage', () => {
 
   it('teose lehtede ploki „Kõrvuta" → vasakul ploki esimene leht, paremal temaga paaris pilt', async () => {
     getWorkExemplars.mockResolvedValue(resp({
-      exemplars: [{ id: 'b2', holder: 'UUB', pages: ['w-004', 'w-005'] }, { id: 'a1', holder: 'TÜR', text_witness: true }],
+      exemplars: [{ id: 'b2', holder: 'UUB', text_witness: true }],
       images: { b2: { count: 6, preview: [] } },
     }));
     fetchExemplarImages.mockResolvedValue({
-      ...manifest, images: manifest.images.map(im => (im.id === 'img003' ? { ...im, page: 'w-004' } : im)),
+      ...manifest, images: manifest.images.map(im => (im.id === 'img003' ? { ...im, page: 'w-001' } : im)),
     });
     renderAt('/work/w1/exemplar/b2');
     await screen.findByTestId('exemplar-images');
     fireEvent.click(within(screen.getByTestId('pages-section')).getByText('exemplarPage.compare'));
-    await waitFor(() => expect(screen.getByTestId('loc').textContent).toContain('cmp=pages%3Aw-004%7Eb2%3Aimg003'));
+    await waitFor(() => expect(screen.getByTestId('loc').textContent).toContain('cmp=pages%3Aw-001%7Eb2%3Aimg003'));
   });
 
   it('„Kõrvuta" → parem pool paari lehel; admin salvestab paari', async () => {

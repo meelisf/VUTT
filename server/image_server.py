@@ -596,6 +596,9 @@ class SafeThreadingHTTPServer(socketserver.ThreadingMixIn, http.server.HTTPServe
     """ThreadingHTTPServer parema exception handlinguga."""
     daemon_threads = True
     allow_reuse_address = True
+    # Pythoni vaikimisi 5 on ruudustiku jaoks liiga vähe: brauser küsib kümneid pisipilte
+    # korraga, ülevoolanud ühendused katkevad ja nginx annab 502 (tühjad ruudud, 2026-12-22).
+    request_queue_size = 128
 
     def handle_error(self, request, client_address):
         """Logib vea ilma serverit crashimata."""
