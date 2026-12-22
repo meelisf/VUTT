@@ -16,26 +16,21 @@ import { useImageToken } from '../contexts/ImageTokenContext';
 import { ApiError } from '../services/apiClient';
 import {
   addWorkPages,
-  applyReocrResults,
   startWorkPageOps,
   getWorkPageOpsStatus,
   PageOpsStatus,
   WorkJobKind,
   addWorkPdf,
   deleteWorkPages,
-  discardReocrResults,
-  getReocrStatus,
   getWorkMetadata,
   getWorkPages,
   getWorkExemplars,
   reorderWorkPages,
   replaceWorkPageImage,
-  cancelReocrJob,
-  startReocrBatch,
   WorkPageInfo,
 } from '../services/workApi';
 import { useGeminiEnabled } from '../hooks/useGeminiEnabled';
-import { pollUntil, useJobPoll } from '../hooks/useJobPoll';
+import { useJobPoll } from '../hooks/useJobPoll';
 import { naturalCompare } from '../utils/naturalSort';
 import { planChunks } from '../utils/bulkAddChunks';
 import { computeBlockMoveOrder, VisiblePage } from '../utils/blockReorder';
@@ -52,7 +47,9 @@ import { jobConflictAction, resumeFollower } from './manage/jobKind';
 import { afterToAnchor, classifyAddFiles } from './manage/addFiles';
 import type { PageAdjust } from './upload/types';
 import { clampSplitX } from '../components/pagePrep/geometry';
-import { mapReocrState, selectableNoTextFiles, applicableReocrPages, ReocrStatusResponse } from '../utils/reocrStatus';
+import { mapReocrState, selectableNoTextFiles } from '../utils/reocrStatus';
+import { useWorkReocr } from './manage/useWorkReocr';
+import ReocrStatusPanel from './manage/ReocrStatusPanel';
 import TrashTab from './manage/TrashTab';
 import { useWorkTrash } from './manage/useWorkTrash';
 import { useDeleteWork } from './manage/useDeleteWork';
@@ -157,23 +154,8 @@ const WorkManage: React.FC = () => {
   const [bulkDeleting, setBulkDeleting] = useState(false);
   const [bulkDeleteError, setBulkDeleteError] = useState<string | null>(null);
 
-  // Re-OCR batch staatus + käivitus
-  const [reocrStatus, setReocrStatus] = useState<ReocrStatusResponse | null>(null);
+  // OCR-mudel tuleneb teose tüübist (loadWorkMeta)
   const [ocrModel, setOcrModel] = useState<'print' | 'hand'>('print');
-  const [batchConfirm, setBatchConfirm] = useState(false);
-  const [batchError, setBatchError] = useState<string | null>(null);
-  // Kumb pakkuja käivitatakse — valitakse nupu klõpsul, enne kinnitusdialoogi avamist
-  const [batchProvider, setBatchProvider] = useState<'loss' | 'gemini'>('loss');
-  // Batchi katkestamine (#217)
-  const [batchCancelConfirm, setBatchCancelConfirm] = useState(false);
-  const [batchCancelling, setBatchCancelling] = useState(false);
-  const [reocrPollNonce, setReocrPollNonce] = useState(0); // batch-käivitusel taaskäivitab poll-effecti
-
-  // Ootel re-OCR tulemuste hulgi-tegevused (kinnitus avaneb inline, nagu bulkDelete)
-  const [pendingConfirm, setPendingConfirm] = useState<'apply' | 'discard' | null>(null);
-  const [pendingBusy, setPendingBusy] = useState(false);
-  const [pendingError, setPendingError] = useState<string | null>(null);
-  const [pendingResult, setPendingResult] = useState<string | null>(null);
 
   // Pildi HMAC token piiratud teoste allalaadimiseks
   const [editorTarget, setEditorTarget] = useState<{ index: number } | null>(null);
@@ -291,24 +273,6 @@ const WorkManage: React.FC = () => {
   // manage-lehel ja pisipildid jääksid 403-lõputusse retry'sse (allkiri on
   // src-is, PageThumbnail ei küsi seda ise uuesti). Värske allkiri → src muutub → reload.
   const imageToken = useImageToken(workId, { enabled: !!authToken && isAdmin, refresh: true });
-
-  // Re-OCR koondstaatus: laeb korra (näitab .ocr-ootel märke), pollib ainult aktiivse batchi ajal.
-  useEffect(() => {
-    if (!workId || !authToken) return;
-    let cancelled = false;
-    // HTTP vead (nt 401/403 aegunud token, 404 puuduv teos) on lõplikud: ära
-    // tee taustal lõputut ebaõnnestunud pollimist (pollUntil-i reegel).
-    void pollUntil<ReocrStatusResponse>({
-      request: () => getReocrStatus<ReocrStatusResponse>(workId, authToken),
-      isRunning: (data) => !!data.progress?.active,
-      onStatus: setReocrStatus,
-      intervalMs: 4000,
-      firstDelayMs: 0,
-      retryMs: 6000,
-      alive: () => !cancelled,
-    });
-    return () => { cancelled = true; };
-  }, [workId, authToken, reocrPollNonce]);
 
   useEffect(() => {
     const init: Record<string, number> = {};
@@ -439,89 +403,16 @@ const WorkManage: React.FC = () => {
   const handleSelectAll = () => setSelectedFiles(new Set(pages.map((p) => p.filename)));
   const handleClearSelection = () => { setSelectedFiles(new Set()); lastSelectedIndexRef.current = null; };
 
+  const reocr = useWorkReocr({
+    workId, authToken, pages, selectedFiles, clearSelection: handleClearSelection, loadPages, ocrModel,
+  });
+  const { reocrStatus, batchConfirm, setBatchConfirm, batchError, batchProvider, setBatchProvider, handleBatchReocr } = reocr;
+
   const handleSelectNoText = () =>
     setSelectedFiles(new Set(selectableNoTextFiles(pages, reocrStatus)));
 
   const selectedWithTextCount = Array.from(selectedFiles)
     .filter((fn) => pages.find((p) => p.filename === fn)?.has_text).length;
-
-  const handleBatchReocr = async () => {
-    if (!workId || !authToken || selectedFiles.size === 0) return;
-    setBatchError(null);
-    try {
-      await startReocrBatch(workId, authToken, {
-        page_filenames: Array.from(selectedFiles),
-        material_type: ocrModel,
-        provider: batchProvider,
-      });
-      setBatchConfirm(false);
-      handleClearSelection();
-      // Nonce bump taaskäivitab poll-effecti (alustab pollimist), mis teeb ise status-fetchi
-      setReocrPollNonce((n) => n + 1);
-    } catch (e: any) {
-      setBatchError(e.message || t('manage.reocr.error'));
-    }
-  };
-
-  const handleCancelBatch = async () => {
-    const jobId = reocrStatus?.active_job_id;
-    if (!authToken || !jobId) return;
-    setBatchCancelling(true);
-    setBatchError(null);
-    try {
-      await cancelReocrJob(jobId, authToken);
-      setBatchCancelConfirm(false);
-      // Nonce bump: status-fetch näitab, et aktiivset tööd enam pole
-      setReocrPollNonce((n) => n + 1);
-    } catch (e: any) {
-      setBatchError(e.message || t('manage.reocr.cancelFailed'));
-    } finally {
-      setBatchCancelling(false);
-    }
-  };
-
-  // Rakendatavad lehed: KÕIK selle teose ootel tulemused (vt applicableReocrPages)
-  const applicable = applicableReocrPages(pages, reocrStatus);
-
-  const handleApplyAll = async () => {
-    if (!workId || !authToken || applicable.filenames.length === 0) return;
-    setPendingBusy(true);
-    setPendingError(null);
-    try {
-      const res = await applyReocrResults(workId, authToken, applicable.filenames);
-      const applied = res.applied?.length ?? 0;
-      const failed = res.failed?.length ?? 0;
-      let msg = failed > 0
-        ? t('manage.reocr.pending.appliedPartial', { applied, failed })
-        : t('manage.reocr.pending.applied', { count: applied });
-      if (res.git_committed === false) msg += ` ${t('manage.reocr.pending.gitWarning')}`;
-      if (res.meili_synced === false) msg += ` ${t('manage.reocr.pending.indexPending')}`;
-      setPendingResult(msg);
-      setPendingConfirm(null);
-      await loadPages();                 // has_text uueneb
-      setReocrPollNonce((n) => n + 1);   // staatus uueneb (ootel loend tühjeneb)
-    } catch (e: any) {
-      setPendingError(e.message || t('manage.reocr.pending.applyError'));
-    } finally {
-      setPendingBusy(false);
-    }
-  };
-
-  const handleDiscardAll = async () => {
-    if (!workId || !authToken || applicable.filenames.length === 0) return;
-    setPendingBusy(true);
-    setPendingError(null);
-    try {
-      const res = await discardReocrResults(workId, authToken, applicable.filenames);
-      setPendingResult(t('manage.reocr.pending.discarded', { count: res.discarded?.length ?? 0 }));
-      setPendingConfirm(null);
-      setReocrPollNonce((n) => n + 1);
-    } catch (e: any) {
-      setPendingError(e.message || t('manage.reocr.pending.discardError'));
-    } finally {
-      setPendingBusy(false);
-    }
-  };
 
   // Liiguta plokk: kirjuta uus order draftPositions-i (ei salvesta veel serverisse)
   const handleMove = () => {
@@ -1044,136 +935,7 @@ const WorkManage: React.FC = () => {
                 {/* Valiku/järjekorra tegevused on hõljuvas alumises ribas (PageActionBar) */}
 
 
-                {/* Progress-kokkuvõte */}
-                {reocrStatus?.progress && reocrStatus.progress.total > 0 && (
-                  <div className="mx-4 mb-2 flex flex-wrap items-center gap-3 text-sm text-green-700">
-                    <span>
-                      {t('manage.reocr.progress', {
-                        ready: reocrStatus.progress.ready,
-                        total: reocrStatus.progress.total,
-                        errors: reocrStatus.progress.errors,
-                      })}
-                    </span>
-                    {/* Katkestamine (#217). `cancelled` EI OLE siin püsiv staatus:
-                        pärast katkestamist aktiivne töö kaob ja riba lihtsalt ei
-                        kuvata. Püsiv ajalugu elab Review-vaates. */}
-                    {reocrStatus.progress.active && reocrStatus.active_job_id && (
-                      batchCancelConfirm ? (
-                        <span className="flex items-center gap-1.5">
-                          <button
-                            type="button"
-                            onClick={handleCancelBatch}
-                            disabled={batchCancelling}
-                            className="rounded bg-red-600 px-2 py-1 text-xs font-medium text-white hover:bg-red-700 disabled:opacity-50"
-                          >
-                            {batchCancelling
-                              ? t('manage.reocr.cancelling')
-                              : t('manage.reocr.cancelConfirmYes')}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setBatchCancelConfirm(false)}
-                            className="rounded border border-gray-300 px-2 py-1 text-xs text-gray-700 hover:bg-gray-100"
-                          >
-                            {t('common:buttons.cancel')}
-                          </button>
-                          <span className="text-xs text-gray-500">
-                            {t('manage.reocr.cancelConfirm')}
-                          </span>
-                        </span>
-                      ) : (
-                        <button
-                          type="button"
-                          data-testid="cancel-batch"
-                          onClick={() => setBatchCancelConfirm(true)}
-                          className="rounded border border-gray-300 px-2 py-1 text-xs text-gray-600 hover:bg-red-50 hover:text-red-700"
-                        >
-                          {t('manage.reocr.cancelJob')}
-                        </button>
-                      )
-                    )}
-                  </div>
-                )}
-
-                {/* Ootel re-OCR tulemused: hulgi-rakendus / hulgi-tagasilükkamine.
-                    Teose tasemel tegevus → siin, mitte valikupõhises PageActionBar-is. */}
-                {applicable.filenames.length > 0 && (
-                  <div className="mx-4 mb-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2">
-                    <div className="flex flex-wrap items-center gap-3">
-                      <span className="text-sm text-amber-900">
-                        {t('manage.reocr.pending.count', { count: applicable.filenames.length })}
-                      </span>
-                      <button
-                        onClick={() => { setPendingConfirm('apply'); setPendingResult(null); }}
-                        disabled={pendingBusy}
-                        className="px-3 py-1 text-sm bg-green-600 hover:bg-green-700 disabled:opacity-50 text-white rounded"
-                      >
-                        {t('manage.reocr.pending.applyAll')}
-                      </button>
-                      <button
-                        onClick={() => { setPendingConfirm('discard'); setPendingResult(null); }}
-                        disabled={pendingBusy}
-                        className="px-3 py-1 text-sm border border-gray-300 text-gray-600 rounded hover:bg-white disabled:opacity-50"
-                      >
-                        {t('manage.reocr.pending.discardAll')}
-                      </button>
-                    </div>
-
-                    {pendingConfirm === 'apply' && (
-                      <div className="mt-2 border-t border-amber-200 pt-2 text-sm text-amber-900">
-                        <p>{t('manage.reocr.pending.confirmApply', { count: applicable.filenames.length })}</p>
-                        {applicable.withTextCount > 0 && (
-                          <p className="mt-1">
-                            {t('manage.reocr.pending.confirmApplyWithText', { count: applicable.withTextCount })}
-                          </p>
-                        )}
-                        {/* Ulatus on teose-, mitte partiipõhine (ADR 0029) — ütle
-                            see välja, sest kaasa võivad tulla ka teise kasutaja
-                            ootel tulemused. */}
-                        <p className="mt-1 font-medium">{t('manage.reocr.pending.confirmScope')}</p>
-                        <div className="mt-2 flex items-center gap-2">
-                          <button onClick={handleApplyAll} disabled={pendingBusy}
-                            className="px-3 py-1 text-sm bg-green-600 hover:bg-green-700 disabled:opacity-50 text-white rounded">
-                            {pendingBusy ? <Loader2 size={13} className="animate-spin inline" /> : t('manage.reocr.pending.applyGo')}
-                          </button>
-                          <button onClick={() => setPendingConfirm(null)} disabled={pendingBusy}
-                            className="px-3 py-1 text-sm border border-gray-300 text-gray-600 rounded hover:bg-white">
-                            {t('common:buttons.cancel')}
-                          </button>
-                        </div>
-                        {/* Rakendus ootab ka Meili sünki — pikal tööl peab olema näha, et midagi käib */}
-                        {pendingBusy && (
-                          <p className="mt-2 flex items-center gap-2 text-amber-900">
-                            <Loader2 size={14} className="animate-spin shrink-0" />
-                            {t('manage.reocr.pending.applying')}
-                          </p>
-                        )}
-                      </div>
-                    )}
-
-                    {pendingConfirm === 'discard' && (
-                      <div className="mt-2 border-t border-amber-200 pt-2 text-sm text-amber-900">
-                        <p>{t('manage.reocr.pending.confirmDiscard', { count: applicable.filenames.length })}</p>
-                        <div className="mt-2 flex items-center gap-2">
-                          <button onClick={handleDiscardAll} disabled={pendingBusy}
-                            className="px-3 py-1 text-sm bg-red-600 hover:bg-red-700 disabled:opacity-50 text-white rounded">
-                            {pendingBusy ? <Loader2 size={13} className="animate-spin inline" /> : t('manage.reocr.pending.discardGo')}
-                          </button>
-                          <button onClick={() => setPendingConfirm(null)} disabled={pendingBusy}
-                            className="px-3 py-1 text-sm border border-gray-300 text-gray-600 rounded hover:bg-white">
-                            {t('common:buttons.cancel')}
-                          </button>
-                        </div>
-                      </div>
-                    )}
-
-                    {pendingError && <p className="mt-2 text-sm text-red-700">{pendingError}</p>}
-                  </div>
-                )}
-
-                {pendingResult && (
-                  <div className="mx-4 mb-2 text-sm text-green-700">{pendingResult}</div>
-                )}
+                <ReocrStatusPanel reocr={reocr} />
 
                 <div className="flex items-center gap-2 px-4 pt-2 text-sm text-gray-600">
                   <button
