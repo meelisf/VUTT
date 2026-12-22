@@ -20,6 +20,8 @@ See on nimekirja ainus leid, mis rikub andmeid edasi. Rike on vaikne ja iga uus 
 
 **Lahendus (PR #940):** `[]` käitub nagu `None`. Trükimudel on alates 20261006 makroniga treenitud, seega on allesjääv tilde haruldane. Lahti jäävad teosed, mille keeled on täidetud, aga `est` puudub, ja juba rikutud lehed (#909).
 
+**Andmed parandatud 22.12 (PR #942):** `ō` → `õ` 24 teoses, 99 lehel; `1759-diarium`-i impordi lehemärgid eemaldatud. XIX sajandi eelses eesti tekstis `õ`-d ei ole, need lehed (4934p1, 6otsr5 jt) on käsitsi parandada.
+
 ### D22-02 · P2 · Vigane päringukeha annab 500, ka sisselogimata
 
 [`get_json_data`](../../server/deps.py#L85) on paljas `await request.json()`. Keha loeb nii või otse `request.json()`-iga 74 otspunkti, neist 11 autentimata.
@@ -68,6 +70,8 @@ Frontendil on `tsc` ja ESLint, Pythoni 50 000 rida kontrollib ainult pytest. Pro
 
 **Soovitus:** lisada CI-sse `ruff` kitsa reeglistikuga (`F`, `E722`, `PLE`, `ASYNC`), samal põhimõttel nagu ESLint. `mypy` praegu ei tasu ära.
 
+**Lahendus:** `ruff.toml` ja CI samm (`F`, `E722`, `PLE`, `ASYNC`). Välja jäetud `F401` (impordid on ka re-ekspordid ja testide sihtmärgid), `F541` ja `ASYNC240`; testid ja `scripts/archive/` ei ole kontrolli all.
+
 ### D22-07 · P2 · Sõltuvuste paigad
 
 | Pakett | Hinnang |
@@ -79,11 +83,15 @@ Frontendil on `tsc` ja ESLint, Pythoni 50 000 rida kontrollib ainult pytest. Pro
 
 Ülejäänud `npm audit`-i teated on arendustööriistades. **Soovitus:** igakuine automaatne kontroll (nt Dependabot koondatud PR-iga), et see ei sõltuks ülevaatustest.
 
+**Lahendus:** `vite` 6.4.6, `react-router` 7.18.8. Lahti: `i18next` 26 ja automaatne kontroll.
+
 ### D22-08 · P3 · Väiksemad
 
 - **Aegunud valvur:** `tests/test_python39_compat.py` keelab `dict | None` kuju, kuigi kõikjal on Python 3.12. Kukutas PR-i #938 asjata. Kustutada.
 - **Hulgikustutuse 409** ([WorkManage.tsx:782](../../src/pages/WorkManage.tsx#L782)): valik tühjendatakse, kinnitus jääb lahti („Kustutada 0 lehekülge?”). Kirjas `tegemata_tood.md`-s juunist saati, parandus on üks rida.
 - **Metaandmete jälgija ja import** ([meilisearch_ops.py:801](../../server/meilisearch_ops.py#L801)): jälgija loob vaikemetaandmed ja uue ID igale piltidega kaustale, mis on 60 s muutumatu. Kui import seisab allalaadimise ajal üle minuti, võib jälgija vahele tulla. Leitud koodi lugedes, katsega ei kontrollinud. Lahendus: jätta vahele kaustad, mille import on pooleli.
+
+**Lahendus:** kõik kolm parandatud; jälgijal on test `tests/test_metadata_watcher.py`.
 
 ## Mida edaspidi silmas pidada
 
