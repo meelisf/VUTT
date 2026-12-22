@@ -22,25 +22,18 @@ import {
   PageOpsStatus,
   WorkJobKind,
   addWorkPdf,
-  deleteWork,
   deleteWorkPages,
-  DeletedWorkPage,
   discardReocrResults,
-  getDeletedWorkPages,
-  getModifiedImages,
   getReocrStatus,
   getWorkMetadata,
   getWorkPages,
   getWorkExemplars,
-  ModifiedImage,
   reorderWorkPages,
   replaceWorkPageImage,
-  restoreDeletedWorkPage,
   cancelReocrJob,
   startReocrBatch,
   WorkPageInfo,
 } from '../services/workApi';
-import { restoreOriginalPageImage, RestoreResult } from '../services/pageService';
 import { useGeminiEnabled } from '../hooks/useGeminiEnabled';
 import { pollUntil, useJobPoll } from '../hooks/useJobPoll';
 import { naturalCompare } from '../utils/naturalSort';
@@ -60,10 +53,9 @@ import { afterToAnchor, classifyAddFiles } from './manage/addFiles';
 import type { PageAdjust } from './upload/types';
 import { clampSplitX } from '../components/pagePrep/geometry';
 import { mapReocrState, selectableNoTextFiles, applicableReocrPages, ReocrStatusResponse } from '../utils/reocrStatus';
-import { ruhmita } from './manage/trashGrouping';
-import TrashDeletedPages from './manage/TrashDeletedPages';
-import TrashModifiedImages from './manage/TrashModifiedImages';
-import TrashSplitRemnants from './manage/TrashSplitRemnants';
+import TrashTab from './manage/TrashTab';
+import { useWorkTrash } from './manage/useWorkTrash';
+import { useDeleteWork } from './manage/useDeleteWork';
 import ExemplarOriginSelect from './manage/ExemplarOriginSelect';
 import type { Exemplar } from '../types';
 import ExemplarProposalsTab from './manage/exemplars/ExemplarProposalsTab';
@@ -76,7 +68,6 @@ const CHUNK_MAX_FILES = 20;
 const CHUNK_MAX_BYTES = 200 * 1024 * 1024;
 
 type PageInfo = WorkPageInfo;
-type DeletedPage = DeletedWorkPage;
 
 type ActiveTab = ManageTab;
 
@@ -137,16 +128,6 @@ const WorkManage: React.FC = () => {
   const [highlightedFiles, setHighlightedFiles] = useState<Set<string>>(new Set());
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // Prügikast (kustutatud leheküljed)
-  const [trashPages, setTrashPages] = useState<DeletedPage[]>([]);
-  const [trashLoading, setTrashLoading] = useState(false);
-  const [trashLoaded, setTrashLoaded] = useState(false);
-  const [trashError, setTrashError] = useState<string | null>(null);
-  const [restoringPage, setRestoringPage] = useState<string | null>(null);
-  const [restoreMessage, setRestoreMessage] = useState<{ text: string; ok: boolean } | null>(null);
-  const [modifiedImages, setModifiedImages] = useState<ModifiedImage[]>([]);
-  const [restoringOriginal, setRestoringOriginal] = useState<string | null>(null);
-
   // Lehekülgede järjekorra muutmine
   const [draftPositions, setDraftPositions] = useState<Record<string, number>>({});
   const [reorderSaving, setReorderSaving] = useState(false);
@@ -194,12 +175,6 @@ const WorkManage: React.FC = () => {
   const [pendingError, setPendingError] = useState<string | null>(null);
   const [pendingResult, setPendingResult] = useState<string | null>(null);
 
-  // Teose kustutamine
-  const [deleteWorkConfirm, setDeleteWorkConfirm] = useState(false);
-  const [deleteWorkInput, setDeleteWorkInput] = useState('');
-  const [deletingWork, setDeletingWork] = useState(false);
-  const [deleteWorkError, setDeleteWorkError] = useState<string | null>(null);
-
   // Pildi HMAC token piiratud teoste allalaadimiseks
   const [editorTarget, setEditorTarget] = useState<{ index: number } | null>(null);
 
@@ -245,28 +220,11 @@ const WorkManage: React.FC = () => {
     return [];
   };
 
-  const loadTrashPages = async () => {
-    if (!workId || !authToken) return;
-    setTrashLoading(true);
-    setTrashError(null);
-    try {
-      const data = await getDeletedWorkPages(workId, authToken);
-      if (data.status === 'success') {
-        setTrashPages(data.pages || []);
-        setTrashLoaded(true);
-      } else {
-        setTrashError(t('manage.trash.loadError'));
-      }
-      // Üks nupuvajutus laeb mõlemad plokid: kustutatud lehed JA muudetud pildid.
-      const mi = await getModifiedImages(workId, authToken);
-      setModifiedImages(mi.images ?? []);
-    } catch {
-      setTrashError(t('manage.trash.loadError'));
-    } finally {
-      setTrashLoading(false);
-    }
-  };
 
+
+  const trash = useWorkTrash({ workId, authToken, loadPages, markImagesChanged });
+  const { trashLoaded, trashPages, loadTrashPages } = trash;
+  const deletion = useDeleteWork(workId, authToken);
 
   // Pealkiri ja OCR-mudel; uuesti ka pärast metaandmete ettepaneku kinnitust (#935).
   const loadWorkMeta = useCallback(() => {
@@ -892,78 +850,6 @@ const WorkManage: React.FC = () => {
     }
   };
 
-  const handleRestorePage = async (filename: string) => {
-    if (!workId || !authToken) return;
-    setRestoringPage(filename);
-    setRestoreMessage(null);
-    try {
-      const data = await restoreDeletedWorkPage(workId, authToken, filename);
-      if (data.status === 'success') {
-        setRestoreMessage({ text: t('manage.trash.restoreSuccess', { name: filename }), ok: true });
-        setTrashPages(prev => prev.filter(p => p.filename !== filename));
-        // Uuenda lehekülgede nimekirja
-        await loadPages();
-      } else {
-        setRestoreMessage({ text: `${t('manage.trash.restoreError')}: ${data.detail || data.message || ''}`, ok: false });
-      }
-    } catch (e) {
-      // 409 (nt poolituse jääk) kannab serveri `detail`-teksti — just see ütleb
-      // kasutajale, MIKS kirjet ei taastata. Üldine sõnum peidaks selle ära.
-      const detail = e instanceof ApiError ? e.message : null;
-      setRestoreMessage({ text: detail || t('manage.trash.restoreError'), ok: false });
-    } finally {
-      setRestoringPage(null);
-    }
-  };
-
-  // Taastab lehe pildi ._originals pristine versiooni (Halda-vaate "Muudetud
-  // pildid" plokk). Käsitleb kõiki vastuse kujusid nagu pildiredaktor
-  // (PageImageEditorModal.doRestoreOriginal): {"found": false} JA
-  // {"success": true, "restored": false, "reason": "no_original"} EI OLE õnnestumine.
-  const handleRestoreOriginal = async (filename: string) => {
-    if (!workId || !authToken) return;
-    setRestoringOriginal(filename);
-    setRestoreMessage(null);
-    try {
-      const r = await restoreOriginalPageImage(workId, filename, authToken) as RestoreResult & { found?: boolean };
-      if (r.found === false) {
-        setRestoreMessage({ text: t('manage.trash.restoreError'), ok: false });
-        return;
-      }
-      if (!r.restored && r.reason === 'no_original') {
-        setRestoreMessage({ text: t('manage.editor.noOriginal'), ok: false });
-        return;
-      }
-      // Taastamine EI muuda ._originals faili, seega `v` jääb samaks — muutub
-      // `v_current`. Laadi loend uuesti (kustutatud lehed + muudetud pildid koos)
-      // ja tõsta thumbCacheBust, sest lehekülgede loend ja pildiredaktor saavad
-      // pildid pildiserverist ega tea sellest muudatusest midagi.
-      await loadTrashPages();
-      markImagesChanged();
-    } catch {
-      // Erinevalt `handleRestorePage`-ist viskab `restoreOriginalPageImage`
-      // (pageService.ts) alati lihtsa `Error`-i, mitte `ApiError`-i — serveri
-      // `detail` siia kunagi ei jõua, seega jääbki üldsõnum ainsaks võimaluseks.
-      setRestoreMessage({ text: t('manage.trash.restoreError'), ok: false });
-    } finally {
-      setRestoringOriginal(null);
-    }
-  };
-
-  const handleDeleteWork = async () => {
-    if (!workId || !authToken) return;
-    setDeletingWork(true);
-    setDeleteWorkError(null);
-    try {
-      await deleteWork(workId, authToken);
-      navigate('/');
-    } catch {
-      setDeleteWorkError(t('management.deleteWorkError'));
-    } finally {
-      setDeletingWork(false);
-    }
-  };
-
   if (!user) {
     return (
       <div className="min-h-screen bg-gray-50">
@@ -1508,118 +1394,7 @@ const WorkManage: React.FC = () => {
 
         {/* TAB: Prügikast */}
         {activeTab === 'trash' && (
-          <>
-          <div className="bg-white rounded-xl border border-gray-200 shadow-sm mb-6">
-            <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100">
-              <h2 className="font-semibold text-gray-800">{t('manage.tabTrash')}</h2>
-              <button
-                onClick={loadTrashPages}
-                disabled={trashLoading}
-                className="text-xs px-3 py-1 bg-gray-100 hover:bg-gray-200 disabled:opacity-50 rounded text-gray-600 flex items-center gap-1"
-              >
-                {trashLoading ? <Loader2 size={12} className="animate-spin" /> : <RefreshCw size={12} />}
-                {t('manage.trash.load')}
-              </button>
-            </div>
-
-            {restoreMessage && (
-              <div className={`mx-5 mt-4 p-3 rounded text-sm border ${
-                restoreMessage.ok
-                  ? 'bg-green-50 border-green-200 text-green-700'
-                  : 'bg-red-50 border-red-200 text-red-700'
-              }`}>
-                {restoreMessage.text}
-              </div>
-            )}
-
-            {trashError && (
-              <div className="mx-5 mt-4 p-3 bg-red-50 border border-red-200 rounded text-sm text-red-700">
-                {trashError}
-              </div>
-            )}
-
-            {trashLoading && (
-              <div className="flex items-center justify-center py-12 text-gray-400">
-                <Loader2 size={24} className="animate-spin mr-2" />
-                <span>{t('common:labels.loading')}</span>
-              </div>
-            )}
-
-            {!trashLoaded && !trashLoading && !trashError && (
-              <div className="p-5 text-center">
-                <button
-                  onClick={loadTrashPages}
-                  className="px-4 py-2 text-sm bg-gray-100 hover:bg-gray-200 text-gray-700 rounded transition-colors"
-                >
-                  {t('manage.trash.load')}
-                </button>
-              </div>
-            )}
-          </div>
-
-          {!trashLoading && trashLoaded && (() => {
-            const { deleted, split } = ruhmita(trashPages);
-            return (
-              <>
-                <TrashDeletedPages pages={deleted} workId={workId!} ticket={imageTicket}
-                  restoringPage={restoringPage} onRestore={handleRestorePage} t={t} />
-                <TrashModifiedImages images={modifiedImages} workId={workId!} ticket={imageTicket}
-                  restoringOriginal={restoringOriginal} onRestoreOriginal={handleRestoreOriginal} t={t} />
-                <TrashSplitRemnants pages={split} workId={workId!} ticket={imageTicket} t={t} />
-              </>
-            );
-          })()}
-
-          {/* Ohutsoon — prügikasti tabi all */}
-          <div className="bg-white rounded-xl border border-red-200 shadow-sm">
-          <div className="flex items-center gap-2 px-5 py-4 border-b border-red-100">
-            <AlertTriangle size={16} className="text-red-500" />
-            <h2 className="font-semibold text-red-800">{t('manage.dangerZone')}</h2>
-          </div>
-          <div className="p-5">
-            {!deleteWorkConfirm ? (
-              <button
-                onClick={() => { setDeleteWorkConfirm(true); setDeleteWorkInput(''); }}
-                className="px-3 py-1.5 text-sm border border-red-300 text-red-600 rounded hover:bg-red-50 transition-colors"
-              >
-                {t('management.deleteWork')}
-              </button>
-            ) : (
-              <div className="bg-red-50 border border-red-200 rounded p-4 space-y-3">
-                <p className="text-sm text-red-800">
-                  {t('management.deleteWorkConfirmMessage', { title: workTitle || workId })}
-                </p>
-                <input
-                  type="text"
-                  value={deleteWorkInput}
-                  onChange={(e) => setDeleteWorkInput(e.target.value)}
-                  placeholder={t('management.deleteWorkInputPlaceholder', { word: t('management.deleteWorkConfirmWord') })}
-                  className="w-full px-3 py-2 text-sm border border-red-200 rounded focus:outline-none focus:ring-2 focus:ring-red-500 bg-white"
-                  autoFocus
-                />
-                {deleteWorkError && (
-                  <p className="text-sm text-red-600 font-medium">{deleteWorkError}</p>
-                )}
-                <div className="flex gap-2">
-                  <button
-                    onClick={handleDeleteWork}
-                    disabled={deletingWork || deleteWorkInput !== t('management.deleteWorkConfirmWord')}
-                    className="px-3 py-1.5 text-sm bg-red-600 text-white rounded hover:bg-red-700 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
-                  >
-                    {deletingWork ? <Loader2 size={14} className="animate-spin inline" /> : t('management.deleteWorkConfirm')}
-                  </button>
-                  <button
-                    onClick={() => { setDeleteWorkConfirm(false); setDeleteWorkError(null); setDeleteWorkInput(''); }}
-                    className="px-3 py-1.5 text-sm border border-gray-300 text-gray-600 rounded hover:bg-gray-50 transition-colors"
-                  >
-                    {t('management.deleteWorkCancel')}
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
-          </>
+          <TrashTab workId={workId!} workTitle={workTitle} imageTicket={imageTicket} trash={trash} deletion={deletion} />
         )}
 
         {/* TAB: Asenda leheküljed */}
