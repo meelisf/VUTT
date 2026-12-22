@@ -31,7 +31,7 @@ def _teos(kaust, languages, type_=None):
 
 @pytest.mark.parametrize("languages, oodatud", [
     (["lat"], LADINA_MAKRON),
-    ([], LADINA_MAKRON),
+    ([], LADINA),                    # keeled täitmata = teadmata (#909)
     (["lat", "est"], LADINA),        # valvur: eesti õ on täht
     (["spa"], LADINA),
     (None, LADINA),                  # keel teadmata → ei riskita
@@ -108,7 +108,24 @@ def test_apply_teisendab_vana_ocr_staging(tmp_path, monkeypatch):
 def test_kasikiri_jaab_puutumata_ka_tuhja_keeleloendiga():
     assert convert_ocr_text(EESTI, [], manuscript=True) == EESTI
     assert convert_ocr_text(EESTI, ["deu"], manuscript=True) == EESTI
-    assert convert_ocr_text(EESTI, []) != EESTI          # trükis: tühi loend teisendab nagu varem
+
+
+# --- ADR 0062 täiendus 2026-12-22 (#909): täitmata keeltega TRÜKIST ei teisendata ---
+
+TRYKIS = {"id": "Q1261026", "label": "trükis"}
+
+
+def test_import_trykis_taitmata_keeltega_eesti_o_jaab(tmp_path):
+    txt = tmp_path / "lk.txt"
+    txt.write_text(EESTI, encoding="utf-8")
+    normalize_txt_file(str(txt), [], manuscript=False)
+    assert txt.read_text(encoding="utf-8") == EESTI
+
+
+def test_ocr_staging_trykis_taitmata_keeltega_eesti_o_jaab(reocr_baas):
+    _teos(reocr_baas / "1999-trykis", [], TRYKIS)
+    reocr_ops._write_ocr_file("1999-trykis", "001.jpg", EESTI, "j4")
+    assert (reocr_baas / "1999-trykis" / "001.ocr").read_text(encoding="utf-8") == EESTI
 
 
 def test_work_is_manuscript(tmp_path):
