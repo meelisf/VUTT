@@ -15,7 +15,7 @@ SLACK = 50
 
 # Üle 1000 rea: täpne lagi. Arvu võib ainult LANGETADA.
 FROZEN = {
-    "src/pages/WorkManage.tsx": 1535,
+    "src/pages/WorkManage.tsx": 1297,
     "server/git_ops.py": 1719,
     "server/reocr_ops.py": 1551,
     "server/admin_page_ops.py": 1289,
