@@ -99,6 +99,8 @@ Frontendil on `tsc` ja ESLint, Pythoni 50 000 rida kontrollib ainult pytest. Pro
 
 **2. `CLAUDE.md` on liiga suur.** 18 KB juulis, 51 KB nüüd; 60% sellest on invariandid. Fail laetakse igasse seanssi, ka siis, kui töö puudutab üht nuppu, ja pikas failis läheb tähtis reegel kergemini kaduma. Soovitus: juurfaili jäävad töökord, käsud, andmeasukohad ja iga invariandi kohta üks rida ADR-i viitega. Üksikasjad lähevad alamkaustade `CLAUDE.md` failidesse (`server/upload/`, `server/prosopography/`, `src/components/editor/`, `mcp/`), mis laetakse siis, kui seal töötatakse. Sihiks ~15–20 KB.
 
+**Tehtud:** juurfail 23 KB, täistekstid seitsmes alamkausta failis sõna-sõnalt samad; suurust hoiab `tests/test_claude_md.py`.
+
 **3. Dokumentide staatused lähevad koodist lahku.** ADR 0076 ja 0082 on märgitud „teostamata”, kuigi kood kasutab neid. `tegemata_tood.md` on viimati tervikuna kontrollitud 04.08 ja reaviited on nihkunud. Uuenda staatust samas PR-is, mis otsuse teostab.
 
 **4. Üks protsess on teadlik piirang.** Umbes 60 lukku ja semafori kehtivad ainult ühe protsessi sees, seega ei ole „lisame workereid” seadistuse muutmine, vaid eraldi projekt. `CLAUDE.md` skaleerimislõik (gunicorn, Redis) jätab lihtsama mulje. Enne seda tasub mõõta, mis tegelikult piirab.
