@@ -13,13 +13,13 @@ from __future__ import annotations
 import json
 import os
 import secrets
-import sqlite3
 import time
 from contextlib import ExitStack, contextmanager
 from typing import Optional
 
 from .config import STATE_DIR
 from . import agent_handoff
+from .proposal_store import ProposalError, open_db
 from .keyed_locks import KeyedLocks
 from .page_locks import page_lock, pages_locked
 from .page_merge import annotation_link_errors, merge_text, read_page_view
@@ -38,44 +38,25 @@ MAX_NOTE = 2000
 REVIEW_STATES = ("pending", "stale")
 
 
-class ProposalError(ValueError):
-    """Sõnum on masinloetav kood (nt `stale_page:t-001`), MCP annab selle agendile."""
-
-
 # ── SQLite ────────────────────────────────────────────────────────────────
 
-@contextmanager
+_SCHEMA = """
+    DROP TABLE IF EXISTS main.handoff;
+    CREATE TABLE IF NOT EXISTS proposal (
+        id TEXT PRIMARY KEY, work_id TEXT NOT NULL, username TEXT NOT NULL,
+        note TEXT NOT NULL, created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS proposal_page (
+        proposal_id TEXT NOT NULL, stem TEXT NOT NULL, page_no INTEGER NOT NULL,
+        base_text TEXT NOT NULL, proposed_text TEXT NOT NULL, note TEXT NOT NULL,
+        state TEXT NOT NULL, decided_by TEXT, decided_at INTEGER,
+        PRIMARY KEY (proposal_id, stem)
+    );
+"""
+
+
 def _db():
-    os.makedirs(os.path.dirname(DB_PATH), exist_ok=True)
-    # 0644: varundus (`meelisf`) peab root'i loodud faili lugeda saama (#131, #619).
-    try:
-        fd = os.open(DB_PATH, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o644)
-    except FileExistsError:
-        pass
-    else:
-        os.close(fd)
-    db = sqlite3.connect(DB_PATH, timeout=5)
-    try:
-        db.row_factory = sqlite3.Row
-        db.execute("PRAGMA busy_timeout=5000")
-        agent_handoff.attach(db)
-        db.executescript("""
-            DROP TABLE IF EXISTS main.handoff;
-            CREATE TABLE IF NOT EXISTS proposal (
-                id TEXT PRIMARY KEY, work_id TEXT NOT NULL, username TEXT NOT NULL,
-                note TEXT NOT NULL, created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL
-            );
-            CREATE TABLE IF NOT EXISTS proposal_page (
-                proposal_id TEXT NOT NULL, stem TEXT NOT NULL, page_no INTEGER NOT NULL,
-                base_text TEXT NOT NULL, proposed_text TEXT NOT NULL, note TEXT NOT NULL,
-                state TEXT NOT NULL, decided_by TEXT, decided_at INTEGER,
-                PRIMARY KEY (proposal_id, stem)
-            );
-        """)
-        with db:
-            yield db
-    finally:
-        db.close()
+    return open_db(DB_PATH, _SCHEMA)
 
 
 def _clean(db, now: int) -> None:

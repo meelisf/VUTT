@@ -19,19 +19,15 @@ AINULT `dating`-u kaudu: `year`/`year_display` tuletab `dating_updates`.
 """
 from __future__ import annotations
 
-import json
 import os
 import re
-import secrets
-import sqlite3
-import threading
 import time
-from contextlib import contextmanager
-from functools import wraps
 from typing import Optional
 
 from .config import STATE_DIR
 from . import agent_handoff
+from .proposal_store import (ROWS_SCHEMA, ProposalError, decision_lock, list_rows, load_picked, open_db,
+                             parse_picks, pending_summary, read_meta, save_decided, submit_rows)
 from .work_dating import clean_dating
 
 DB_PATH = os.path.join(STATE_DIR, "work_metadata_proposals.sqlite3")
@@ -61,59 +57,12 @@ QID = re.compile(r"^Q\d{1,12}$")
 PERSON_ID = re.compile(r"^vutt:P[A-Za-z0-9_-]{1,40}$")
 LANG = re.compile(r"^[a-z]{3}$")
 _ROW_KEYS = {"op", "field", "value", "seen", "sources", "note"}
-_DECIDED = ("accepted", "rejected")
 
-# Otsus loeb ettepaneku, kirjutab teose ja siis payload'i tagasi (vt exemplar_proposals).
-# Järjekord: _DECIDE_LOCK → metadata_lock.
-_DECIDE_LOCK = threading.RLock()
+_serialized = decision_lock()
 
 
-def _serialized(fn):
-    @wraps(fn)
-    def wrapper(*args, **kwargs):
-        with _DECIDE_LOCK:
-            return fn(*args, **kwargs)
-    return wrapper
-
-
-class ProposalError(ValueError):
-    """Vigane, aegunud või mittekinnitatav ettepanek; ei ole serveri sisemine viga."""
-
-
-@contextmanager
 def _db():
-    os.makedirs(os.path.dirname(DB_PATH), exist_ok=True)
-    # 0644: varundus (`meelisf`) peab root'i loodud faili lugeda saama (#131, #619).
-    try:
-        fd = os.open(DB_PATH, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o644)
-    except FileExistsError:
-        pass
-    else:
-        os.close(fd)
-    db = sqlite3.connect(DB_PATH, timeout=5)
-    try:
-        db.row_factory = sqlite3.Row
-        db.execute("PRAGMA busy_timeout=5000")
-        # WAL keelatud: koodi kulutus ja INSERT on üks mitme faili tehing (ADR 0058).
-        agent_handoff.attach(db)
-        db.executescript("""
-            CREATE TABLE IF NOT EXISTS proposal (
-                id TEXT PRIMARY KEY, work_id TEXT NOT NULL, username TEXT NOT NULL,
-                created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL,
-                note TEXT, payload TEXT NOT NULL
-            );
-        """)
-        with db:
-            yield db
-    finally:
-        db.close()
-
-
-def _clean(db, now: int) -> None:
-    """Aegunud ja täiesti otsustamata ettepanekud välja; otsustatud ridadega jäävad."""
-    for row in db.execute("SELECT id, payload FROM proposal WHERE expires_at < ?", (now,)).fetchall():
-        if not any(r.get("status") in _DECIDED for r in json.loads(row["payload"])["rows"]):
-            db.execute("DELETE FROM proposal WHERE id=?", (row["id"],))
+    return open_db(DB_PATH, ROWS_SCHEMA)
 
 
 def issue_handoff(username: str, code: Optional[str] = None, work_id: Optional[str] = None) -> dict:
@@ -123,14 +72,6 @@ def issue_handoff(username: str, code: Optional[str] = None, work_id: Optional[s
 
 
 # ── Projektsioon: väljad kujul, mida agent näeb ja `seen`-is tagasi saadab ──────
-
-def _read_meta(work_dir: str) -> dict:
-    try:
-        with open(os.path.join(work_dir, "_metadata.json"), encoding="utf-8") as f:
-            return json.load(f) or {}
-    except (OSError, ValueError):
-        return {}
-
 
 def _entity_view(e) -> Optional[dict]:
     if isinstance(e, dict):
@@ -345,39 +286,21 @@ def _page_count(work_dir: str) -> int:
 def read_source(code: str, work_id: str, work_dir: str) -> dict:
     """Väljade praegune vaade agendile (`seen` alus). Koodiga; ei kuluta."""
     agent_handoff.check(code, KIND, work_id, ProposalError)
-    return {"work_id": work_id, "fields": fields_view(_read_meta(work_dir)),
+    return {"work_id": work_id, "fields": fields_view(read_meta(work_dir)),
             "pages": _page_count(work_dir), "types": sorted(TYPES), "roles": list(CREATOR_ROLES)}
 
 
 def submit(code: str, work_id: str, work_dir: str, rows: list, note: Optional[str] = None) -> dict:
     """Talletab ainult ootel ettepaneku; teost ei muudeta."""
-    if not isinstance(code, str) or len(code) > agent_handoff.MAX_CODE_LEN:
-        raise ProposalError("invalid_or_expired_handoff")
-    # Kood ENNE igat muud kontrolli (N19-06): router jõuab siia ainult olemasoleva teosega.
-    agent_handoff.check(code, KIND, work_id, ProposalError, need_use=True)
-    if not isinstance(rows, list) or not 1 <= len(rows) <= MAX_ROWS:
-        raise ProposalError("invalid_rows")
-    if note is not None and (not isinstance(note, str) or len(note) > MAX_NOTE):
-        raise ProposalError("invalid_note")
-    live = fields_view(_read_meta(work_dir))
-    pages = _page_count(work_dir)
-    clean = [_clean_row(r, i, live, pages) for i, r in enumerate(rows)]
-    fields = [r["field"] for r in clean if r["op"] == "set"]
-    if len(set(fields)) != len(fields):
-        raise ProposalError("duplicate_field")
-    payload = json.dumps({"rows": clean}, ensure_ascii=False)
-    if len(payload.encode()) > MAX_BODY_BYTES:
-        raise ProposalError("proposal_too_large")
-    now = int(time.time())
-    proposal_id = secrets.token_urlsafe(16)
-    with _db() as db:
-        _clean(db, now)
-        handoff = agent_handoff.consume(db, code, KIND, work_id, now, ProposalError)
-        db.execute("INSERT INTO proposal VALUES (?, ?, ?, ?, ?, ?, ?)",
-                   (proposal_id, work_id, handoff["username"], now, now + PROPOSAL_TTL,
-                    (note or "").strip() or None, payload))
-    return {"proposal_id": proposal_id, "work_id": work_id, "status": "pending",
-            "rows": len(clean), "expires_at": now + PROPOSAL_TTL}
+    def clean(raw: list) -> list:
+        live, pages = fields_view(read_meta(work_dir)), _page_count(work_dir)
+        out = [_clean_row(r, i, live, pages) for i, r in enumerate(raw)]
+        fields = [r["field"] for r in out if r["op"] == "set"]
+        if len(set(fields)) != len(fields):
+            raise ProposalError("duplicate_field")
+        return out
+    return submit_rows(_db, KIND, code, work_id, rows, note, clean,
+                       max_rows=MAX_ROWS, max_body=MAX_BODY_BYTES, ttl=PROPOSAL_TTL)
 
 
 # ── Ülevaatus ────────────────────────────────────────────────────────────────
@@ -401,59 +324,14 @@ def _view(row: dict, index: int, expired: bool, live: dict) -> dict:
 
 
 def list_for_work(work_id: str, work_dir: str, username: str, see_all: bool = False) -> list[dict]:
-    """Kasutaja ettepanekud teosele (uuemad ees); `see_all` (superadmin) = kõigi omad (#869)."""
-    now = int(time.time())
-    with _db() as db:
-        _clean(db, now)
-        rows = db.execute("SELECT * FROM proposal WHERE work_id=? AND (? OR username=?) ORDER BY created_at DESC",
-                          (work_id, see_all, username)).fetchall()
-    live = fields_view(_read_meta(work_dir))
-    out = []
-    for p in rows:
-        expired = p["expires_at"] <= now
-        items = json.loads(p["payload"])["rows"]
-        out.append({"proposal_id": p["id"], "username": p["username"], "created_at": p["created_at"],
-                    "expires_at": p["expires_at"], "note": p["note"],
-                    "rows": [_view(r, i, expired, live) for i, r in enumerate(items)]})
-    return out
+    live = fields_view(read_meta(work_dir))
+    return list_rows(_db, work_id, username, see_all, lambda r, i, expired: _view(r, i, expired, live))
 
 
 def list_pending_summary(username: str, see_all: bool = False) -> list[dict]:
-    """Ettepanekud, kus on otsustamata ridu (`/admin/agents` loend)."""
-    from .utils import find_directory_by_id
-    now = int(time.time())
-    with _db() as db:
-        _clean(db, now)
-        rows = db.execute("SELECT * FROM proposal WHERE (? OR username=?) AND expires_at>? ORDER BY created_at DESC",
-                          (see_all, username, now)).fetchall()
-    cache, out = {}, []
-    for p in rows:
-        pending = [r for r in json.loads(p["payload"])["rows"] if r["status"] == "pending"]
-        if not pending:
-            continue
-        if p["work_id"] not in cache:
-            work_dir = find_directory_by_id(p["work_id"])
-            cache[p["work_id"]] = fields_view(_read_meta(work_dir)) if work_dir else None
-        live = cache[p["work_id"]]
-        stale = len(pending) if live is None else \
-            sum(1 for r in pending if _review_state(r, False, live) != "pending")
-        out.append({"proposal_id": p["id"], "work_id": p["work_id"], "username": p["username"],
-                    "created_at": p["created_at"], "pending": len(pending), "stale": stale})
-    return out
-
-
-def _parse_picks(picks) -> list[tuple[str, int]]:
-    if not isinstance(picks, list) or not 0 < len(picks) <= MAX_BATCH:
-        raise ProposalError("invalid_decision")
-    keys = []
-    for pick in picks:
-        pid, index = pick if isinstance(pick, (list, tuple)) and len(pick) == 2 else (None, None)
-        if not isinstance(pid, str) or not isinstance(index, int) or isinstance(index, bool):
-            raise ProposalError("invalid_decision")
-        keys.append((pid, index))
-    if len(set(keys)) != len(keys):
-        raise ProposalError("invalid_decision")
-    return keys
+    return pending_summary(_db, username, see_all,
+                           lambda work_dir: fields_view(read_meta(work_dir)) if work_dir else None,
+                           lambda r, live: live is None or _review_state(r, False, live) != "pending")
 
 
 def _apply(work_dir: str, sets: list, username: str, proposal_ids: list, background_tasks) -> dict:
@@ -487,7 +365,7 @@ def _apply(work_dir: str, sets: list, username: str, proposal_ids: list, backgro
             # Sama järeltöö nagu /update-work-metadata: sildid (Wikidata) ja isikuväljad.
             from .entity_labels_ops import enrich_entity_labels_async
             from .people_ops import process_person_fields_metadata
-            meta = _read_meta(work_dir)
+            meta = read_meta(work_dir)
             background_tasks.add_task(process_person_fields_metadata, meta)
             background_tasks.add_task(enrich_entity_labels_async, meta)
     return counts
@@ -504,22 +382,13 @@ def decide(work_id: str, work_dir: str, username: str, picks: list, action: str,
     """
     if action not in ("accept", "reject"):
         raise ProposalError("invalid_decision")
-    keys = _parse_picks(picks)
+    keys = parse_picks(picks, MAX_BATCH)
     now = int(time.time())
     with _db() as db:
-        loaded: dict = {}
-        for pid, _ in keys:
-            if pid not in loaded:
-                row = db.execute("SELECT * FROM proposal WHERE id=? AND work_id=? AND (? OR username=?)",
-                                 (pid, work_id, see_all, username)).fetchone()
-                if row is None:
-                    raise ProposalError("proposal_not_found")
-                loaded[pid] = (json.loads(row["payload"])["rows"], row["expires_at"] <= now)
-        live = fields_view(_read_meta(work_dir))
+        loaded = load_picked(db, keys, work_id, username, see_all, now)
+        live = fields_view(read_meta(work_dir))
         for pid, index in keys:
             items, expired = loaded[pid]
-            if not 0 <= index < len(items):
-                raise ProposalError(f"not_decidable: {pid}/{index}")
             state = _review_state(items[index], expired, live)
             ok = state == "pending" if action == "accept" else items[index]["status"] == "pending"
             if not ok:
@@ -539,10 +408,5 @@ def decide(work_id: str, work_dir: str, username: str, picks: list, action: str,
             result["accepted"] = len(keys)
         else:
             result["rejected"] = len(keys)
-        stamp = {"decided_by": username, "decided_at": now}
-        for pid, index in keys:
-            loaded[pid][0][index].update(stamp, status="accepted" if action == "accept" else "rejected")
-        for pid, (items, _) in loaded.items():
-            db.execute("UPDATE proposal SET payload=? WHERE id=?",
-                       (json.dumps({"rows": items}, ensure_ascii=False), pid))
+        save_decided(db, loaded, keys, action, username, now)
     return result

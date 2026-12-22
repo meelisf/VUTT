@@ -18,15 +18,12 @@ import json
 import os
 import re
 import secrets
-import sqlite3
-import threading
 import time
-from contextlib import contextmanager
-from functools import wraps
 from typing import Optional
 
 from .config import STATE_DIR
 from . import agent_handoff
+from .proposal_store import ProposalError, decision_lock, open_db, parse_picks, read_meta
 from . import work_parts as wp
 
 DB_PATH = os.path.join(STATE_DIR, "work_part_proposals.sqlite3")
@@ -47,58 +44,26 @@ _PERSON_KEYS = {"ref", "name", "aliases", "birth_year", "death_year", "identifie
 _PERSON_SCHEMES = {"gnd", "wikidata", "viaf"}
 _REF = re.compile(r"^[A-Za-z0-9_-]{1,20}$")
 
-# Otsused loevad ettepaneku rea, teevad faili- ja git-töö ning kirjutavad payload'i
-# tervikuna tagasi. Kaks kiiret otsust kirjutasid teineteise üle (#615). Teose
-# lukk siia ei sobi — `create_part` võtab selle ise ja lukk ei ole korduv.
-# Järjekord: _DECIDE_LOCK → work_lock → metadata_lock (ja isikulukud).
-_DECIDE_LOCK = threading.RLock()
-
-
-def _serialized(fn):
-    @wraps(fn)
-    def wrapper(*args, **kwargs):
-        with _DECIDE_LOCK:
-            return fn(*args, **kwargs)
-    return wrapper
-
-
-
-class ProposalError(ValueError):
-    """Vigane või aegunud ettepanek; ei ole serveri sisemine viga."""
+# Teose lukk otsuse lukuks ei sobi — `create_part` võtab selle ise ja lukk ei ole korduv.
+_serialized = decision_lock()
 
 
 def pages_version(work_dir: str) -> str:
     return hashlib.sha256("\n".join(wp.page_stems(work_dir)).encode()).hexdigest()[:16]
 
 
-@contextmanager
+_SCHEMA = """
+    DROP TABLE IF EXISTS main.handoff;
+    CREATE TABLE IF NOT EXISTS proposal (
+        id TEXT PRIMARY KEY, work_id TEXT NOT NULL, username TEXT NOT NULL,
+        pages_version TEXT NOT NULL, created_at INTEGER NOT NULL,
+        expires_at INTEGER NOT NULL, payload TEXT NOT NULL
+    );
+"""
+
+
 def _db():
-    os.makedirs(os.path.dirname(DB_PATH), exist_ok=True)
-    # 0644 nagu enrichment_proposals: varundus (`meelisf`) peab root'i loodud
-    # faili lugeda saama (#131). Seni hoidis seda ainult umask (#619).
-    try:
-        fd = os.open(DB_PATH, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o644)
-    except FileExistsError:
-        pass
-    else:
-        os.close(fd)
-    db = sqlite3.connect(DB_PATH, timeout=5)
-    try:
-        db.row_factory = sqlite3.Row
-        db.execute("PRAGMA busy_timeout=5000")
-        agent_handoff.attach(db)
-        db.executescript("""
-            DROP TABLE IF EXISTS main.handoff;
-            CREATE TABLE IF NOT EXISTS proposal (
-                id TEXT PRIMARY KEY, work_id TEXT NOT NULL, username TEXT NOT NULL,
-                pages_version TEXT NOT NULL, created_at INTEGER NOT NULL,
-                expires_at INTEGER NOT NULL, payload TEXT NOT NULL
-            );
-        """)
-        with db:
-            yield db
-    finally:
-        db.close()
+    return open_db(DB_PATH, _SCHEMA)
 
 
 def _clean(db, now: int) -> None:
@@ -217,11 +182,7 @@ def _clean_part(raw: dict, index: int, count: int, stems: list[str],
 
 
 def _current_parts(work_dir: str) -> list[dict]:
-    try:
-        with open(os.path.join(work_dir, "_metadata.json"), encoding="utf-8") as f:
-            return (json.load(f) or {}).get("parts") or []
-    except (OSError, ValueError):
-        return []
+    return read_meta(work_dir).get("parts") or []
 
 
 def _target(item: dict, parts: list[dict]) -> Optional[str]:
@@ -342,8 +303,6 @@ def _with_resolved(part: dict, refs: dict, persons: list) -> dict:
 def submit(code: str, work_id: str, work_dir: str, version: str, parts: list,
            persons: Optional[list] = None) -> dict:
     """Talletab ainult ootel ettepaneku; teost ei muudeta."""
-    if not isinstance(code, str) or len(code) > 100:
-        raise ProposalError("invalid_or_expired_handoff")
     # Kood ENNE igat muud kontrolli: otspunkt on autentimata ja router jõuab siia
     # ainult olemasoleva teosega — koodita küsijale erinev viga (`invalid_parts`,
     # `stale_pages`) reedaks teose olemasolu. Ainult lugemine — kulub INSERT-iga.
@@ -493,16 +452,7 @@ def decide_many(work_id: str, work_dir: str, username: str, picks: list,
     mida kasutaja nägi — vahepeal saabunud ettepanekut ei võeta nägemata vastu.
     Atomaarne: üks vigane rida → midagi ei kirjutata, read jäävad ootele.
     """
-    if not isinstance(picks, list) or not 0 < len(picks) <= MAX_BATCH:
-        raise ProposalError("invalid_decision")
-    keys = []
-    for pick in picks:
-        pid, index = pick if isinstance(pick, (list, tuple)) and len(pick) == 2 else (None, None)
-        if not isinstance(pid, str) or not isinstance(index, int) or isinstance(index, bool):
-            raise ProposalError("invalid_decision")
-        keys.append((pid, index))
-    if len(set(keys)) != len(keys):
-        raise ProposalError("invalid_decision")
+    keys = parse_picks(picks, MAX_BATCH)
     picked = set(keys)
     with _db() as db:
         rows: dict = {}

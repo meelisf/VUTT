@@ -4,13 +4,12 @@ import json
 import os
 import re
 import secrets
-import sqlite3
 import time
-from contextlib import contextmanager
 from typing import Optional
 
 from ..config import STATE_DIR, DATA_CONFIG_DIR, PLACES_FILE
 from .. import agent_handoff
+from ..proposal_store import ProposalError, open_db
 
 DB_PATH = os.path.join(STATE_DIR, "prosopo_enrichment_proposals.sqlite3")
 # Kood on toimetaja tööpäeva pikkune ja lubab ulatuse piires mitu esitust (#492, ADR 0058
@@ -38,48 +37,29 @@ _ENTRY_FIELDS = (("occupation", "occupation_entry", "occupation_key"),
                  ("institution", "institution_entry", "institution_key"))
 
 
-class ProposalError(ValueError):
-    """Vigane või aegunud ettepanek; ei ole serveri sisemine viga."""
-
-
 def valid_person_id(person_id: str) -> bool:
     return isinstance(person_id, str) and _PERSON_ID.fullmatch(person_id) is not None
 
 
-@contextmanager
+_SCHEMA = """
+    DROP TABLE IF EXISTS main.handoff;
+    CREATE TABLE IF NOT EXISTS proposal (
+        id TEXT PRIMARY KEY, person_id TEXT NOT NULL,
+        username TEXT NOT NULL, session_fingerprint TEXT NOT NULL,
+        base_updated_at TEXT NOT NULL,
+        created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL,
+        payload TEXT NOT NULL, applied_at INTEGER
+    );
+"""
+
+
+def _migrate(db) -> None:
+    if not any(column[1] == "applied_at" for column in db.execute("PRAGMA table_info(proposal)")):
+        db.execute("ALTER TABLE proposal ADD COLUMN applied_at INTEGER")
+
+
 def _db():
-    os.makedirs(os.path.dirname(DB_PATH), exist_ok=True)
-    # 0644, mitte 0600: varundus (loss, `meelisf`) peab faili lugeda saama, backend
-    # kirjutab Dockeris root'ina. 0600 murdis öise varunduse (#131, 2026-09-28).
-    # Kõrvaliste eest kaitseb `state/` kataloog ise (700, S27-01); failis on
-    # ainult koodiräsid, mitte koodid.
-    try:
-        fd = os.open(DB_PATH, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o644)
-    except FileExistsError:
-        pass
-    else:
-        os.close(fd)
-    db = sqlite3.connect(DB_PATH, timeout=5)
-    try:
-        db.row_factory = sqlite3.Row
-        db.execute("PRAGMA busy_timeout=5000")
-        agent_handoff.attach(db)
-        db.executescript("""
-            DROP TABLE IF EXISTS main.handoff;
-            CREATE TABLE IF NOT EXISTS proposal (
-                id TEXT PRIMARY KEY, person_id TEXT NOT NULL,
-                username TEXT NOT NULL, session_fingerprint TEXT NOT NULL,
-                base_updated_at TEXT NOT NULL,
-                created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL,
-                payload TEXT NOT NULL, applied_at INTEGER
-            );
-        """)
-        if not any(column[1] == "applied_at" for column in db.execute("PRAGMA table_info(proposal)")):
-            db.execute("ALTER TABLE proposal ADD COLUMN applied_at INTEGER")
-        with db:
-            yield db
-    finally:
-        db.close()
+    return open_db(DB_PATH, _SCHEMA, _migrate)
 
 
 def _clean(db, now: int) -> None:
