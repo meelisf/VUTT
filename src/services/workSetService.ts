@@ -89,11 +89,6 @@ export async function getWorkSetWorkIds(setId: string): Promise<string[]> {
   return promise;
 }
 
-/** Kutsujale nähtavate liikmete arv ilma ID-loendit eraldi hoidmata. */
-export async function getWorkSetCount(setId: string): Promise<number> {
-  return (await getWorkSetWorkIds(setId)).length;
-}
-
 export async function listWorkSets(includeArchived = false): Promise<WorkSetSummary[]> {
   const data = await apiGet<{ work_sets: WorkSetSummary[] }>(
     `/work-sets?include_archived=${includeArchived}`, AUTH);

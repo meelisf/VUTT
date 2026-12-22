@@ -145,10 +145,6 @@ export function fetchAdaImportStatus(
   return apiGet<AdaImportStatus>(`${base(workId, eid)}/import-ada/${encodeURIComponent(importId)}`, auth(token));
 }
 
-export function originalUrl(workId: string, eid: string, imageId: string): string {
-  return `${base(workId, eid)}/${encodeURIComponent(imageId)}/original`;
-}
-
 type T = (key: string, opts?: Record<string, unknown>) => string;
 
 const isHttp = (s?: string) => !!s && /^https?:\/\//i.test(s);

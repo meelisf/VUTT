@@ -6,9 +6,9 @@ Enne:  *italic*  **bold**  ~cs~  [[m:tekst]]  ==hi==  [^1]  --lk--
 Pärast: <i>...</i> <b>...</b> <cs>...</cs> <m>...</m> <hi>...</hi> <fn>1</fn> <pb/>
 
 Kasutus:
-    python3 scripts/migrate_markup.py --dry-run   # vaata muudatusi
-    python3 scripts/migrate_markup.py --apply     # rakenda muudatused
-    python3 scripts/migrate_markup.py --apply --commit  # + git commit
+    python3 scripts/archive/migrate_markup.py --dry-run   # vaata muudatusi
+    python3 scripts/archive/migrate_markup.py --apply     # rakenda muudatused
+    python3 scripts/archive/migrate_markup.py --apply --commit  # + git commit
 """
 
 import os
@@ -18,7 +18,7 @@ import argparse
 import subprocess
 from pathlib import Path
 
-DATA_DIR = Path(__file__).parent.parent / 'data'
+DATA_DIR = Path(__file__).parent.parent.parent / 'data'
 
 # Asendused rakendatakse järjestuses (** enne *, et vältida topelt asendust)
 # Italic/bold tingimuseks: * peab olema vahetult teksti kõrval (ilma tühikuta),

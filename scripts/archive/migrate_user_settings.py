@@ -5,7 +5,7 @@ Migreerib kasutaja andmed uude struktuuri.
 Jooksuta serveril ENNE uue koodi deployd:
   ssh vutt
   cd ~/VUTT
-  python3 scripts/migrate_user_settings.py
+  python3 scripts/archive/migrate_user_settings.py
 
 Teeb järgmist:
   1. Mergib state/user_chars/{user}.json → state/user_settings/{user}.json
@@ -16,7 +16,7 @@ import json
 import shutil
 from pathlib import Path
 
-BASE = Path(__file__).resolve().parents[1]
+BASE = Path(__file__).resolve().parents[2]
 STATE_DIR = BASE / "state"
 USER_CHARS_DIR = STATE_DIR / "user_chars"
 USER_SETTINGS_DIR = STATE_DIR / "user_settings"

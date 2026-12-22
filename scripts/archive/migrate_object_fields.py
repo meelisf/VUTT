@@ -22,7 +22,7 @@ Loogika:
 Skript on idempotentne — kui *_object väljad puuduvad, ei tee midagi.
 
 Kasutamine:
-  python3 scripts/migrate_object_fields.py [--dry-run]
+  python3 scripts/archive/migrate_object_fields.py [--dry-run]
 """
 
 import json

@@ -2,7 +2,6 @@
 Rate limiting funktsioonid.
 Kaitseb brute force ja spam rünnakute eest.
 """
-import json
 import time
 import threading
 from .config import RATE_LIMITS
@@ -198,18 +197,3 @@ def clear_login_failures(username):
     """Tühjendab konto ebaõnnestumiste loenduri (kutsutakse eduka login'i järel)."""
     with _account_lock:
         _account_failures.pop(username, None)
-
-
-def rate_limit_response(handler, retry_after, send_cors_headers_func):
-    """Saadab rate limit vastuse (HTTP 429)."""
-    handler.send_response(429)
-    handler.send_header('Content-type', 'application/json')
-    send_cors_headers_func(handler)
-    handler.send_header('Retry-After', str(retry_after))
-    handler.end_headers()
-    response = {
-        "status": "error",
-        "message": f"Liiga palju päringuid. Proovi uuesti {retry_after} sekundi pärast.",
-        "retry_after": retry_after
-    }
-    handler.wfile.write(json.dumps(response).encode('utf-8'))

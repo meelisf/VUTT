@@ -305,15 +305,6 @@
   "history": "Change history",
   "tags": "Keywords",
   "loadMore": "Load more",
-  "bulkOccupation": {
-    "title": "Assign occupation",
-    "description": "Will be applied to {{count}} persons.",
-    "modeAdd": "Add",
-    "modeReplace": "Replace all",
-    "modeAddHint": "Adds the occupation to those who do not already have it.",
-    "modeReplaceHint": "Removes all existing occupations and replaces with the selected one.",
-    "apply": "Apply"
-  },
   "originGroup": "Origin",
   "originPlace": "Origin place",
   "filterByOrigin": "Filter by origin",

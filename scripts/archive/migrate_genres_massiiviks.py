@@ -1,21 +1,21 @@
 #!/usr/bin/env python3
 """
 Migreerib _metadata.json failid:
-  collection: "x"    →  collections: ["x"]
-  collection: null   →  collections: []
+  genre: {...}   →  genre: [{...}]
+  genre: "str"   →  genre: ["str"]
+  genre: null    →  jäetakse vahele (ei lisa tühja massiivi)
 
-Eemaldab vana `collection` välja.
-Idempotentne: kui `collections` juba olemas, jätab faili vahele.
+Idempotentne: kui genre on juba massiiv, jätab faili vahele.
 
 Käivitus:
-  python3 scripts/migrate_collections.py [--dry-run]
+  python3 scripts/archive/migrate_genres_massiiviks.py [--dry-run]
 """
 import os
 import sys
 import json
 import subprocess
 
-BASE_DIR = os.path.join(os.path.dirname(__file__), '..', 'data')
+BASE_DIR = os.path.join(os.path.dirname(__file__), '..', '..', 'data')
 DRY_RUN = '--dry-run' in sys.argv
 
 def main():
@@ -27,6 +27,7 @@ def main():
     updated = []
     skipped_already = []
     skipped_no_meta = []
+    skipped_no_genre = []
     errors = []
 
     for folder in sorted(os.listdir(base)):
@@ -46,23 +47,24 @@ def main():
             errors.append((folder, str(e)))
             continue
 
+        old_value = meta.get('genre')
+
         # Idempotentsuse kontroll
-        if 'collections' in meta:
+        if isinstance(old_value, list):
             skipped_already.append(folder)
             continue
 
-        # Migratsioon
-        old_value = meta.get('collection')
-        if old_value:
-            new_value = [old_value]
-        else:
-            new_value = []
+        # Tühi/puuduv žanr — jätame vahele
+        if old_value is None:
+            skipped_no_genre.append(folder)
+            continue
 
-        del meta['collection']
-        meta['collections'] = new_value
+        # Migratsioon: üksik väärtus → massiiv
+        new_value = [old_value]
+        meta['genre'] = new_value
 
         if DRY_RUN:
-            print(f"[DRY] {folder}: collection={repr(old_value)} → collections={new_value}")
+            print(f"[DRY] {folder}: genre={repr(old_value)} → {new_value}")
         else:
             try:
                 content = json.dumps(meta, indent=2, ensure_ascii=False)
@@ -76,6 +78,7 @@ def main():
     print(f"\n{'[DRY RUN] ' if DRY_RUN else ''}Migratsioon lõpetatud:")
     print(f"  Uuendatud:          {len(updated)}")
     print(f"  Juba migreeritud:   {len(skipped_already)}")
+    print(f"  Žanr puudub:        {len(skipped_no_genre)}")
     print(f"  Metaandmeid pole:   {len(skipped_no_meta)}")
     print(f"  Vigu:               {len(errors)}")
     if errors:
@@ -84,7 +87,7 @@ def main():
             print(f"  {folder}: {err}")
 
     if not DRY_RUN and updated:
-        # data/ on eraldi git repo (VUTT repo gitignore'd selle)
+        # data/ on eraldi git repo
         data_git_dir = base
         print(f"\nLuun git commit ({len(updated)} faili) data/ repos...")
         try:
@@ -98,7 +101,7 @@ def main():
                 return
 
             result = subprocess.run(
-                ['git', 'commit', '-m', f'migrate: collection → collections[] ({len(updated)} teost)'],
+                ['git', 'commit', '-m', f'migrate: genre → genre[] ({len(updated)} teost)'],
                 cwd=data_git_dir,
                 capture_output=True, text=True
             )

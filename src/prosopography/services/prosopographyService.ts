@@ -345,15 +345,6 @@ export async function deletePersonImage(personId: string, token: string): Promis
   return apiDelete(`${BASE}/${encodeURIComponent(personId)}/image`, { token, timeout: 10000 });
 }
 
-export async function bulkUpdateOccupation(
-  occupation: { id: string | null; label: string; labels?: Record<string, string> | null; source?: string },
-  mode: 'add' | 'replace',
-  personIds: string[],
-  token: string,
-): Promise<{ updated: number; skipped: number; total: number }> {
-  return apiPost(`${BASE}/bulk-occupation`, { occupation, mode, person_ids: personIds }, { token, timeout: 30000 });
-}
-
 export async function deletePerson(personId: string, token: string): Promise<{ deleted: string }> {
   return apiDelete(`${BASE}/${encodeURIComponent(personId)}/delete`, { token, timeout: 15000 });
 }

@@ -5,7 +5,7 @@ Sequence väärtused: 100, 200, 300, ... (sammuga 100) tähestikulise failinime 
 See lahutab failinime kuvamisjärjekorrast — tulevikus saab sequence muuta
 ilma failinimesid muutmata.
 
-Käivitus: python3 scripts/add_sequence_to_pages.py [--dry-run]
+Käivitus: python3 scripts/archive/add_sequence_to_pages.py [--dry-run]
 """
 import os
 import sys
@@ -13,7 +13,7 @@ import json
 
 # Leia projekti juurkaust (skript on scripts/ all)
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
-BASE_DIR = os.path.join(SCRIPT_DIR, '..', 'data')
+BASE_DIR = os.path.join(SCRIPT_DIR, '..', '..', 'data')
 BASE_DIR = os.path.normpath(BASE_DIR)
 
 def process_work_dir(dir_path, dry_run=False):

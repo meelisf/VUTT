@@ -7,9 +7,9 @@ Wikidatast (uuendades ka labels.json-i). Kuna useEntityLabel / getLabel
 eelistavad `labels[lang]`, parandab see kõik kuvakohad korraga.
 
 Kasutus (serveris, Dockeris):
-  docker exec vutt-backend python3 scripts/migrate_prosopo_entity_labels.py --dry-run
-  docker exec vutt-backend python3 scripts/migrate_prosopo_entity_labels.py --apply
-  docker exec vutt-backend python3 scripts/migrate_prosopo_entity_labels.py --apply --commit
+  docker exec vutt-backend python3 scripts/archive/migrate_prosopo_entity_labels.py --dry-run
+  docker exec vutt-backend python3 scripts/archive/migrate_prosopo_entity_labels.py --apply
+  docker exec vutt-backend python3 scripts/archive/migrate_prosopo_entity_labels.py --apply --commit
 """
 import argparse
 import json
@@ -18,7 +18,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from server.entity_labels_ops import (  # noqa: E402
     collect_entity_qcodes, fill_entity_labels, _fetch_wikidata_labels,

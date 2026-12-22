@@ -22,7 +22,6 @@ mis on kas sama või uuem.
 """
 from __future__ import annotations
 
-from typing import Any, Callable, Hashable
 
 _PUUDUB = object()
 
@@ -39,14 +38,6 @@ def merge_fresh(rebuilt: dict, baseline: dict, disk: dict) -> dict:
             out.pop(key, None)
         else:
             out[key] = nyyd
-    return out
-
-
-def group_by(items: list, key: Callable[[Any], Hashable]) -> dict:
-    """Loend → {võti: [kirjed]} (järjekord säilib), et loendeid võtmekaupa võrrelda."""
-    out: dict = {}
-    for item in items:
-        out.setdefault(key(item), []).append(item)
     return out
 
 

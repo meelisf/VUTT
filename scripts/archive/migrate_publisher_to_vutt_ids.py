@@ -1,32 +1,40 @@
 #!/usr/bin/env python3
 """
-Migratsioon: creators[] → vutt:P koodid kõigis _metadata.json failides.
+Migratsioon: publisher → vutt:P koodid kõigis _metadata.json failides.
 
 Loogika:
   1. Laeb kõik olemasolevad prosopo kaardid → {(scheme, id): vutt_id}
-  2. Creator välise ID-ga → otsib prosopo kaardi; kui pole, loob uue
-  3. Creator ilma ID-ta → grupeerib täpse nime järgi; loob ühe kaardi nime-grupi kohta
-  4. Uuendab kõik data/*/_metadata.json: creator.id = vutt:Pxxx, creator.source = "local"
+  2. Publisher'il on wikidata Q-kood → otsib prosopo kaardi; kui pole, loob uue
+  3. Publisher'il pole ID-d → grupeerib nime järgi; loob ühe kaardi nime-grupi kohta
+  4. Uuendab kõik data/*/_metadata.json: publisher.id = vutt:Pxxx, publisher.source = "local"
   5. Käivitab rebuild_indices()
 
-Idempotentne: kui creator.id algab juba "vutt:P" → jätab vahele.
+Idempotentne: kui publisher.id algab juba "vutt:P" → jätab vahele.
 
 Käivitus:
     cd /home/meelisf/VUTT
-    python3 scripts/migrate_creators_to_vutt_ids.py --dry-run
-    python3 scripts/migrate_creators_to_vutt_ids.py
+    python3 scripts/archive/migrate_publisher_to_vutt_ids.py --dry-run
+    python3 scripts/archive/migrate_publisher_to_vutt_ids.py
 """
 
 import json, glob, os, sys, argparse, secrets, string
 from datetime import datetime, timezone
 from collections import defaultdict
+from urllib.parse import unquote
 
 BASE_DIR = '/home/meelisf/VUTT'
 PROSOPO_DIR = os.path.join(BASE_DIR, 'state', 'prosopography')
-DATA_DIR = BASE_DIR  # data/ on BASE_DIR all
+DATA_DIR = BASE_DIR
 
-BATCH_ID = 'vutt-migration-2026'
+BATCH_ID = 'vutt-publisher-migration-2026'
 ALPHA = string.ascii_lowercase + string.digits
+
+# Teadaolevad kaardistused: (scheme, ext_id) → vutt_id
+# Need on prioriteetsed — prosopo kaarte ei looda uuesti
+KNOWN_MAPPINGS = {
+    ('wikidata', 'Q60534366'): 'vutt:P82rja6',  # Johann Vogel
+    ('wikidata', 'Q57556219'): 'vutt:Ptbc4f4',  # Jakob Becker
+}
 
 
 def nanoid():
@@ -123,7 +131,7 @@ def main():
     parser.add_argument('--dry-run', action='store_true')
     args = parser.parse_args()
 
-    print('=== Migratsioon: creators[] → vutt:P koodid ===\n')
+    print('=== Migratsioon: publisher → vutt:P koodid ===\n')
 
     now = datetime.now(timezone.utc).isoformat()
 
@@ -136,13 +144,13 @@ def main():
     meta_files = sorted(glob.glob(os.path.join(DATA_DIR, 'data', '*', '_metadata.json')))
     print(f'Teoste _metadata.json faile: {len(meta_files)}\n')
 
-    # --- Pass 1: kogu kõik creators, ehita kaardistused ---
-    # Välise ID-ga isikud: (scheme, ext_id) → {names: Counter, fpath_list}
-    ext_id_groups = {}   # (scheme, ext_id) → {'names': defaultdict(int)}
-    # Ilma ID-ta isikud: norm_name → {'names': Counter, original_names: list}
-    name_groups = {}     # norm_name → {'count': int, 'variants': Counter}
+    # --- Pass 1: kogu kõik publisherid, ehita kaardistused ---
+    # Välise ID-ga: (scheme, ext_id) → name_counts
+    ext_id_groups = {}
+    # Ilma ID-ta: norm_name → name_counts
+    name_groups = {}
 
-    creator_count = 0
+    pub_count = 0
     already_vutt = 0
     skipped_no_data = 0
 
@@ -153,34 +161,44 @@ def main():
             print(f'! Viga {meta_f}: {e}', file=sys.stderr)
             continue
 
-        for c in meta.get('creators') or []:
-            cid = (c.get('id') or '').strip()
-            src = (c.get('source') or '').strip()
-            name = (c.get('name') or '').strip()
+        pub = meta.get('publisher')
+        if not pub:
+            continue
 
-            creator_count += 1
+        # publisher on LinkedEntity objekt
+        if isinstance(pub, str):
+            # vana formaat — string
+            name = pub.strip()
+            pub_id = ''
+            src = ''
+        else:
+            pub_id = unquote((pub.get('id') or '').strip())
+            src = (pub.get('source') or '').strip()
+            name = (pub.get('label') or '').strip()
 
-            if cid.startswith('vutt:P'):
-                already_vutt += 1
+        pub_count += 1
+
+        if pub_id.startswith('vutt:P'):
+            already_vutt += 1
+            continue
+
+        if pub_id:
+            scheme = src if src else 'wikidata'
+            key = (scheme, pub_id)
+            if key not in ext_id_groups:
+                ext_id_groups[key] = defaultdict(int)
+            if name:
+                ext_id_groups[key][name] += 1
+        else:
+            if not name:
+                skipped_no_data += 1
                 continue
+            norm = normalize_name(name)
+            if norm not in name_groups:
+                name_groups[norm] = defaultdict(int)
+            name_groups[norm][name] += 1
 
-            if cid:
-                scheme = src if src else 'unknown'
-                key = (scheme, cid)
-                if key not in ext_id_groups:
-                    ext_id_groups[key] = defaultdict(int)
-                if name:
-                    ext_id_groups[key][name] += 1
-            else:
-                if not name:
-                    skipped_no_data += 1
-                    continue
-                norm = normalize_name(name)
-                if norm not in name_groups:
-                    name_groups[norm] = defaultdict(int)
-                name_groups[norm][name] += 1
-
-    print(f'Kokku creator kirjeid: {creator_count}')
+    print(f'Kokku publisher kirjeid: {pub_count}')
     print(f'Juba vutt:P ID-ga: {already_vutt}')
     print(f'Välise ID-ga gruppe: {len(ext_id_groups)}')
     print(f'Ilma ID-ta nime-gruppe: {len(name_groups)}')
@@ -189,13 +207,11 @@ def main():
     print()
 
     # --- Pass 2: loo puuduvad prosopo kaardid ---
-    # vutt_id kaardistus mida kasutame _metadata.json uuendamisel
-    # ext: (scheme, ext_id) → vutt_id
-    # name: norm_name → vutt_id
-    ext_to_vutt = dict(ident_to_vutt)   # koopia, lisame uued
-    norm_to_vutt = {}                    # norm_name → vutt_id
+    ext_to_vutt = dict(ident_to_vutt)
+    ext_to_vutt.update(KNOWN_MAPPINGS)  # teadaolevad kaardistused on prioriteetsed
+    norm_to_vutt = {}
 
-    # Esmalt täida norm_to_vutt olemasolevate kaartide nimedega
+    # Täida norm_to_vutt olemasolevate kaartide nimedega
     for vid, (_, p) in all_persons.items():
         label = p.get('name', {}).get('label', '')
         if label:
@@ -207,15 +223,15 @@ def main():
     created_ext = 0
     created_name = 0
 
-    # Loo kaardid välise ID-ga isikutele kellel pole prosopo veel
     for (scheme, ext_id), name_counts in ext_id_groups.items():
         if (scheme, ext_id) in ext_to_vutt:
-            continue  # olemas
+            continue
 
-        # Sagedaim nimi saab labeliks
         label = max(name_counts, key=name_counts.get) if name_counts else ext_id
         nid = nanoid()
         vid = f'vutt:P{nid}'
+
+        print(f'  Loo kaart: {vid} — "{label}" ({scheme}:{ext_id})')
 
         if not args.dry_run:
             person = make_minimal_person(nid, label, [{'scheme': scheme, 'id': ext_id, 'checked_at': None}], now)
@@ -228,14 +244,15 @@ def main():
         ext_to_vutt[(scheme, ext_id)] = vid
         created_ext += 1
 
-    # Loo kaardid nime-grupeeritavatele (ilma ID-ta)
     for norm, name_counts in name_groups.items():
         if norm in norm_to_vutt:
-            continue  # olemas
+            continue
 
         label = max(name_counts, key=name_counts.get)
         nid = nanoid()
         vid = f'vutt:P{nid}'
+
+        print(f'  Loo kaart (nimepõhine): {vid} — "{label}"')
 
         if not args.dry_run:
             person = make_minimal_person(nid, label, [], now)
@@ -248,14 +265,13 @@ def main():
         norm_to_vutt[norm] = vid
         created_name += 1
 
-    print(f'Loodud uusi prosopo kaarte:')
+    print(f'\nLoodud uusi prosopo kaarte:')
     print(f'  välise ID-ga: {created_ext}')
     print(f'  nime järgi:   {created_name}')
     print()
 
     # --- Pass 3: uuenda _metadata.json ---
     updated_files = 0
-    updated_creators = 0
     unresolved = []
 
     for meta_f in meta_files:
@@ -264,48 +280,53 @@ def main():
         except Exception:
             continue
 
-        changed = False
-        for c in meta.get('creators') or []:
-            cid = (c.get('id') or '').strip()
-            src = (c.get('source') or '').strip()
-            name = (c.get('name') or '').strip()
+        pub = meta.get('publisher')
+        if not pub:
+            continue
 
-            if cid.startswith('vutt:P'):
-                continue
+        if isinstance(pub, str):
+            pub_id = ''
+            src = ''
+            name = pub.strip()
+        else:
+            pub_id = unquote((pub.get('id') or '').strip())
+            src = (pub.get('source') or '').strip()
+            name = (pub.get('label') or '').strip()
 
-            vutt_id = None
+        if pub_id.startswith('vutt:P'):
+            continue
 
-            if cid:
-                scheme = src if src else 'unknown'
-                vutt_id = ext_to_vutt.get((scheme, cid))
-            else:
-                norm = normalize_name(name) if name else ''
-                if norm:
-                    vutt_id = norm_to_vutt.get(norm)
+        vutt_id = None
 
-            if vutt_id:
-                if not args.dry_run:
-                    c['id'] = vutt_id
-                    c['source'] = 'local'
-                changed = True
-                updated_creators += 1
-            else:
-                unresolved.append({'file': meta_f, 'name': name, 'id': cid, 'source': src})
+        if pub_id:
+            scheme = src if src else 'wikidata'
+            vutt_id = ext_to_vutt.get((scheme, pub_id))
+        else:
+            norm = normalize_name(name) if name else ''
+            if norm:
+                vutt_id = norm_to_vutt.get(norm)
 
-        if changed:
-            updated_files += 1
+        if vutt_id:
             if not args.dry_run:
+                if isinstance(meta['publisher'], str):
+                    meta['publisher'] = {'label': name, 'id': vutt_id, 'source': 'local', 'entity_type': 'person'}
+                else:
+                    meta['publisher']['id'] = vutt_id
+                    meta['publisher']['source'] = 'local'
+                    meta['publisher']['entity_type'] = 'person'
+                # publisher_id väli (kui on) — eemalda, on vananenud
+                meta.pop('publisher_id', None)
                 atomic_write(meta_f, meta)
+            updated_files += 1
+        else:
+            unresolved.append({'file': meta_f, 'name': name, 'id': pub_id, 'source': src})
 
     print(f'Uuendatud _metadata.json faile: {updated_files}')
-    print(f'Uuendatud creator kirjeid: {updated_creators}')
 
     if unresolved:
         print(f'\n! Lahendamata ({len(unresolved)}):')
-        for u in unresolved[:10]:
+        for u in unresolved:
             print(f'  {u["file"]}: name="{u["name"]}" id="{u["id"]}"')
-        if len(unresolved) > 10:
-            print(f'  ... ja {len(unresolved) - 10} veel')
 
     if args.dry_run:
         print('\n[DRY RUN] Midagi ei kirjutatud.')

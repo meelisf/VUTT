@@ -7,9 +7,9 @@ sõnavarast (`vocabularies.json` → seisused/konfessioonid), id järgi. Kuna
 `useEntityLabel` eelistab `labels[lang]`, parandab see KÕIK kuvakohad korraga.
 
 Kasutus (serveris, Dockeris):
-  docker exec vutt-backend python3 scripts/migrate_prosopo_status_labels.py --dry-run
-  docker exec vutt-backend python3 scripts/migrate_prosopo_status_labels.py --apply
-  docker exec vutt-backend python3 scripts/migrate_prosopo_status_labels.py --apply --commit
+  docker exec vutt-backend python3 scripts/archive/migrate_prosopo_status_labels.py --dry-run
+  docker exec vutt-backend python3 scripts/archive/migrate_prosopo_status_labels.py --apply
+  docker exec vutt-backend python3 scripts/archive/migrate_prosopo_status_labels.py --apply --commit
 
 Pärast --apply tee data/ git commit (käsitsi või --commit). Meilisearchi ei mõjuta
 (staatus/konfessioon ei ole otsingu-väljad).
@@ -21,7 +21,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-_PROJECT_ROOT = Path(__file__).resolve().parents[1]
+_PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DATA_ROOT = os.getenv("VUTT_DATA_DIR", str(_PROJECT_ROOT / "data"))
 CONFIG_DIR = os.path.join(DATA_ROOT, "config")
 VOCAB_FILE = os.path.join(CONFIG_DIR, "vocabularies.json")
