@@ -169,6 +169,8 @@ const ExemplarCompareModal: React.FC<ExemplarCompareModalProps> = ({
     return {
       exemplarId: imgSide.seq.exemplarId, imageKey: imgSide.item.key, imageLabel: imgSide.item.label,
       stem: imgSide.page.stem, n: imgSide.page.label, saved: imgSide.item.pairStem === imgSide.page.stem,
+      // Ühtki paari pole → kohakuti seadmist pole tehtud ja pooled algavad suvalisest kohast.
+      noneSaved: !imgSide.seq.items.some(it => it.pairStem),
     };
   })();
 
@@ -201,7 +203,7 @@ const ExemplarCompareModal: React.FC<ExemplarCompareModalProps> = ({
               const l = seqLabel(q.key);
               return (
                 <option key={q.key} value={q.key} disabled={q.items.length === 0}>
-                  {l.sub ? `${l.main} · ${l.sub}` : l.main}
+                  {l.sub && q.kind !== 'pages' ? `${l.main} · ${l.sub}` : l.main}
                 </option>
               );
             })}
@@ -217,9 +219,13 @@ const ExemplarCompareModal: React.FC<ExemplarCompareModalProps> = ({
               {t('compare.pairElsewhere', { n: pairN })}
             </span>
           ))}
-          {item?.ownerNote && (
-            <span className="text-[11px] px-1.5 rounded-full border border-gray-300 text-gray-600">
-              {item.ownerNote === 'unknown' ? t('compare.unknownOrigin') : item.ownerNote}
+          {/* Teose lehed võivad olla eri eksemplaridest: iga lehe juures öeldakse, millisest see on.
+              Tavaline tekst, mitte raamitud silt — see ei ole nupp. */}
+          {seq?.kind === 'pages' && item && (
+            <span data-testid="page-origin" className="text-xs text-gray-600">
+              {!item.ownerNote ? seqLabel(seq.key).sub
+                : item.ownerNote === 'unknown' ? t('compare.unknownOrigin')
+                  : t('compare.pageFrom', { name: item.ownerNote })}
             </span>
           )}
           <span className="ml-auto flex items-center gap-1 text-gray-600">
@@ -286,6 +292,7 @@ const ExemplarCompareModal: React.FC<ExemplarCompareModalProps> = ({
             ? <span>← → · {t('compare.now', { left: itemLabel(lSeq, lItem), right: itemLabel(rSeq, rItem) })}
               {zoomTogether && <span className="ml-3 text-gray-400">{t('compare.ctrlHint')}</span>}</span>
             : <span>{t('compare.alignHint')}</span>}
+          {pair?.noneSaved && <span data-testid="compare-unaligned" className="text-amber-800">{t('compare.unaligned')}</span>}
           {canEdit && onSavePair && pair && (pair.saved ? (
             <span className="ml-auto text-primary-700">{t('compare.pairSaved')}</span>
           ) : (

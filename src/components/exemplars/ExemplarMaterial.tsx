@@ -356,7 +356,7 @@ const ExemplarMaterial: React.FC<ExemplarMaterialProps> = ({
                 {t('exemplarPage.ownImages', { n: images!.items.length })}
               </h3>
             )}
-            {!hasImages && manifest && <span className="text-sm text-gray-500">{t('exemplarPage.noImages')}</span>}
+            {!hasImages && manifest && <span className="text-sm text-gray-500">{t(hasPages ? 'exemplarPage.noExtraImages' : 'exemplarPage.noImages')}</span>}
             <span className="ml-auto flex flex-wrap items-center gap-2">
               {canEdit && manifest && (
                 <>
