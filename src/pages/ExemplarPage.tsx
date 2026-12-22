@@ -293,7 +293,10 @@ const ExemplarPage: React.FC = () => {
       right = { seq: PAGES_KEY, ref: paired ?? fromBack ?? all.items[0].key };
     } else {
       const other = withImages.find(x => x.id !== left.seq);
-      right = other ? { seq: other.id, ref: manifestOf(other.id)?.images[0]?.id ?? '0' }
+      const otherImages = other ? manifestOf(other.id)?.images : undefined;
+      // Lehega paaris pilt, kui see on teada; muidu eksemplari esimene pilt.
+      const pairedImage = otherImages?.find(im => im.page && im.page === item.stem);
+      right = other ? { seq: other.id, ref: (pairedImage ?? otherImages?.[0])?.id ?? '0' }
         : { seq: PAGES_KEY, ref: all.items[0]?.key ?? '0' };
     }
     const next = new URLSearchParams(searchParams);

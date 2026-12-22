@@ -290,4 +290,19 @@ describe('ExemplarMaterial — mida vaadatakse: pealkirjad ja selgitused', () =>
     expect(screen.getByTestId('images-hint').textContent).toBe('exemplarPage.ownImagesHint');
     expect(screen.queryByRole('link')).toBeNull();
   });
+
+  it('kummalgi plokil oma „Kõrvuta": algab selle ploki lehest', () => {
+    const onCompare = vi.fn();
+    render(
+      <MemoryRouter>
+        <ExemplarMaterial workId="w1" selected="e1" data={two} manifest={{ revision: 1, imports: {}, images: [ada('a')] }}
+          canEdit={false} canCompare imageToken={null} authToken={null} onOpen={() => {}} onCompare={onCompare}
+          onManifest={() => {}} onImported={() => {}} />
+      </MemoryRouter>,
+    );
+    fireEvent.click(within(screen.getByTestId('pages-section')).getByText('exemplarPage.compare'));
+    expect(onCompare).toHaveBeenLastCalledWith('pages', 0);
+    fireEvent.click(within(screen.getByTestId('images-section')).getByText('exemplarPage.compare'));
+    expect(onCompare).toHaveBeenLastCalledWith('e1', 0);
+  });
 });
