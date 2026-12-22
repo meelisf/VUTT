@@ -1034,7 +1034,7 @@
     "usedPagesHint": "Need lehed on teosesse võetud sellest eksemplarist (teose lk {{pages}}).",
     "witnessIs": "Transkriptsiooni alus on {{name}}.",
     "ownImages": "Eksemplari pildid ({{n}})",
-    "ownImagesHint": "Selle eksemplari juurde lisatud pildid võrdluseks. Need ei ole teose lehed ja neil ei ole teksti.",
+    "ownImagesHint": "Selle eksemplari juurde lisatud pildid võrdluseks. Need pildid ei ole transkriptsiooni alus ja neil ei ole teksti.",
     "ownImagesOverlap": "Sama lehekülg võib olla ka eespool teose lehtede hulgas.",
     "pageLabel": "lk {{n}}",
     "compare": "Kõrvuta",
