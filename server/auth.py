@@ -600,12 +600,6 @@ def require_token(data, min_role=None):
     return user, None
 
 
-# Tagasiühilduvus
-def require_auth(data, min_role=None):
-    """DEPRECATED: Kasuta require_token() asemel."""
-    return require_token(data, min_role)
-
-
 # =========================================================
 # KASUTAJATE HALDUS
 # =========================================================

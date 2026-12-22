@@ -7,7 +7,6 @@ import { FILE_API_URL } from '../config';
 import { ApiError, apiPost } from './apiClient';
 import { checkMixedContent, normalizePage } from './meiliService';
 import type { Index } from 'meilisearch';
-import type { Quad4 } from '../utils/perspectiveQuad';
 import { PageConflictError, conflictFromResponse, type PageFields } from '../components/editor/pageConflict';
 import { pageFileFromImageUrl } from './workImageService';
 import { quoteFilterValue } from '../utils/filterUtils';
@@ -172,23 +171,6 @@ export const replyToComment = async (
 };
 
 export interface CropRect { x: number; y: number; w: number; h: number; }
-export interface TransformResult {
-  success: boolean; changed: boolean; filename?: string;
-  size?: [number, number]; thumbnail_warning?: boolean; reason?: string;
-}
-
-// Admin: pöörab/kärbib/sirgestab lehepilti kohapeal (failinime-põhine endpoint)
-export async function transformPageImage(
-  workId: string, filename: string, angle: number, crop: CropRect | null, token: string,
-  quad?: Quad4,
-): Promise<TransformResult> {
-  const body = quad ? { angle, quad } : { angle, crop };
-  return apiPost(
-    `${FILE_API_URL}/admin/work/${workId}/page-image/${encodeURIComponent(filename)}/transform`,
-    body, { token, timeout: 30000 },
-  );
-}
-
 export interface RestoreResult {
   success: boolean;
   restored: boolean;

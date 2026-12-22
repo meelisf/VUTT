@@ -3,7 +3,7 @@ Puhastab places.json duplikaadid (sama Q-kood, eri nimekuju).
 Kanooniline võti = ajalooline nimi; duplikaadid eemaldatakse.
 Isikukaardid mis kasutavad duplikaadi võtit → uuendatakse kanonoolisele.
 
-Käivita: python3 scripts/cleanup_place_duplicates.py [--dry-run]
+Käivita: python3 scripts/archive/cleanup_place_duplicates.py [--dry-run]
 """
 import glob, json, os, sys, types
 from datetime import datetime, timezone
@@ -11,7 +11,7 @@ from datetime import datetime, timezone
 # Teed tulevad server/config.py-st (#221). PROSOPO_DIR osutas varem state/-i,
 # kus kaardid on külmunud 2026-05-25 seisus — puhastus oleks parandanud
 # kohanimesid kaartidel, mida keegi ei loe.
-_PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+_PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 if "server" not in sys.modules:
     _server_pkg = types.ModuleType("server")
     _server_pkg.__path__ = [os.path.join(_PROJECT_ROOT, "server")]

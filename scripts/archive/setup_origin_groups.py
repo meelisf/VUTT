@@ -2,7 +2,7 @@
 Lisab places.json kirjetele group välja (AA andmete + manuaalse kaardistuse järgi)
 ja loob origin_groups.json faili.
 
-Käivita: python3 scripts/setup_origin_groups.py [--dry-run]
+Käivita: python3 scripts/archive/setup_origin_groups.py [--dry-run]
 """
 import json, os, sys
 from collections import defaultdict, Counter
@@ -12,7 +12,7 @@ PLACES_FILE = os.path.join(DATA_ROOT, "config", "places.json")
 GROUPS_FILE = os.path.join(DATA_ROOT, "config", "origin_groups.json")
 
 AA_FILE = os.path.join(
-    os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+    os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
     "reference_data", "album_academicum.json"
 )
 

@@ -59,11 +59,6 @@ def _upload_dir(upload_id: str) -> str:
     return _upload_state.upload_dir(upload_id)
 
 
-def _state_path(upload_id: str) -> str:
-    """Tagastab state.json faili tee."""
-    return _upload_state.state_path(upload_id)
-
-
 def _read_state(upload_id: str):
     """Loeb state.json (ei lukusta ise — kasuta _get_upload_lock)."""
     return _upload_state.read_state(upload_id)
@@ -149,20 +144,6 @@ def sanitize_slug(text: str) -> str:
 def _page_base_name(slug: str, work_id: str, pn: int) -> str:
     """Lehekülje failinime tüvi (ilma laiendita)."""
     return _file_detection.page_base_name(slug, work_id, pn)
-
-
-def check_slug_conflict(year, slug: str) -> bool:
-    """
-    Tagastab True kui slug on juba kasutusel:
-    1. data/{slug}/ eksisteerib (imporditud teos)
-    2. mõni aktiivne upload kasutab sama slug-i (paralleelne üleslaadimine)
-    """
-    if os.path.isdir(os.path.join(BASE_DIR, slug)):
-        return True
-    for state in list_uploads():
-        if state.get('meta', {}).get('slug') == slug:
-            return True
-    return False
 
 
 # =========================================================
@@ -332,34 +313,6 @@ def get_upload(upload_id: str):
         return _read_state(upload_id)
 
 
-def mark_page_deleted(upload_id: str, filename: str, deleted: bool = True) -> bool:
-    """
-    Märgib lehe deleted=True/False state.json-is.
-    Tagastab True kui õnnestus, False kui upload/leht ei leitud.
-    """
-    if not _valid_upload_id(upload_id) or not _valid_filename(filename):
-        return False
-
-    lock = _get_upload_lock(upload_id)
-    with lock:
-        state = _read_state(upload_id)
-        if not state:
-            return False
-
-        found = False
-        for file_entry in state.get('files', []):
-            if file_entry.get('filename') == filename:
-                file_entry['deleted'] = deleted
-                found = True
-                break
-
-        if not found:
-            return False
-
-        _write_state(upload_id, state)
-        return True
-
-
 def _detect_file_type(path: str) -> str:
     """Tuvastab faili tüübi magic bytes alusel. Tagastab 'pdf', 'jpeg', 'png', 'tiff' või 'unknown'."""
     return _file_detection.detect_file_type(path)
@@ -383,10 +336,6 @@ def _validate_upload_image(path: str) -> tuple[int, int]:
 # _ensure_remote_dirs, _close_sftp_and_unlink) jagavad state/progress ja SFTP
 # raamistikku, mida mõlemad taustalõimed kasutavad.
 # =========================================================
-
-def _safe_unlink(path: str):
-    """Kustutab faili, ignoreerides vigu (ajutised failid, juba kustutatud)."""
-    return _file_detection.safe_unlink(path)
 
 
 def _set_upload_state(upload_id: str, *, status: Optional[str] = None, **extra):
@@ -521,26 +470,6 @@ def add_image_page(upload_id: str, tmp_path: str, page_number: int, total_pages:
     from .upload import store_source
 
     return store_source.store_image_page(upload_id, tmp_path, page_number, total_pages)
-
-
-def get_ocr_status(upload_id: str) -> dict:
-    """
-    Tagastab state.json info + mälupõhise progressi (ilma SFTP-ta).
-    Kasutatakse uploading-staatuses kui SFTP transfer on käimas.
-    """
-    lock = _get_upload_lock(upload_id)
-    with lock:
-        state = _read_state(upload_id)
-    if not state:
-        return {"error": "Upload ei leitud"}
-    return {
-        "status": state.get('status'),
-        "expected_pages": state.get('expected_pages'),
-        "files": state.get('files', []),
-        "progress": upload_progress.get(upload_id, {}),
-        "meta": state.get('meta', {}),
-        "error": state.get('error_message'),
-    }
 
 
 def import_as_work(upload_id: str, username: str = None) -> dict:

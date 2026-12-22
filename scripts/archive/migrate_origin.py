@@ -7,7 +7,7 @@ import glob, json, os, sys
 from datetime import datetime, timezone
 
 DATA_ROOT = os.getenv("VUTT_DATA_DIR", "data")
-STATE_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "state")
+STATE_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "state")
 PROSOPO_DIR = os.path.join(STATE_DIR, "prosopography")
 PLACES_FILE = os.path.join(DATA_ROOT, "config", "places.json")
 

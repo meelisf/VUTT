@@ -14,15 +14,14 @@ from .config import (
 )
 
 # CORS
-from .cors import get_cors_origin, send_cors_headers
 
 # Rate limiting
-from .rate_limit import get_client_ip, check_rate_limit, rate_limit_response
+from .rate_limit import get_client_ip, check_rate_limit
 
 # Autentimine
 from .auth import (
     sessions, load_users, save_users, verify_user,
-    create_session, get_session, delete_session, require_token, require_auth,
+    create_session, get_session, delete_session, require_token,
     get_all_users, update_user_role, delete_user
 )
 
@@ -37,7 +36,7 @@ from .registration import (
 # Git operatsioonid
 from .git_ops import (
     get_or_init_repo, save_with_git, get_file_git_history,
-    get_file_at_commit, get_file_diff, get_commit_diff, commit_new_work_to_git,
+    get_file_at_commit, get_commit_diff, commit_new_work_to_git,
     get_recent_commits, get_git_failures, clear_git_failures, run_git_fsck,
     warm_git_index,
     delete_work_from_git, delete_page_from_git, delete_file_from_git
@@ -53,7 +52,7 @@ from .meilisearch_ops import (
 
 # Inimeste/autorite andmed
 from .people_ops import (
-    load_people_data, save_people_data, process_creators_metadata, update_person_async,
+    load_people_data, save_people_data, update_person_async,
     refresh_all_people, refresh_all_people_safe, get_refresh_status
 )
 
@@ -68,12 +67,11 @@ from .utils import (
 
 # Upload operatsioonid (admin teose lisamine PDF/piltidest)
 from .upload_ops import (
-    sanitize_slug, check_slug_conflict,
-    create_upload, list_uploads, get_upload,
-    mark_page_deleted, cancel_upload,
+    sanitize_slug,
+    create_upload, list_uploads, get_upload, cancel_upload,
     # Etapp 2: SFTP transport ja OCR jälgimine
     upload_progress,
-    save_and_transfer_to_ocr, add_image_page, poll_and_sync_thumbs, get_ocr_status,
+    save_and_transfer_to_ocr, add_image_page, poll_and_sync_thumbs,
     # Etapp 4: import VUTT-i
     import_as_work,
     # Taustasünk-loop starter (kutsutakse main.py lifespan'ist, mitte import-kõrvalmõjuna)

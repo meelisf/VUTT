@@ -3,12 +3,6 @@
 import { ContentSearchHit } from '../../types';
 import { IMAGE_BASE_URL } from '../../config';
 
-export const getImageUrl = (imagePath: string): string => {
-    if (!imagePath) return '';
-    const cleanPath = imagePath.startsWith('/') ? imagePath.slice(1) : imagePath;
-    return `${IMAGE_BASE_URL}/${encodeURI(cleanPath)}`;
-};
-
 export const getPageThumbUrl = (workId: string, imagePath: string): string => {
     if (!workId || !imagePath) return '';
     const filename = imagePath.split('/').pop() || '';
@@ -94,3 +88,4 @@ export const mergeSelectedIntoTags = (
         tags.map(t => ({ value: t.tag, count: t.count })),
         selected
     ).map(f => ({ tag: f.value, count: f.count }));
+ 

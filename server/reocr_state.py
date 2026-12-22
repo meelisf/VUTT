@@ -96,14 +96,6 @@ def remove_batch_mapping(job_id: str) -> None:
             logger.warning(f"batch-mapping kustutamine ebaõnnestus ({job_id}): {e}")
 
 
-def list_batch_mapping_ids() -> list:
-    """job_id-d, millel on batch-mapping fail (reaperile)."""
-    try:
-        return [os.path.splitext(f)[0] for f in os.listdir(BATCH_MAPS_DIR) if f.endswith(".json")]
-    except FileNotFoundError:
-        return []
-
-
 # --- Ülekirjutatud .ocr tulemuste varukoopiate sihtkohad (#217) ---
 #
 # Varukoopia failinimi (017.ocr) ei ütle, MILLISE teose kausta ta kuulub —

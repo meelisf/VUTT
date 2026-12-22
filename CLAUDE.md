@@ -37,9 +37,10 @@ Väravad (samad jooksevad CI-s, `.github/workflows/ci.yml`):
 |------|--------|
 | `npm run typecheck` | Vite EI typecheck'i — `build` üksi ei püüa tüübivigu |
 | `npm test` | vitest. Loogikatestid jooksevad `node`-keskkonnas; **komponenditest** (`*.test.tsx`) valib jsdom-i failipäises `/** @vitest-environment jsdom */` — vaikimisi jsdom-it EI ole, sest ta maksaks aega igas failis. `maxWorkers: 4` on tahtlik (vt allpool) |
-| `npm run lint:ci` | ESLint (ainult `react-hooks`, teadlikult kitsas), lävi `--max-warnings 40` — parandades LANGETA arvu |
+| `npm run lint:ci` | ESLint (ainult `react-hooks`, teadlikult kitsas), lävi `--max-warnings 39` — parandades LANGETA arvu |
 | `ruff check server mcp/vutt_mcp scripts` | Kitsas reeglistik (`ruff.toml`); versioon `requirements-dev.txt`-is, lokaalselt ka `uvx ruff` |
 | `.venv/bin/pytest tests/` | Kasuta ALATI projekti venv-i (`.venv/bin/python`), süsteemi `python3`-l puuduvad sõltuvused. Juur-`conftest.py` suunab `VUTT_DATA_DIR`/`VUTT_STATE_DIR` sessiooni tmp-kausta ja kukutab jooksu, kui päris `data/` või `state/` muutus |
+| Faili pikkus | `tests/test_file_length.py`: uus koodifail kuni 800 rida, loendis olev ei kasva; tükeldamisel langeta arv |
 
 **Mälu arendusmasinas (13 GB RAM, kasutaja brauser jookseb kõrval):** väravad on mälumahukad —
 `tsc` ~1–2 GB, vitest mitu Node'i töölist. Koos Firefoxiga viis see OOM-ini ja Firefox tapeti
@@ -59,6 +60,7 @@ ssh vutt && cd ~/VUTT
 docker logs vutt-backend                # backend jookseb Dockeris (vutt-backend)
 docker logs vutt-images                 # pildiserver (8001): SAMA image, eraldi teenus (#388)
 # Hosti crontab (meelisf, adm grupis): 15 0 * * * cd ~/VUTT && python3 scripts/usage_stats.py 2>&1 | logger -t vutt-usage-stats
+#   ja 30 3 * * * scripts/sync_labels.py — koodist sellele ei viidata, ära arhiveeri
 
 # Frontend — lokaalses masinas
 npm run build && rsync -avz --delete dist/ vutt:~/VUTT/dist/

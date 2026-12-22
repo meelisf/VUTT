@@ -3,13 +3,13 @@
 Keegi ei ole veel märgendanud, seega PEAB tulemus olema 0 erinevat lehte. Iga
 erinevus tähendab, et samm puudutab midagi muud (nt sõnasõnaline `<fw>` tekstis).
 Ainult lugemine. Käivita serveris host-venviga:
-    cd ~/VUTT && .venv/bin/python scripts/dryrun_page_marks_search.py
+    cd ~/VUTT && .venv/bin/python scripts/archive/dryrun_page_marks_search.py
 """
 import glob
 import os
 import sys
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".."))
 
 from server.config import BASE_DIR  # noqa: E402
 from server.meili_doc import clean_text_for_search  # noqa: E402

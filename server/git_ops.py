@@ -144,9 +144,6 @@ class _GitWriteLock:
 _git_write_lock = _GitWriteLock()
 git_write_lock = _git_write_lock
 
-# Cache teose ID-de jaoks (kausta nimi -> (work_id, slug))
-_work_ids_cache = {}
-
 # Cache teose info jaoks (kausta nimi -> {work_id, slug, title, year, author})
 _work_info_cache = {}
 _repo_init_lock = threading.Lock()
@@ -173,40 +170,6 @@ def _decode_git_path(fp: str) -> str:
         return raw.encode('latin-1').decode('utf-8')
     except (UnicodeDecodeError, UnicodeEncodeError):
         return raw
-
-
-def get_work_ids_from_folder(folder_name):
-    """
-    Leiab teose ID-d kausta nime järgi.
-
-    Tagastab: (work_id, slug)
-    - work_id: nanoid _metadata.json `id` väljast
-    - slug: _metadata.json `slug` väljast
-
-    Kasutab cache'i, et vältida korduvaid faililugemisi.
-    """
-    if folder_name in _work_ids_cache:
-        return _work_ids_cache[folder_name]
-
-    metadata_path = os.path.join(BASE_DIR, folder_name, '_metadata.json')
-    work_id = None
-    slug = None
-
-    if os.path.exists(metadata_path):
-        try:
-            with open(metadata_path, 'r', encoding='utf-8') as f:
-                meta = json.load(f)
-                work_id = meta.get('id')
-                slug = meta.get('slug')
-        except (json.JSONDecodeError, IOError):
-            pass
-
-    # Fallback slug: sanitize kausta nimi (uute kaustade jaoks)
-    if not slug:
-        slug = sanitize_id(folder_name)
-
-    _work_ids_cache[folder_name] = (work_id, slug)
-    return work_id, slug
 
 
 def get_work_info_from_folder(folder_name):
@@ -973,28 +936,6 @@ def get_file_at_commit(relative_path, commit_hash):
         return content
     except GitCommandError as e:
         logger.error(f"Git show viga: {e}")
-        return None
-
-
-def get_file_diff(relative_path, hash1, hash2):
-    """
-    Tagastab diff kahe commiti vahel.
-
-    Args:
-        relative_path: Suhteline tee failini
-        hash1: Esimene commit hash
-        hash2: Teine commit hash
-
-    Returns:
-        str: Diff tekst
-    """
-    repo = get_or_init_repo()
-
-    try:
-        diff = repo.git.diff(hash1, hash2, '--', relative_path)
-        return diff
-    except GitCommandError as e:
-        logger.error(f"Git diff viga: {e}")
         return None
 
 

@@ -184,14 +184,6 @@ def update_person_async(creator_id, source=None, force=False):
     thread.daemon = True
     thread.start()
 
-def process_creators_metadata(creators):
-    """Käib läbi metaandmete loojad ja käivitab uuendused uutele ID-dele."""
-    for creator in creators:
-        c_id = creator.get('id')
-        c_source = creator.get('source')
-        if c_id:
-            update_person_async(c_id, c_source)
-
 
 def process_linked_entity(entity):
     """Töötleb ühe LinkedEntity objekti (trükkal, märksõna vms) — lisab people.json-i kui on ID."""

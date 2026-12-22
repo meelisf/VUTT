@@ -305,15 +305,6 @@
   "history": "Muudatuste ajalugu",
   "tags": "Märksõnad",
   "loadMore": "Lae veel",
-  "bulkOccupation": {
-    "title": "Määra amet",
-    "description": "Rakendatakse {{count}} isikule.",
-    "modeAdd": "Lisa",
-    "modeReplace": "Asenda kõik",
-    "modeAddHint": "Lisab ameti neile, kellel seda veel pole.",
-    "modeReplaceHint": "Eemaldab kõik olemasolevad ametid ja asendab valitud ametiga.",
-    "apply": "Rakenda"
-  },
   "originGroup": "Päritolu",
   "originPlace": "Päritolukoht",
   "filterByOrigin": "Filtreeri päritolu järgi",

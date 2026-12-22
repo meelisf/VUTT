@@ -212,7 +212,7 @@ Token is stored in localStorage and persists across page refreshes.
 #### Hyphenation marks in Meilisearch
 - `-` (hyphen) and `⸗` (two-em dash) work correctly for search across line breaks
 - `¬` (negation sign) does NOT work - Meilisearch treats it as a word separator
-- Use `scripts/replace_negation_sign.py` to convert `¬` → `-` in corpus
+- Use `scripts/archive/replace_negation_sign.py` to convert `¬` → `-` in corpus
 
 ### Page Status Workflow
 ```typescript
