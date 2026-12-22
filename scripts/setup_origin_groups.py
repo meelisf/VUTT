@@ -56,7 +56,7 @@ MANUAL_GROUPS = {
     "Jämtland": "pohja-rootsi", "Filipstad": "pohja-rootsi", "Kil": "pohja-rootsi",
     "Dalarna maakond": "pohja-rootsi", "Värmlandi lään": "pohja-rootsi",
     "Vendel": "pohja-rootsi", "Vika": "pohja-rootsi", "Kopparberg": "pohja-rootsi",
-    "Kuddby": "pohja-rootsi", "Savolax and Karelia County": "karjala",
+    "Kuddby": "pohja-rootsi",
     "Östergötlandi maakond": "louna-rootsi", "Norrvidinge": "louna-rootsi",
     "Dimbo": "louna-rootsi", "Osby": "louna-rootsi", "Lund": "louna-rootsi",
     "Vadsbo": "louna-rootsi", "Svedvi": "louna-rootsi", "Hjälmaryd": "louna-rootsi",

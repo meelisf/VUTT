@@ -789,9 +789,6 @@ def _replace_work_content_locked(upload_id: str, target_work_id: str, metadata_u
     # vana sisu on kooskõlaline (paari puudumine ≠ vale paar).
     old_head = repo.head.commit.hexsha
 
-    # Lipp: kas destruktiivsed sammud on alanud (arhiveerimine/git rm)
-    destructive_started = False
-
     # 5. Arhiveeri vanad JPG-d prügikasti
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     # Kanooniline id (mitte päringu parameeter): prügikast on teose id järgi.
@@ -843,7 +840,6 @@ def _replace_work_content_locked(upload_id: str, target_work_id: str, metadata_u
         logger.info(f"replace {upload_id}: vana sisu taastatud (head={old_head[:8]})")
         raise HTTPException(status_code=500, detail=syy)
 
-    destructive_started = True
     # 5–6. Vanad lehefailid prügikasti (rename faili kaupa). Ühist git-indeksit EI puudutata
     # — see muutub alles lõpliku commit'iga (teised commitivad indeksit `repo.index.commit`-iga).
     try:

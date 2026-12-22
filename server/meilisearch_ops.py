@@ -798,52 +798,53 @@ def _keepwarm_loop():
         time.sleep(MEILI_SEARCH_KEEPWARM_INTERVAL)
 
 
+def _importing_slugs() -> set:
+    """Kaustad, mida upload'i import parasjagu täidab. `_metadata.json` tekib seal
+    alles lõpus ja seisev allalaadimine võib kesta üle 60 s (D22-08)."""
+    from .upload.state import list_upload_states
+    return {(s.get("meta") or {}).get("slug") for s in list_upload_states()
+            if s.get("status") == "importing"}
+
+
+def _create_missing_metadata():
+    """Üks ring: piltidega kaust ilma metaandmeteta saab vaikemetaandmed."""
+    importing = _importing_slugs()
+    for entry in os.scandir(BASE_DIR):
+        # Ignoreeri peidetud kaustu (nt .git)
+        if not entry.is_dir() or entry.name.startswith('.') or entry.name in importing:
+            continue
+        meta_path = os.path.join(entry.path, '_metadata.json')
+        if os.path.exists(meta_path):
+            continue
+        # Kaust peab olema "stabiilne" (muutumatu 60 s) — aeglane kopeerimine jõuab lõpule
+        if time.time() - entry.stat().st_mtime < 60:
+            continue
+        if not any(f.lower().endswith(('.jpg', '.jpeg', '.png')) and not f.startswith('_thumb_')
+                   for f in os.listdir(entry.path)):
+            continue
+        try:
+            metadata = generate_default_metadata(entry.name)
+            atomic_write_json(meta_path, metadata)
+            logger.info(f"AUTOMAATNE METADATA: Loodud fail {meta_path}")
+
+            # Indekseeri kohe Meilisearchis
+            index_new_work(entry.name, metadata)
+
+            # Lisa txt failid Giti originaal-OCR commitina
+            commit_new_work_to_git(entry.name)
+        except Exception as e:
+            logger.error(f"Viga metaandmete loomisel ({entry.name}): {e}")
+
+
 def metadata_watcher_loop():
     """Taustalõim, mis otsib uusi kaustu ja loob neile metaandmed."""
     logger.info(f"Metaandmete jälgija käivitatud (kataloog: {BASE_DIR})")
     while True:
         try:
-            if not os.path.exists(BASE_DIR):
-                time.sleep(60)
-                continue
-
-            for entry in os.scandir(BASE_DIR):
-                # Ignoreeri peidetud kaustu (nt .git)
-                if entry.is_dir() and not entry.name.startswith('.'):
-                    meta_path = os.path.join(entry.path, '_metadata.json')
-                    if not os.path.exists(meta_path):
-                        # Kontrolli kas kaust on "stabiilne" (pole muutunud viimase 60 sek jooksul)
-                        # See annab aega aeglasele kopeerimisele lõpule jõuda
-                        dir_mtime = entry.stat().st_mtime
-                        age_seconds = time.time() - dir_mtime
-                        if age_seconds < 60:
-                            continue  # Kaust on liiga uus, oota veel
-
-                        # Kontrollime kas on pilte
-                        has_images = False
-                        for f in os.listdir(entry.path):
-                            if f.lower().endswith(('.jpg', '.jpeg', '.png')) and not f.startswith('_thumb_'):
-                                has_images = True
-                                break
-
-                        if has_images:
-                            try:
-                                metadata = generate_default_metadata(entry.name)
-                                atomic_write_json(meta_path, metadata)
-                                logger.info(f"AUTOMAATNE METADATA: Loodud fail {meta_path}")
-
-                                # Indekseeri kohe Meilisearchis
-                                index_new_work(entry.name, metadata)
-
-                                # Lisa txt failid Giti originaal-OCR commitina
-                                commit_new_work_to_git(entry.name)
-                            except Exception as e:
-                                logger.error(f"Viga metaandmete loomisel ({entry.name}): {e}")
-
-            mark_success("metadata_watcher")
-            # Oota 60 sekundit järgmise skannimiseni
-            time.sleep(60)
+            if os.path.exists(BASE_DIR):
+                _create_missing_metadata()
+                mark_success("metadata_watcher")
         except Exception as e:
             mark_error("metadata_watcher", e)
             logger.error(f"Jälgija viga: {e}")
-            time.sleep(60)
+        time.sleep(60)

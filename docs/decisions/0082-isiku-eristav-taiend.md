@@ -1,6 +1,6 @@
 # 0082 — Isiku eristav täiend
 
-**Staatus:** vastu võetud 2026-11-12, teostamata
+**Staatus:** vastu võetud 2026-11-12, teostatud (PR #797)
 **Seotud:** ADR 0048 (isikukaardi ülevaatus ja ID-d), ADR 0058 (MCP ettepanekud), ADR 0059 (ameti- ja asutuseregister)
 **Issue:** #794 (teostus), #795 (nimemuutus elu jooksul, p 7)
 

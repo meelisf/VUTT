@@ -456,7 +456,6 @@ def normalize_genre(tag):
     """Normaliseerib žanri väärtuse 'disputatsioon'-iks, kui see on üks sünonüümidest."""
     # Kui on objekt, võta sealt label
     if isinstance(tag, dict):
-        label = tag.get('label', '')
         # Võime tagastada objekti muutmata kujul, või normaliseerida labelit.
         # Kuna normalize_genre eesmärk on ühtlustada stringe vanade andmete jaoks,
         # siis objektide puhul (mis tulevad Wikidatast) on need ilmselt juba korras.

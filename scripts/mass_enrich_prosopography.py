@@ -108,7 +108,7 @@ def update_index_entry(person):
         date_str = d.get('date') if isinstance(d, dict) else None
         if date_str:
             try: return int(str(date_str)[:4])
-            except: pass
+            except Exception: pass
         return None
 
     for entry in index_data.get('entries', []):
