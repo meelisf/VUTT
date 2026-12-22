@@ -251,3 +251,43 @@ describe('ExemplarMaterial — vahekaart „Paber" (#696)', () => {
     expect(container.firstChild).toBeNull();
   });
 });
+
+describe('ExemplarMaterial — mida vaadatakse: pealkirjad ja selgitused', () => {
+  const two: WorkExemplarsResponse = {
+    ...data, exemplars: [{ id: 'e1', holder: 'TÜR', pages: ['s2'] }, { id: 'e2', holder: 'KK', text_witness: true }],
+  };
+  const ada = (id: string, ref = '10062/1') => ({ id, source: { kind: 'ada' as const, ref } });
+  const show = (selected: string, images: ReturnType<typeof ada>[], d = two) => render(
+    <MemoryRouter>
+      <ExemplarMaterial workId="w1" selected={selected} data={d} manifest={{ revision: 1, imports: {}, images }}
+        canEdit={false} canCompare={false} imageToken={null} authToken={null} onOpen={() => {}} onCompare={() => {}}
+        onManifest={() => {}} onImported={() => {}} />
+    </MemoryRouter>,
+  );
+
+  it('erandlehed + oma pildid: mõlemal pealkiri, lehenumbrid, alus, kattuvus ja allikas', () => {
+    show('e1', [ada('a'), ada('b')]);
+    expect(screen.getByText('exemplarPage.usedPages:{"n":1}')).toBeTruthy();
+    expect(screen.getByTestId('pages-hint').textContent)
+      .toBe('exemplarPage.usedPagesHint:{"pages":"2"} exemplarPage.witnessIs:{"name":"KK"}');
+    expect(screen.getByText('exemplarPage.ownImages:{"n":2}')).toBeTruthy();
+    expect(screen.getByTestId('images-hint').textContent).toContain('exemplarPage.ownImagesOverlap');
+    expect(screen.getByRole('link').getAttribute('href')).toBe('https://hdl.handle.net/10062/1');
+    expect(screen.queryByText('exemplarPage.viewOnly')).toBeNull();
+  });
+
+  it('alus: selgitus, et tekst põhineb sellel eksemplaril', () => {
+    show('e2', []);
+    expect(screen.getByText('exemplarPage.witnessPages:{"n":1}')).toBeTruthy();
+    expect(screen.getByTestId('pages-hint').textContent).toBe('exemplarPage.witnessPagesHint:{"pages":"1"}');
+    expect(screen.queryByTestId('images-hint')).toBeNull();
+  });
+
+  it('ainult oma pildid: pealkiri ilma kattuvuse lauseta; eri allikatel ühist linki pole', () => {
+    show('e1', [ada('a'), ada('b', '10062/2')], data);
+    expect(screen.queryByTestId('pages-hint')).toBeNull();
+    expect(screen.getByText('exemplarPage.ownImages:{"n":2}')).toBeTruthy();
+    expect(screen.getByTestId('images-hint').textContent).toBe('exemplarPage.ownImagesHint');
+    expect(screen.queryByRole('link')).toBeNull();
+  });
+});

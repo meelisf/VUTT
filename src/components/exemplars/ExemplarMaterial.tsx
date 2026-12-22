@@ -1,7 +1,7 @@
 /**
  * Eksemplari lehe kaart „pildimaterjal" (spets „Pildimaterjal: üks reegel"):
- * valitud võtme teose lehed (ainult vaatamiseks) ja eksemplari oma pildid samas
- * kaardis. Kaks alapealkirja ainult siis, kui mõlemad osad on olemas.
+ * valitud võtme teose lehed ja eksemplari oma pildid samas kaardis. Eksemplaril on
+ * kummalgi osal alati pealkiri ja selgitus: sama lehekülg võib olla mõlemas.
  * Tühi jaotis on adminile üks rida; avalikule lugejale tühja kaarti ei näidata.
  */
 import React, { useEffect, useRef, useState } from 'react';
@@ -15,7 +15,8 @@ import AdaImportDialog from './AdaImportDialog';
 import PromoteDialog from './PromoteDialog';
 import { useNavigate } from 'react-router-dom';
 import {
-  ManifestConflictError, deleteExemplarImage, fetchExemplarImages, patchExemplarImages, type ExemplarManifest,
+  ManifestConflictError, deleteExemplarImage, fetchExemplarImages, patchExemplarImages, sourceLabel,
+  type ExemplarManifest,
 } from '../../services/exemplarImagesService';
 import { apiErrorMessage } from '../../services/apiClient';
 import { useNotify } from '../../contexts/FeedbackContext';
@@ -29,6 +30,7 @@ import { PAGES_KEY, imagesSequence, materialParts, withPageComments, type SeqIte
 import { NoteDot } from './ItemNoteButton';
 import ExemplarPaperPanel from './ExemplarPaperPanel';
 import { decideMaterialTabs, type MaterialTab } from './materialTabs';
+import { formatPageNumbers } from './exemplarCardUtils';
 import { WatermarkIcon } from '../icons';
 
 interface ExemplarMaterialProps {
@@ -87,7 +89,8 @@ const ExemplarMaterial: React.FC<ExemplarMaterialProps> = ({
   const [promoteExpanded, setPromoteExpanded] = useState(false);
   const navigate = useNavigate();
   // Aluse vahetus (ADR 0089 p 6): ainult piltidega eksemplar, mis ei ole juba alus.
-  const isWitness = !!data.exemplars.find(x => x.id === selected)?.text_witness;
+  const witness = data.exemplars.find(x => x.text_witness);
+  const isWitness = !!witness && witness.id === selected;
 
   const savedIds = (manifest?.images ?? []).map(im => im.id);
   const savedKey = savedIds.join(',');
@@ -115,6 +118,18 @@ const ExemplarMaterial: React.FC<ExemplarMaterialProps> = ({
   const hasImages = (images?.items.length ?? 0) > 0;
   const both = hasPages && hasImages;
   const sign = (url: string) => withImageToken(url, imageToken);
+
+  const pageNums = formatPageNumbers(pages.items.map(it => Number(it.label)));
+  const pagesHint = isWitness
+    ? t('exemplarPage.witnessPagesHint', { pages: pageNums })
+    : [
+      t('exemplarPage.usedPagesHint', { pages: pageNums }),
+      witness && t('exemplarPage.witnessIs', { name: [witness.holder, witness.shelfmark].filter(Boolean).join(' ') }),
+    ].filter(Boolean).join(' ');
+  // Ühine allikas ainult siis, kui KÕIK pildid on samast ADA kirjest.
+  const adaRefs = new Set((manifest?.images ?? []).map(im => (im.source.kind === 'ada' ? im.source.ref : undefined)));
+  const adaRef = adaRefs.size === 1 ? [...adaRefs][0] : undefined;
+  const adaSource = adaRef ? sourceLabel({ kind: 'ada', ref: adaRef }, t) : null;
 
   const saveOrder = async (): Promise<boolean> => {
     if (!draft || !manifest) return true;
@@ -313,14 +328,18 @@ const ExemplarMaterial: React.FC<ExemplarMaterialProps> = ({
       {activeTab === 'images' && hasPages && (
         <section className="px-4 sm:px-5 py-3">
           <div className="flex flex-wrap items-center gap-2 mb-2">
-            {both && <h3 className="text-sm font-semibold text-gray-800">{t('exemplarPage.ownPages')}</h3>}
-            <span className="text-xs text-gray-500">{t('exemplarPage.viewOnly')}</span>
+            {isExemplar ? (
+              <h3 className="text-sm font-semibold text-gray-800">
+                {t(isWitness ? 'exemplarPage.witnessPages' : 'exemplarPage.usedPages', { n: pages.items.length })}
+              </h3>
+            ) : <span className="text-xs text-gray-500">{t('exemplarPage.viewOnly')}</span>}
             {canEdit && (
               <Link to={`/work/${workId}/manage`} className="ml-auto text-xs text-primary-700 hover:text-primary-900">
                 {t('exemplarPage.managePages')}
               </Link>
             )}
           </div>
+          {isExemplar && <p data-testid="pages-hint" className="mb-3 text-xs text-gray-600">{pagesHint}</p>}
           {grid(pages)}
         </section>
       )}
@@ -328,7 +347,11 @@ const ExemplarMaterial: React.FC<ExemplarMaterialProps> = ({
       {activeTab === 'images' && isExemplar && (hasImages || canEdit) && (
         <section className={`px-4 sm:px-5 py-3 ${hasPages ? 'border-t border-gray-100' : ''}`}>
           <div className="flex flex-wrap items-center gap-2 mb-2">
-            {both && <h3 className="text-sm font-semibold text-gray-800">{t('exemplarPage.ownImages')}</h3>}
+            {hasImages && (
+              <h3 className="text-sm font-semibold text-gray-800">
+                {t('exemplarPage.ownImages', { n: images!.items.length })}
+              </h3>
+            )}
             {!hasImages && manifest && <span className="text-sm text-gray-500">{t('exemplarPage.noImages')}</span>}
             {canEdit && manifest && (
               <span className="ml-auto flex flex-wrap gap-2">
@@ -343,6 +366,18 @@ const ExemplarMaterial: React.FC<ExemplarMaterialProps> = ({
               </span>
             )}
           </div>
+          {hasImages && (
+            <p data-testid="images-hint" className="mb-3 text-xs text-gray-600">
+              {t('exemplarPage.ownImagesHint')}
+              {both && <> {t('exemplarPage.ownImagesOverlap')}</>}
+              {adaSource && (
+                <> {t('exemplars.source')}:{' '}
+                  <a href={adaSource.href} target="_blank" rel="noopener noreferrer"
+                    className="text-primary-700 hover:text-primary-900">{adaSource.text}</a>
+                </>
+              )}
+            </p>
+          )}
           {hasImages && <div data-testid="exemplar-images">{grid(images!)}</div>}
           {/* Aluse vahetus on harv ja suur toiming (uus lehestik, OCR, asendus): kokkupandav plokk
               nagu upload'i ADA import — võimalik, aga mitte esimene valik. Eristub eksemplari rea
