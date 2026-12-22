@@ -63,7 +63,7 @@ def load_people_aliases():
         try:
             with open(PEOPLE_FILE, 'r', encoding='utf-8') as f:
                 return json.load(f)
-        except:
+        except Exception:
             pass
     return {}
 
@@ -74,7 +74,7 @@ def load_archives():
         try:
             with open(ARCHIVES_FILE, 'r', encoding='utf-8') as f:
                 return json.load(f)
-        except:
+        except Exception:
             pass
     return {}
 

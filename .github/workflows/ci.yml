@@ -37,6 +37,9 @@ jobs:
           pip install -r requirements-dev.txt
           pip install -e mcp/
 
+      - name: Lint (ruff)
+        run: ruff check server mcp/vutt_mcp scripts
+
       - name: Run backend tests
         env:
           VUTT_ENV: dev

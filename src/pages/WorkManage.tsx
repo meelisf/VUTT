@@ -781,6 +781,7 @@ const WorkManage: React.FC = () => {
     } catch (e: any) {
       if (e instanceof ApiError && e.status === 409) {
         setBulkDeleteError(t('manage.bulkDelete.conflict'));
+        setBulkDeleteConfirm(false);   // valik tühjeneb — „Kustutada 0 lehekülge?" ei jää lahti
         await loadPages();
         setSelectedFiles(new Set());
       } else {

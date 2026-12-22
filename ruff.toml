@@ -1,0 +1,11 @@
+# Teadlikult kitsas, nagu ESLint: ainult reeglid, mis leiavad vigu, mitte stiil (D22-06).
+target-version = "py312"
+extend-exclude = ["scripts/archive"]
+
+[lint]
+select = ["F", "E722", "PLE", "ASYNC"]
+ignore = [
+  "F401",      # impordid on siin ka re-ekspordid ja testide monkeypatch'i sihtmärgid
+  "F541",      # f-string ilma kohatäiteta — kahjutu
+  "ASYNC240",  # üksik os.path.exists; raskeid kutseid valvab test_async_ei_blokeeri.py
+]

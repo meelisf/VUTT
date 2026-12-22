@@ -1,6 +1,6 @@
 # 0076 — Eksemplari kiht: `exemplars` on ainus salvestatud kuju, `archive_refs` tuletatakse
 
-**Staatus:** vastu võetud 2026-11-01, teostamata (#696 etapp 2, #702, #703)
+**Staatus:** vastu võetud 2026-11-01, teostatud (#696 etapp 2, #702, #703)
 
 ## Kontekst
 

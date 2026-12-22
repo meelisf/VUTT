@@ -8,6 +8,7 @@ Ainult stdlib: moodulit impordivad ka `marginalia_normalize` ja standalone-skrip
 (fake-package muster), seega EI tohi siia tulla FastAPI-t ega gitpython-it.
 """
 import re
+from collections import Counter
 from dataclasses import dataclass
 
 
@@ -179,7 +180,6 @@ def _registry_name(name: str):
 def markup_errors(text: str) -> "Counter[tuple[str, str]]":
     """Märgenduse vead loendurina: (liik, täg). Liik: unknown | unclosed |
     unopened | crossing | m_newline."""
-    from collections import Counter
     errors: Counter = Counter()
     stack: list = []          # (nimi, sisu algus)
     for m in _TOKEN_RE.finditer(text or ""):

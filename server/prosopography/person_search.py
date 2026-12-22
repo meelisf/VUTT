@@ -385,7 +385,6 @@ def _relevance_key(entry: dict, q_lower: str, aliases_data: Optional[dict] = Non
     """
     label = entry.get("label") or ""
     sort_name = entry.get("sort_name") or ""
-    label_cf = label.casefold()
     sort_cf = sort_name.casefold()
 
     def _aliases() -> list:

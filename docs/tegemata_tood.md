@@ -59,7 +59,6 @@ Sulge migratsiooniskriptiga või lisa diagnostiline hoiatus, et näha, kas neid 
 
 | # | Fail / koht | Probleem | Parandus |
 |---|---|---|---|
-| 1 | `WorkManage.tsx` `handleBulkDelete`, 409-haru | valik tühjendatakse, aga `bulkDeleteConfirm` jääb `true` → „Kustutada 0 lehekülge?" | `setBulkDeleteConfirm(false)` ka 409-harusse |
 | 2 | `WorkManage.tsx:250` `hasReorderChanges` | esmarenderil on `draftPositions` tühi → riba välgatab | `useMemo` või init otse `useState`-s (`?? page_num`) |
 | 3 | `WorkManage.tsx` `handleDeletePage` | üksik-kustutus ei ole draft-järjekorra ajal blokeeritud (bulk on) → salvestamata järjekord kaob hoiatuseta | sama blokeering või hoiatus |
 

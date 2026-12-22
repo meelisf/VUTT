@@ -116,7 +116,6 @@ def get_name_variants_from_parentheses(name):
     for m in matches:
         # Kui sulgudes on ainult üks sõna (perekonnanimi), proovi seda asendada
         if len(m.split()) == 1 and ',' in name:
-            surname = name.split(',')[0].strip()
             first_names = name.split(',')[1].split('(')[0].strip()
             variants.append(f"{first_names} {m.strip()}")
         else:
@@ -380,7 +379,7 @@ def get_files_with_author(author_name):
                         "meta": meta,
                         "context": f"{title} ({year})"
                     })
-            except:
+            except Exception:
                 pass
     return matches
 
@@ -458,7 +457,7 @@ def main():
                 if not meta.get('creators'):
                     if meta.get('autor'): author_counts[meta['autor']] += 1
                     if meta.get('respondens'): author_counts[meta['respondens']] += 1
-            except:
+            except Exception:
                 pass
     
     unique_authors = set(author_counts.keys())
