@@ -370,3 +370,14 @@ def test_poolitus_eemaldab_pildipaari(work_dir, monkeypatch):
 
     assert result["pairs_removed"] == 2
     assert all("page" not in img for img in written["a1b2c3"]["images"])
+
+
+def test_loetamatu_lehe_json_peatab_poolituse(work_dir):
+    """Vaikeväärtusega jätkamine jätaks kommentaarid uutelt lehtedelt välja (D22-05)."""
+    from server.admin_page_ops import split_page
+    folder = work_dir["folder"]
+    work_dir["img_path"].with_suffix(".json").write_text("{katki", encoding="utf-8")
+    enne = sorted(p.name for p in folder.iterdir() if p.name != ".vutt-lock")
+    with pytest.raises(ValueError, match="loetamatu"):
+        split_page(work_dir["work_id"], 1, 0.5, "testadmin")
+    assert sorted(p.name for p in folder.iterdir() if p.name != ".vutt-lock") == enne

@@ -5,7 +5,7 @@ from starlette.concurrency import run_in_threadpool
 from ..auth import (create_session, delete_session, load_users, normalize_email,
                     require_token, set_own_email, verify_user)
 from ..config import get_logger
-from ..deps import get_json_data, get_user
+from ..deps import get_json_data, get_user, json_str
 from ..rate_limit import (
     check_account_lockout,
     check_rate_limit,
@@ -45,15 +45,15 @@ async def login(request: Request):
     allowed, retry_after = check_rate_limit(client_ip, "/login")
     if not allowed:
         return JSONResponse(status_code=429, content={"status": "error", "message": f"Proovi uuesti {retry_after}s pärast"})
-    data = await request.json()
-    username = data.get("username", "").strip()
+    data = await get_json_data(request)
+    username = json_str(data, "username").strip()
     # Konto-põhine lockout (kaitse credential-stuffingu vastu — palju IP-sid, üks konto)
     locked, acc_retry = check_account_lockout(username, client_ip)
     if locked:
         logger.warning(f"Login blokeeritud (konto lukus): username={username!r} ip={client_ip} retry_after={acc_retry}s")
         return JSONResponse(status_code=429, content={"status": "error", "message": f"Liiga palju ebaõnnestunud katseid. Proovi uuesti {acc_retry}s pärast"})
     # bcrypt on CPU-raske (~100ms) — event-loopis blokeeriks kõiki teisi päringuid.
-    user = await run_in_threadpool(verify_user, username, data.get("password", ""))
+    user = await run_in_threadpool(verify_user, username, json_str(data, "password"))
     if user:
         clear_login_failures(username)
         # Õnnestunud sisselogimine ei kuluta IP-eelarvet (#762).
@@ -103,7 +103,7 @@ async def change_own_email(request: Request, user=Depends(get_user)):
     if email is None:
         raise HTTPException(status_code=400, detail="invalid_email")
     # bcrypt ~100 ms → threadpool (ADR 0002).
-    if not await run_in_threadpool(verify_user, username, data.get("password") or ""):
+    if not await run_in_threadpool(verify_user, username, json_str(data, "password")):
         record_login_failure(username, client_ip)
         logger.warning(f"E-posti muutmine: vale parool username={username!r} ip={client_ip}")
         raise HTTPException(status_code=403, detail="wrong_password")
@@ -122,8 +122,8 @@ async def verify_token(request: Request):
     # NB: See endpoint kasutab tahtlikult POST body tokenit, mitte Bearer päist.
     # Põhjus: endpoint verifitseerib tokenit iseennast — get_user() dependency
     # nõuaks kehtivat tokenit, mida me just kontrollima hakkame.
-    data = await request.json()
-    token = data.get("token", "").strip()
+    data = await get_json_data(request)
+    token = json_str(data, "token").strip()
     user, error = require_token({"auth_token": token})
     if error:
         return {"status": "error", "valid": False, "message": error["message"]}
@@ -172,15 +172,15 @@ async def register(request: Request):
     allowed, retry_after = check_rate_limit(client_ip, "/register")
     if not allowed:
         return JSONResponse(status_code=429, content={"status": "error", "message": "Liiga palju päringuid"})
-    data = await request.json()
+    data = await get_json_data(request)
     if data.get("website"):
         return {"status": "success"}
     registration, error = await run_in_threadpool(
         add_registration,
-        data.get("name", ""),
-        data.get("email", ""),
-        data.get("affiliation"),
-        data.get("motivation", ""),
+        json_str(data, "name"),
+        json_str(data, "email"),
+        json_str(data, "affiliation") if data.get("affiliation") is not None else None,
+        json_str(data, "motivation"),
         gdpr_consent=bool(data.get("gdpr_consent")),
         language=data.get("language"),
         interest_collections=data.get("interest_collections"),
@@ -223,8 +223,8 @@ async def invite_validate(request: Request):
     if not allowed:
         return JSONResponse(status_code=429, content={"status": "error", "valid": False, "message": "Liiga palju päringuid"},
                             headers={"Retry-After": str(retry_after)})
-    data = await request.json()
-    token_data, error = await run_in_threadpool(validate_invite_token, (data.get("token") or "").strip())
+    data = await get_json_data(request)
+    token_data, error = await run_in_threadpool(validate_invite_token, json_str(data, "token").strip())
     return _invite_info(token_data, error)
 
 
@@ -242,9 +242,9 @@ async def set_password(request: Request):
     allowed, retry_after = check_rate_limit(client_ip, "/invite/set-password")
     if not allowed:
         return JSONResponse(status_code=429, content={"status": "error", "message": "Liiga palju päringuid"})
-    data = await request.json()
+    data = await get_json_data(request)
     new_user, error = await run_in_threadpool(
-        create_user_from_invite, data.get("token", ""), data.get("password", "")
+        create_user_from_invite, json_str(data, "token"), json_str(data, "password")
     )
     if not new_user:
         raise HTTPException(status_code=400, detail=error)
@@ -258,9 +258,9 @@ async def reset_validate(request: Request):
     allowed, retry_after = check_rate_limit(client_ip, "/reset/validate")
     if not allowed:
         return JSONResponse(status_code=429, content={"status": "error", "valid": False, "message": "Liiga palju päringuid"})
-    data = await request.json()
+    data = await get_json_data(request)
     token_data, error = await run_in_threadpool(
-        validate_reset_token, (data.get("token") or "").strip()
+        validate_reset_token, json_str(data, "token").strip()
     )
     if token_data:
         return {
@@ -280,9 +280,9 @@ async def reset_set_password(request: Request):
     allowed, retry_after = check_rate_limit(client_ip, "/reset/set-password")
     if not allowed:
         return JSONResponse(status_code=429, content={"status": "error", "message": "Liiga palju päringuid"})
-    data = await request.json()
+    data = await get_json_data(request)
     result, error = await run_in_threadpool(
-        complete_password_reset, (data.get("token") or "").strip(), data.get("password", "")
+        complete_password_reset, json_str(data, "token").strip(), json_str(data, "password")
     )
     if not result:
         raise HTTPException(status_code=400, detail=error)

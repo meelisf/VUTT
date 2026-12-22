@@ -10,7 +10,7 @@ from fastapi import APIRouter, BackgroundTasks, Body, HTTPException, Request, De
 from fastapi.responses import FileResponse
 from starlette.concurrency import run_in_threadpool
 
-from ..deps import proposal_scope, require_agent_access, require_role
+from ..deps import get_json_data, proposal_scope, require_agent_access, require_role
 from ..config import get_logger
 from ..entity_labels_ops import enrich_entity_labels_from_person_async
 from .person_crud import (
@@ -173,7 +173,7 @@ async def prosopography_query(request: Request):
     Body-põhine listingu endpoint suuremate filtrikomplektide jaoks.
     Väldib liiga pikka query stringi, kui ids massiiv on suur.
     """
-    data = await request.json()
+    data = await get_json_data(request)
     work_set_ids = await run_in_threadpool(_resolve_work_set_ids, data.get("work_set"), request)
     return await run_in_threadpool(
         list_persons,
@@ -260,7 +260,7 @@ def prosopography_facets(
 @router.post("/facets")
 async def prosopography_facets_post(request: Request):
     """POST variant /facets — kasuta kui ids nimekiri on pikk (414 vältimiseks)."""
-    data = await request.json()
+    data = await get_json_data(request)
     id_list = data.get("ids") or None
     work_set_ids = await run_in_threadpool(_resolve_work_set_ids, data.get("work_set"), request)
     return await run_in_threadpool(
@@ -314,7 +314,7 @@ async def prosopography_work_titles(request: Request):
     filtreerib `is_public = true`). Pealkiri pole salajane — kuvame selle ikkagi,
     kuid markeerime `restricted: true`, et frontend keelaks lingi ja ütleks, et
     teos kuulub kaitstud kollektsiooni."""
-    data = await request.json()
+    data = await get_json_data(request)
     work_ids = data.get("work_ids") or []
     if not isinstance(work_ids, list):
         raise HTTPException(status_code=400, detail="work_ids peab olema massiiv")
@@ -342,7 +342,7 @@ async def prosopography_translate(
             headers={"Retry-After": str(retry_after)},
         )
 
-    data = await request.json()
+    data = await get_json_data(request)
     source_lang = (data.get("source_lang") or "").strip()
     target_lang = (data.get("target_lang") or "").strip()
     text = data.get("text") or ""
@@ -422,7 +422,7 @@ def prosopography_registry(kind: str):
 async def prosopography_create_registry(kind: str, request: Request,
                                        user=Depends(require_role("admin"))):
     """Uus registrikirje, võtme genereerib server. Sama Q-kood → 409 olemasoleva võtmega."""
-    data = await request.json()
+    data = await get_json_data(request)
     try:
         key, entry = await run_in_threadpool(registries.create, kind, data, user["username"])
     except registries.DuplicateIdError as error:
@@ -436,7 +436,7 @@ async def prosopography_create_registry(kind: str, request: Request,
 async def prosopography_put_registry(kind: str, key: str, request: Request,
                                     user=Depends(require_role("admin"))):
     """Admin kinnitab eraldi registrikirje; isikufakt ei loo seda kõrvalmõjuna."""
-    data = await request.json()
+    data = await get_json_data(request)
     try:
         return await run_in_threadpool(registries.put, kind, key, data, user["username"])
     except registries.RegistryError as error:
@@ -560,7 +560,7 @@ async def prosopography_enrichment_proposal_submit(request: Request):
 @router.post("/persons/create")
 async def prosopography_create_checked(request: Request, user=Depends(require_role("editor"))):
     """Isiku loomine ühe sammuga (spekk §4.2): paneel saadab tipuväljad, vorm `card`-i."""
-    data = await request.json()
+    data = await get_json_data(request)
     created_via = data.get("created_via") if data.get("created_via") in _ALLOWED_CREATED_VIA else "form"
     try:
         person = await run_in_threadpool(
@@ -583,7 +583,7 @@ async def prosopography_create(
     user=Depends(require_role("editor")),
 ):
     """Loob uue vutt:P kirje (vana tee — delegeerib create_person_checked-ile)."""
-    data = await request.json()
+    data = await get_json_data(request)
     try:
         person = await run_in_threadpool(
             lambda: create_person_checked(
@@ -654,7 +654,7 @@ async def prosopography_add_identifier(
     Body: {scheme: "wikidata"|"gnd", id: "Q12345"}
     Tagastab {person, diff: {auto_filled, conflicts}}
     """
-    data = await request.json()
+    data = await get_json_data(request)
     scheme = data.get("scheme")
     ext_id = data.get("id")
     if not scheme or not ext_id:
@@ -680,7 +680,7 @@ async def prosopography_enrich(
     Rakendab kasutaja kinnitatud rikastusmuudatused.
     Body: {approved: {field_path: value, ...}, _enrichment_scheme: "wikidata"}
     """
-    data = await request.json()
+    data = await get_json_data(request)
     approved = data.get("approved", {})
     approved["_enrichment_scheme"] = data.get("_enrichment_scheme")
     try:
@@ -786,7 +786,7 @@ async def places_merge(
     Body: {"target_key": "smaland"}
     Tagastab: {"redirected": N, "target_key": "smaland"}
     """
-    data = await request.json()
+    data = await get_json_data(request)
     target_key = data.get("target_key", "").strip()
     if not target_key:
         raise HTTPException(status_code=400, detail="target_key on kohustuslik")
@@ -900,7 +900,7 @@ def person_source_diff(person_id: str, field: str, user=Depends(require_role("ed
 @router.post("/{person_id:path}/restore")
 async def person_restore(person_id: str, request: Request, user=Depends(require_role("admin"))):
     """Taastab isikukaardi antud commit-i seisule. Teeb uue git commit-i."""
-    data = await request.json()
+    data = await get_json_data(request)
     commit_hash = data.get("commit_hash")
     if not commit_hash:
         raise HTTPException(status_code=400, detail="commit_hash puudub")
@@ -940,7 +940,7 @@ async def prosopography_merge(
     Body: { "target_id": "vutt:Pxxx" }
     Source → tombstone. Tagastab uuendatud target kirje.
     """
-    data = await request.json()
+    data = await get_json_data(request)
     target_id = (data.get("target_id") or "").strip()
     if not target_id:
         raise HTTPException(status_code=400, detail="target_id on kohustuslik.")
@@ -1050,7 +1050,7 @@ def places_refresh_labels(user=Depends(require_role("admin"))):
 @router.put("/admin/groups/{key}")
 async def groups_put(key: str, request: Request, user=Depends(require_role("admin"))):
     """Lisab või uuendab gruppi (admin). Body: {labels, sort_order, parent}"""
-    data = await request.json()
+    data = await get_json_data(request)
     try:
         return await run_in_threadpool(put_group, key, data, user["username"])
     except ValueError as e:
@@ -1099,7 +1099,7 @@ async def places_put(
     Pärast salvestust käivitab sihtotstarbelise propagatsiooni background task-ina.
     Body: {id?, labels?, parent_key?, group?, type?, historical_names?, notes?}
     """
-    data = await request.json()
+    data = await get_json_data(request)
     try:
         entry = await run_in_threadpool(put_place, key, data, user["username"])
     except ValueError as e:
@@ -1145,7 +1145,7 @@ async def prosopography_update(
     Nõuab updated_at välja — kui ei klapi → 409 Conflict.
     Pärast salvestust sünkroniseerib vastastikused seosed (best-effort).
     """
-    data = await request.json()
+    data = await get_json_data(request)
     # Loe vana seis ENNE salvestust — server-side diff vastastikuste seoste jaoks
     old_person = await run_in_threadpool(get_person, person_id)
     old_relations = (old_person or {}).get("relations", [])
@@ -1204,7 +1204,7 @@ async def prosopography_bulk_occupation(
     user=Depends(require_role("editor")),
 ):
     """Massiga ameti määramine/asendamine. Nõuab editor-rolli."""
-    data = await request.json()
+    data = await get_json_data(request)
     occupation = data.get("occupation")
     mode = data.get("mode", "add")
     person_ids = data.get("person_ids") or []

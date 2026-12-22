@@ -10,7 +10,7 @@ from fastapi import APIRouter, BackgroundTasks, Body, Depends, HTTPException, Re
 from starlette.concurrency import run_in_threadpool
 
 from ..access_ops import can_read_work, can_write_work
-from ..deps import optional_user, proposal_scope, require_agent_access, require_role
+from ..deps import optional_user, parse_items, proposal_scope, require_agent_access, require_role
 from ..utils import find_directory_by_id
 from ..work_sets_access import load_work_metadata_by_id
 from .. import page_address
@@ -142,8 +142,7 @@ def parts_proposals_accept(work_id: str, background_tasks: BackgroundTasks,
                            body: dict = Body(...), user=Depends(require_agent_access())):
     """„Lisa kõik": `items: [{proposal_id, index}]` ühe commiti ja ühe Meili sünk'iga."""
     path = _writable(work_id, user)
-    picks = [(i.get("proposal_id"), i.get("index")) if isinstance(i, dict) else None
-             for i in (body or {}).get("items") or []]
+    picks = parse_items(body)
     parts = _wpp(wpp.decide_many, work_id, path, user["username"], picks,
                  background_tasks=background_tasks, see_all=proposal_scope(user))
     return {"accepted": len(parts), "parts": parts}

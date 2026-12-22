@@ -514,7 +514,7 @@ async def admin_reorder_pages(work_id: str, request: Request, user=Depends(requi
     path = await run_in_threadpool(find_directory_by_id, work_id)
     if not path:
         raise HTTPException(status_code=404, detail="Teost ei leitud")
-    data = await request.json()
+    data = await get_json_data(request)
     new_order = data.get("order", [])
     result = await run_in_threadpool(
         reorder_pages, path, new_order, user.get("username", "admin")

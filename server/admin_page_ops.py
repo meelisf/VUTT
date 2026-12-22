@@ -319,8 +319,9 @@ def _split_page_locked(path: str, work_id: str, page_num: int, split_x: float,
         try:
             with open(orig_json_path, 'r', encoding='utf-8') as f:
                 orig_meta = json.load(f)
-        except Exception:
-            pass
+        except (OSError, ValueError) as e:
+            # Vaikeväärtusega jätkamine jätaks kommentaarid mõlemalt poolelt välja (D22-05).
+            raise ValueError(f"Lehe andmefail on loetamatu, poolitust ei tehtud: {e}") from e
 
     # Loe ja lõika tekst <pb/> juures
     orig_txt = ''
