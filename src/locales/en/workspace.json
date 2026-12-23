@@ -858,6 +858,7 @@
     "rejectPack": "Reject batch",
     "acceptPack": "Accept whole batch",
     "saveAndNext": "Save and next",
+    "save": "Save",
     "prev": "Previous",
     "next": "Next",
     "jobRunning": "Accepting batch… {{done}}/{{total}}",

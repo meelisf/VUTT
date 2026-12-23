@@ -858,6 +858,7 @@
     "rejectPack": "Lükka pakk tagasi",
     "acceptPack": "Kinnita kogu pakk",
     "saveAndNext": "Salvesta ja järgmine",
+    "save": "Salvesta",
     "prev": "Eelmine",
     "next": "Järgmine",
     "jobRunning": "Kinnitan pakki… {{done}}/{{total}}",

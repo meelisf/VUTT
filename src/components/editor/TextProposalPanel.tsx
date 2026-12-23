@@ -18,6 +18,8 @@ interface TextProposalPanelProps {
   onRejectPack: () => void;
   onAcceptPack: () => void;
   onSaveAndNext: () => void;
+  /** Teoses on veel ülevaatamata lehti; muidu nupp ainult salvestab ja ütleb seda. */
+  hasNextUnreviewed: boolean;
   onPrev: (() => void) | null;
   onNext: (() => void) | null;
   /** Esimene aegunud leht (mitte praegune) — pakk neid ei kinnita. */
@@ -68,7 +70,7 @@ export default function TextProposalPanel(p: TextProposalPanelProps) {
               {p.loaded && (
                 <button type="button" onClick={p.onSaveAndNext} disabled={running}
                   className="px-2 py-0.5 rounded bg-violet-600 text-white hover:bg-violet-700 disabled:opacity-50">
-                  {t('proposal.saveAndNext')}
+                  {p.hasNextUnreviewed ? t('proposal.saveAndNext') : t('proposal.save')}
                 </button>
               )}
               <button type="button" onClick={p.onReject} disabled={running}
