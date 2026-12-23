@@ -38,7 +38,7 @@ const Tasks: React.FC = () => {
     return next;
   }, { replace: true });
 
-  // Tagasitee ülesande ribalt (`TaskStrip`).
+  // Tagasitee ülesannete akna lingilt (`TasksButton`).
   const search = params.toString();
   useEffect(() => rememberTasksUrl(search ? `?${search}` : ''), [search]);
 

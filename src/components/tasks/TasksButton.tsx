@@ -8,7 +8,7 @@ import { isAtLeast } from '../../utils/roleUtils';
 import { TasksIcon } from '../icons';
 import TaskForm, { type TargetOption } from './TaskForm';
 import TaskRow from './TaskRow';
-import { splitByPage, type TaskContext } from './taskHelpers';
+import { splitByPage, type TaskContext, tasksReturnUrl } from './taskHelpers';
 import { useTaskActions } from './useTaskActions';
 
 interface Props {
@@ -163,7 +163,7 @@ const Inner: React.FC<Props & { token: string; username: string; canShare: boole
             </div>
           ))}
           <div className="border-t border-gray-100 py-1.5">
-            <Link to="/tasks" className="text-sm text-primary-700 hover:underline">{t('popover.all')}</Link>
+            <Link to={tasksReturnUrl()} className="text-sm text-primary-700 hover:underline">{t('popover.all')}</Link>
           </div>
         </div>
       )}

@@ -58,9 +58,6 @@ export function onTasksChanged(handler: () => void): () => void {
 export const listTasks = async (token: Token, closed = false): Promise<Task[]> =>
   (await apiGet<{ tasks: Task[] }>(`${BASE}?closed=${closed}`, { token })).tasks;
 
-export const getTask = (token: Token, id: string) =>
-  apiGet<Task>(`${BASE}/${encodeURIComponent(id)}`, { token });
-
 export type TaskScope = { person_id: string } | { work_id: string };
 export interface ScopedTasks { tasks: Task[]; can_add: boolean }
 

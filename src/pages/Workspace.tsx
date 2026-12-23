@@ -31,7 +31,6 @@ import MetadataModal from '../components/MetadataModal';
 import { ChevronLeft, ChevronRight, AlertTriangle, Search, LogIn, Copy, Check, LayoutGrid } from 'lucide-react';
 import UserMenu from '../components/UserMenu';
 import WorkspaceBackButton from '../components/editor/WorkspaceBackButton';
-import TaskStrip, { useActiveTask } from '../components/tasks/TaskStrip';
 import WorkspaceMobileView from '../components/mobile/WorkspaceMobileView';
 import LoginModal from '../components/LoginModal';
 import { getLabel } from '../utils/metadataUtils';
@@ -54,7 +53,6 @@ const Workspace: React.FC = () => {
   const { workId, pageNum } = useParams<{ workId: string, pageNum: string }>();
   const navigate = useNavigate();
   const location = useLocation();
-  const activeTask = useActiveTask(workId); // enne varajasi return'e: püsib lehevahetusel
   const [loading, setLoading] = useState(true);
   // Lehe laadimine sama teose sees — ei võta editorit maha, näitab ainult riba.
   const [pageLoading, setPageLoading] = useState(false);
@@ -559,7 +557,6 @@ const Workspace: React.FC = () => {
 
   return (
     <div className="workspace-container h-screen flex flex-col bg-gray-100 overflow-hidden">
-      <TaskStrip id={activeTask.id} onClose={activeTask.dismiss} />
       {/* COinS for Zotero - peidetud span bibliograafiliste andmetega */}
       {page && <span className="Z3988" title={generateCoins() || ''} />}
 

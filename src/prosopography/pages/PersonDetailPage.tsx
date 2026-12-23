@@ -36,7 +36,6 @@ import { formatDateTime } from '../../utils/formatDateTime';
 import { useRestoreAction } from '../../hooks/useRestoreAction';
 import { lazyRetry } from '../../utils/staleChunk';
 import { useSameNamePersons } from '../hooks/useSameNamePersons';
-import { ScopedTaskStrip } from '../../components/tasks/TaskStrip';
 import PersonCardActions from '../components/PersonCardActions';
 import SameNameHint from '../components/SameNameHint';
 // Seoste sektsioon on oma chunk'is — isikulehe põhibundle ei kasva (#461).
@@ -597,7 +596,7 @@ const PersonDetailPage: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-gray-50">
-      <Header /><ScopedTaskStrip scope={id} />
+      <Header />
 
       <div className="max-w-3xl mx-auto px-4 sm:px-6 py-6">
 

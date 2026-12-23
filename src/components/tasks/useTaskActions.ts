@@ -46,7 +46,7 @@ export function useTaskActions(token: string | null, reload: () => Promise<void>
       case 'claim': return attempt(() => claimTask(token, task.id));
       case 'release': return attempt(() => releaseTask(token, task.id));
       case 'reopen': return attempt(() => reopenTask(token, task.id));
-      case 'done': return attempt(() => closeTask(token, task.id, 'done'), action.quiet ? undefined : t('doneNotice'));
+      case 'done': return attempt(() => closeTask(token, task.id, 'done'), t('doneNotice'));
       case 'keep': return attempt(() => closeTask(token, task.id, 'kept', action.reason), t('doneNotice'));
       case 'edit': return attempt(() => updateTask(token, task.id, { text: action.text }));
       case 'publish':

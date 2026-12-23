@@ -67,12 +67,12 @@ export default function EditorHeader({
                 {p.node}
               </React.Fragment>
             ))}
-            <span className="ml-auto -my-1 shrink-0"><TasksButton scope={{ work_id: work.work_id }} page={page} /></span>
           </div>
         );
       })()}
 
       <div className="px-4 py-2 flex items-center justify-between gap-4">
+        <div className="flex min-w-0 items-center gap-2">
         <div className="flex bg-gray-100 p-0.5 rounded-lg shadow-inner">
           <button
             onClick={() => onTabChange('edit')}
@@ -92,6 +92,8 @@ export default function EditorHeader({
           >
             {t('tabs.history').toUpperCase()}
           </button>
+        </div>
+        {work && <TasksButton scope={{ work_id: work.work_id }} page={page} />}
         </div>
 
         {!readOnly && (

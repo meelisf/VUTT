@@ -80,13 +80,5 @@
     "thisPage": "see leht (lk {{page}})",
     "wholeWork": "kogu teos",
     "close": "Sulge"
-  },
-  "strip": {
-    "label": "Ülesanne, millega tegeled",
-    "markDone": "Märgi tehtuks",
-    "done": "Tehtud:",
-    "undo": "Võta tagasi",
-    "back": "Tagasi nimekirja",
-    "close": "Peida riba"
   }
 }
