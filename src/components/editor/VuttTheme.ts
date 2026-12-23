@@ -39,6 +39,9 @@ export const vuttTheme = EditorView.theme({
   },
   '.cm-lineNumbers .cm-gutterElement': {
     fontSize: '18px',
+    // Kaherealise tabelilahtri kaks numbrit üksteise all (ADR 0096).
+    whiteSpace: 'pre',
+    textAlign: 'right',
   },
   // Taust ainult reanumbri veerus mõjus poolikuna; aktiivset rida märgib (eraldi
   // aktiivse rea lülitiga) ainult numbri värv — index.css `.vutt-active-line`.

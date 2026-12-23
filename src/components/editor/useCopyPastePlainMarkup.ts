@@ -5,7 +5,7 @@ import { marginaliaField } from './MarginaliaExtension';
 // Valiku puhastamine lõikelaua jaoks: VUTT-tägid (<m>, <i> jms) eemaldatud,
 // reavahetused JA poolituskriipsud säilivad täpselt. Ettearvatav plain-tekst.
 const cleanSelectionText = (view: EditorView, from: number, to: number) =>
-  view.state.doc.sliceString(from, to).replace(/<\/?[a-z]+[^>]*>/g, '').trim();
+  view.state.doc.sliceString(from, to).replace(/<lb\/>/g, '\n').replace(/<\/?[a-z]+[^>]*>/g, '').trim();
 
 // Kleepimise kontekst marginaalia suhtes:
 //  'inside'  — kursor olemasoleva <m>…</m> sisus → juba marginaalia, tavaline paste

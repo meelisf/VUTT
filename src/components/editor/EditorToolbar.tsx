@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { Hash, RemoveFormatting, SeparatorHorizontal, Superscript } from 'lucide-react';
+import { Hash, RemoveFormatting, SeparatorHorizontal, Superscript, Table2 } from 'lucide-react';
 import { MarginaliaHideIcon, MarginaliaIcon, MarginaliaShowIcon, TextAnnotationIcon } from '../icons';
 import type { MarginaliaMode } from './MarginaliaExtension';
 import type { ScriptMode } from './scriptMode';
@@ -18,6 +18,8 @@ interface EditorToolbarProps {
   toggleMarginaliaMode: () => void;
   pageMarkPaletteOpen: boolean;
   togglePageMarkPalette: () => void;
+  tablePaletteOpen: boolean;
+  toggleTablePalette: () => void;
   /** Lehe kuvarežiim (ADR 0077, 2a): nupu silt on täht, mille tähendus on hall. */
   scriptMode: ScriptMode;
 }
@@ -37,6 +39,8 @@ export default function EditorToolbar({
   toggleMarginaliaMode,
   pageMarkPaletteOpen,
   togglePageMarkPalette,
+  tablePaletteOpen,
+  toggleTablePalette,
   scriptMode,
 }: EditorToolbarProps) {
   const { t } = useTranslation(['workspace']);
@@ -63,6 +67,9 @@ export default function EditorToolbar({
         <button type="button" onClick={togglePageMarkPalette}
           className={`w-7 h-7 flex items-center justify-center rounded border ${pageMarkPaletteOpen ? 'bg-gray-100 border-gray-200 text-gray-700' : 'border-transparent hover:bg-gray-100 hover:border-gray-200 text-gray-500'}`}
           title={t('editor.pageMarks.toolbar')} aria-pressed={pageMarkPaletteOpen}><Hash size={14} /></button>
+        <button type="button" onMouseDown={e => e.preventDefault()} onClick={toggleTablePalette}
+          className={`w-7 h-7 flex items-center justify-center rounded border ${tablePaletteOpen ? 'bg-gray-100 border-gray-200 text-gray-700' : 'border-transparent hover:bg-gray-100 hover:border-gray-200 text-gray-500'}`}
+          title={t('editor.tables.toolbar')} aria-label={t('editor.tables.toolbar')} aria-pressed={tablePaletteOpen}><Table2 size={14} /></button>
         <div className="w-px h-4 bg-gray-300 mx-1"></div>
         <button type="button" onClick={cleanMarkup} className={`h-7 flex items-center justify-center gap-1 rounded hover:bg-red-50 text-[11px] text-red-600 border border-transparent hover:border-red-100 ${compactToolbar ? 'w-7' : 'px-2'}`} title={t('editor.tooltips.cleanMarkup')}><RemoveFormatting size={14} />{!compactToolbar && <span>{t('editor.tooltips.cleanMarkupButton')}</span>}</button>
         <div className="w-px h-4 bg-gray-300 mx-1"></div>

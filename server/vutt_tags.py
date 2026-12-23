@@ -48,6 +48,12 @@ VUTT_TAG_REGISTRY = (
     _t("sig", 'fw type="sig"', search="drop", page_mark=True, wrap_block=True),
     _t("catch", 'fw type="catch"', search="drop", page_mark=True, wrap_block=True),
     _t("rh", 'fw type="header"', search="drop", page_mark=True, wrap_block=True),
+    # Tabel ja looksulud (ADR 0096): mitmerealised plokid, tägid omaette real.
+    # <lb/> = reavahetus tabeli lahtri sees; mujal on reavahetus tekstis endas.
+    _t("lb", "lb", paired=False, search="drop", marginalia_inline=False, strip_empty=False,
+       clean_markup="keep"),
+    _t("tab", "table (read = row, | = cell)", marginalia_inline=False),
+    _t("brace", 'list rend="braced"', marginalia_inline=False),
 )
 
 PAGE_MARK_KINDS = tuple(t.name for t in VUTT_TAG_REGISTRY if t.page_mark)

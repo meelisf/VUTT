@@ -11,7 +11,7 @@ iga klahvivajutuse peal. Kopeeritud marginaalia-sisu on alati **plain**; vorming
 
 **CodeMirror `VuttMarkupExtension`** — paaristägid (`<i> <b> <f> <m> <hi> <ann>`) on
 **mark-dekoratsioon + `atomicRanges`**, MITTE `Decoration.replace` (replace murdis plain-kursori
-nooleliikumise, kuigi Shift+Nool töötas). Replace/widget on ainult `<pb/>` ja `<fn>…</fn>` jaoks.
+nooleliikumise, kuigi Shift+Nool töötas). Replace/widget on ainult `<pb/>`, `<lb/>` (ADR 0096) ja `<fn>…</fn>` jaoks.
 `RangeSetBuilder.add()` nõuab `from ASC`, sama `from` korral `to ASC` (**mitte DESC**).
 Replace-dekoratsioonid EI TOHI kattuda (`isReplace && r.from < lastReplaceEnd`); mark-dekoratsioonid
 VÕIVAD — ära blokeeri neid `lastReplaceEnd`-iga. Naaber-atomic-vahemikke EI ühendata (kursor jäi

@@ -726,6 +726,53 @@
       "markFraktur": "Märgi fraktuuriks",
       "markAntiqua": "Märgi antiikvaks"
     },
+    "tables": {
+      "title": "Tabel ja looksulud",
+      "toolbar": "Tabel ja looksulud — näita/peida paneel",
+      "label": "Tabel · {{rows}} rida · {{cols}} veergu",
+      "labelOdd": "Tabel · {{rows}} rida · {{cols}} veergu · mõnes reas on lahtreid puudu",
+      "braceLabel": "Looksulud · { või } alustab järgmist plokki",
+      "rowBelow": "Lisa rida alla (Enter)",
+      "rowDelete": "Kustuta rida",
+      "colLeft": "Lisa veerg vasakule",
+      "colRight": "Lisa veerg paremale",
+      "colDelete": "Kustuta veerg",
+      "cellBreak": "Reavahetus lahtri sees (Shift+Enter)",
+      "shiftUp": "Nihuta lahtreid siit üles (Alt+↑)",
+      "shiftDown": "Nihuta lahtreid siit alla (Alt+↓)",
+      "split": "Alusta kursori reast uut tabelit",
+      "mergeNext": "Ühenda järgmise tabeliga; vahele jääv tekst saab üle laiuse reaks",
+      "toggleSpan": "Rida üle kogu tabeli laiuse / tagasi lahtriteks",
+      "unwrap": "Muuda tagasi tavaliseks tekstiks",
+      "table": "Tee valitud ridadest tabel (valikuta tühi tabel)",
+      "textAfter": "Lisa ploki järele tavaline tekstirida",
+      "brace": "Looksulud valitud ridadest (valikuta tühi rühm)",
+      "signOpen": "Lisa sulg { ja järgmine plokk",
+      "signClose": "Lisa sulg } ja järgmine plokk",
+      "mismatch": "{{names}} nimetust, {{sums}} summat — nihuta lahtrid klappima",
+      "groups": {
+        "row": "Rida",
+        "col": "Veerg",
+        "cell": "Lahter",
+        "shift": "Nihuta"
+      },
+      "short": {
+        "split": "Uus tabel siit",
+        "mergeNext": "Ühenda järgmisega",
+        "toggleSpan": "Üle laiuse",
+        "unwrap": "Tekstiks",
+        "textAfter": "Tekst järele",
+        "table": "Tabel",
+        "brace": "Looksulud"
+      },
+      "refused": {
+        "mixed": "Siin ei saa: valikus on tabel, marginaalia või lehevahetus",
+        "firstRow": "See on juba tabeli esimene rida",
+        "noNext": "Järgmist tabelit ei ole",
+        "notEmpty": "Üleval olevad lahtrid ei ole tühjad",
+        "empty": "Valikus ei ole teksti"
+      }
+    },
     "pageMarks": {
       "title": "Lehe tähistus",
       "toolbar": "Lehe tähistus — näita/peida paneel",

@@ -726,6 +726,53 @@
       "markFraktur": "Mark as Fraktur",
       "markAntiqua": "Mark as Antiqua"
     },
+    "tables": {
+      "title": "Table and braces",
+      "toolbar": "Table and braces — show/hide panel",
+      "label": "Table · {{rows}} rows · {{cols}} columns",
+      "labelOdd": "Table · {{rows}} rows · {{cols}} columns · some rows lack cells",
+      "braceLabel": "Braces · { or } starts the next block",
+      "rowBelow": "Add row below (Enter)",
+      "rowDelete": "Delete row",
+      "colLeft": "Add column to the left",
+      "colRight": "Add column to the right",
+      "colDelete": "Delete column",
+      "cellBreak": "Line break inside the cell (Shift+Enter)",
+      "shiftUp": "Shift cells up from here (Alt+↑)",
+      "shiftDown": "Shift cells down from here (Alt+↓)",
+      "split": "Start a new table at the cursor row",
+      "mergeNext": "Merge with the next table; text in between becomes full-width rows",
+      "toggleSpan": "Full-width row / back to cells",
+      "unwrap": "Turn back into plain text",
+      "table": "Turn the selected lines into a table (empty table without a selection)",
+      "textAfter": "Add a plain text line after the block",
+      "brace": "Braces from selected lines (empty group without a selection)",
+      "signOpen": "Add brace { and the next block",
+      "signClose": "Add brace } and the next block",
+      "mismatch": "{{names}} names, {{sums}} amounts — shift the cells to match",
+      "groups": {
+        "row": "Row",
+        "col": "Column",
+        "cell": "Cell",
+        "shift": "Shift"
+      },
+      "short": {
+        "split": "New table here",
+        "mergeNext": "Merge with next",
+        "toggleSpan": "Full width",
+        "unwrap": "To text",
+        "textAfter": "Text after",
+        "table": "Table",
+        "brace": "Braces"
+      },
+      "refused": {
+        "mixed": "Not possible here: the selection has a table, marginalia or a page break",
+        "firstRow": "This is already the first row of the table",
+        "noNext": "There is no next table",
+        "notEmpty": "The cells above are not empty",
+        "empty": "The selection has no text"
+      }
+    },
     "pageMarks": {
       "title": "Page marks",
       "toolbar": "Page marks — show/hide panel",

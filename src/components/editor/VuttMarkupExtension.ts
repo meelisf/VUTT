@@ -36,6 +36,26 @@ class FootnoteWidget extends WidgetType {
   ignoreEvent() { return false; }
 }
 
+// Widget <lb/> (reavahetus tabeli lahtri sees, ADR 0096). Nullaiusega tühik annab uuele
+// reale kõrguse ja kursorile koha ka siis, kui selle järel midagi ei ole.
+class LineBreakWidget extends WidgetType {
+  toDOM() {
+    const span = document.createElement('span');
+    span.append(document.createElement('br'), '\u200b');
+    return span;
+  }
+  // Kursor pärast reavahetust on UUEL real (vaikimisi mõõdetaks vidina esimene kast).
+  coordsAt(dom: HTMLElement, pos: number) {
+    if (!pos) return null;
+    const r = document.createRange();
+    r.selectNodeContents(dom.lastChild!);
+    const rects = r.getClientRects();
+    return rects.length ? rects[rects.length - 1] : null;
+  }
+  eq() { return true; }
+  ignoreEvent() { return false; }
+}
+
 interface TagDef {
   tag: string;
   cls?: string;
@@ -61,6 +81,10 @@ export const VUTT_TAGS: TagDef[] = [
   { tag: 'fn', useWidget: true },
   { tag: 'pb', selfClose: true },
   { tag: 'ann', cls: 'vutt-ann', withId: true },
+  // Tabel ja looksulud (ADR 0096): kuva teeb tables/TableExtension.ts
+  { tag: 'lb', selfClose: true },
+  { tag: 'tab' },
+  { tag: 'brace' },
 ];
 
 export interface TagRange {
@@ -144,7 +168,8 @@ function buildMarkup(text: string): MarkupSets {
     const to = from + fullTag.length;
 
     if (isSelfClosing || tagDef.selfClose) {
-      const widget = cleanTagName === 'pb' ? new PageBreakWidget() : null;
+      const widget = cleanTagName === 'pb' ? new PageBreakWidget()
+        : cleanTagName === 'lb' ? new LineBreakWidget() : null;
       const deco = Decoration.replace({ widget: widget || undefined, atomic: true });
       decoRanges.push({ from, to, deco, isReplace: true });
       atomicRanges.push({ from, to });
