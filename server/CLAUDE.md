@@ -66,7 +66,8 @@ lehenumbreid/faile muutev tee saab osade sünkroni kaasa, kui ta kutsub
 `refresh_work_mentions`-it (ADR 0055); poolitus annab `renamed`-i.
 Osa avalik kokkuvõte on `abstract_et`/`abstract_en`, `notes` on toimetaja märkus
 (API-s avalik, vaates ainult toimetajale); `abstract_en_src` ankru kirjutab AINULT server
-kinnituse peale (ADR 0063).
+kinnituse peale (ADR 0063). ID-ga isiku puuduva nime täidab `_write` isikukaardilt
+(`fill_creator_names`): kuvad ja `authors_text` loevad `name`-i, mitte ID-d.
 
 **Teoste seos (ADR 0075)** — `relations` muutub AINULT `PUT /works/{id}/relations` kaudu
 (`server/work_relations.py`); `/update-work-metadata` lükkab ta tagasi. Kirjutus on alati

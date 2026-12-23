@@ -589,3 +589,18 @@ def test_vigane_kood_enne_sisu_kontrolli(work, version, parts):
 def test_vigane_items_on_400(client, items):
     r = client.post("/works/w1/parts/proposals/accept", json={"items": items})
     assert r.status_code == 400 and r.json()["detail"] == "invalid_decision"
+
+
+def test_ainult_id_ga_isik_saab_nime_kaardilt(work, monkeypatch):
+    # m5hafb: agent andis isikud ainult ID-ga ja sisukorras oli nime asemel `vutt:P…`.
+    from server.prosopography import person_crud
+    cards = {"vutt:Pkaart": {"name": {"label": "Joachimus Höpner"}}}
+    monkeypatch.setattr(person_crud, "get_person", cards.get)
+    creators = [{"id": "vutt:Pkaart", "role": "auctor"}, {"id": "vutt:Ppuudu", "role": "subject"},
+                {"id": "vutt:Pkaart", "name": "Teisiti kirjutatud", "role": "addressee"}]
+    expected = ["Joachimus Höpner", None, "Teisiti kirjutatud"]
+    pid = _submit(work, [{**LETTER, "creators": creators}])["proposal_id"]
+    (p,) = wpp.list_pending("w1", work, "ed")
+    assert [c.get("name") for c in p["items"][0]["part"]["creators"]] == expected
+    wpp.decide_many("w1", work, "ed", [(pid, 0)])
+    assert [c.get("name") for c in _meta(work)["parts"][0]["creators"]] == expected
