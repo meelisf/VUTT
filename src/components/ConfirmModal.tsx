@@ -57,6 +57,7 @@ const ConfirmModal: React.FC<ConfirmModalProps> = ({
 
   return (
     <div
+      data-feedback-layer="confirm"
       className="fixed inset-0 bg-black/50 flex items-center justify-center z-[1400]"
       onMouseDown={e => { if (closeOnBackdrop && e.target === e.currentTarget) onCancel(); }}
     >

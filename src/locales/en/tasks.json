@@ -30,7 +30,8 @@
   "form": {
     "text": "What needs to be done?",
     "sharedHint": "All editors will see it.",
-    "privateHint": "Only you will see it."
+    "privateHint": "Only you will see it.",
+    "target": "Related to"
   },
   "onlyMe": "Only me",
   "claim": "Take it",
@@ -69,5 +70,15 @@
     "taken": "This task is no longer available.",
     "changed": "Someone changed this task in the meantime. The list has been refreshed.",
     "target": "The related work or person was not found."
+  },
+  "popover": {
+    "open": "Tasks: {{count}}",
+    "all": "All tasks",
+    "here": "On this page",
+    "elsewhere": "Elsewhere in this work",
+    "empty": "There are no open tasks here.",
+    "thisPage": "this page (p. {{page}})",
+    "wholeWork": "the whole work",
+    "close": "Close"
   }
 }

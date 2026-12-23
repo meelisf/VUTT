@@ -216,6 +216,17 @@ def list_tasks(user: dict, closed: bool = False, person_id: Optional[str] = None
     return [_view(t, viewer, users) for t in rows if is_visible(t, viewer)]
 
 
+def can_add_to(user: dict, person_id: Optional[str] = None, work_id: Optional[str] = None) -> bool:
+    """Kas objektile saab ülesande lisada — sama reegel mis `_clean_targets`-is (p 5)."""
+    raw = ([{"kind": "person", "person_id": person_id}] if person_id is not None else []) \
+        + ([{"kind": "work", "work_id": work_id}] if work_id is not None else [])
+    try:
+        _clean_targets(raw, _Viewer(user))
+    except TaskError:
+        return False
+    return True
+
+
 def counts(user: dict) -> dict:
     """Menüü ja sakkide arvud, samast nähtavusest mis loend."""
     viewer = _Viewer(user)

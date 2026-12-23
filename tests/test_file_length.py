@@ -23,7 +23,7 @@ FROZEN = {
     "server/prosopography/router.py": 1225,
     "server/upload_ops.py": 1211,
     "src/pages/Dashboard.tsx": 1177,
-    "src/prosopography/pages/PersonDetailPage.tsx": 1058,
+    "src/prosopography/pages/PersonDetailPage.tsx": 1041,
     "server/prosopography/person_crud.py": 1017,
     "src/services/searchService.ts": 1014,
 }

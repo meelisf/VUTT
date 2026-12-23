@@ -79,7 +79,7 @@ export const FeedbackProvider: React.FC<{ children: ReactNode }> = ({ children }
       />
       {notices.length > 0 && (
         // Kõige peal (z-[1400] nagu ConfirmModal): teade võib tulla modaali seest.
-        <div className="fixed bottom-4 right-4 left-4 sm:left-auto sm:w-96 z-[1400] flex flex-col gap-2" role="status">
+        <div className="fixed bottom-4 right-4 left-4 sm:left-auto sm:w-96 z-[1400] flex flex-col gap-2" role="status" data-feedback-layer="notice">
           {notices.map(n => (
             <ErrorBanner key={n.id} message={n.message} variant={n.variant}
               onClose={() => dismiss(n.id)} className="shadow-lg" />

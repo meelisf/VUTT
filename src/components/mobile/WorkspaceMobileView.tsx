@@ -21,6 +21,8 @@ import { workDisplayTitle } from '../../utils/workTitle';
 import { formatYearDisplay } from '../../utils/yearDisplayUtils';
 import SafeHtml from '../SafeHtml';
 import WorkPartsPanel from '../editor/WorkPartsPanel';
+import TasksButton from '../tasks/TasksButton';
+import { taskPage } from '../tasks/taskHelpers';
 import { canEditWork, isAtLeast } from '../../utils/roleUtils';
 import { useUser } from '../../contexts/UserContext';
 
@@ -161,7 +163,7 @@ const WorkspaceMobileView: React.FC<WorkspaceMobileViewProps> = ({
           >
             <img src="/logo.png" alt="VUTT" className="h-5 w-auto" />
           </button>
-          <span className="text-xs text-gray-500">ID:</span>
+          <span className="hidden text-xs text-gray-500 min-[440px]:inline">ID:</span>
           <button
             onClick={handleCopyPermalink}
             className="group flex items-center gap-1 font-mono text-gray-700 bg-gray-100 active:bg-gray-200 px-1.5 py-0.5 rounded text-xs transition-colors"
@@ -230,7 +232,10 @@ const WorkspaceMobileView: React.FC<WorkspaceMobileViewProps> = ({
           })()}
         </div>
 
-        <LanguageSwitcher />
+        <div className="flex items-center">
+          <TasksButton scope={{ work_id: workId }} page={taskPage(page)} />
+          <LanguageSwitcher />
+        </div>
       </div>
 
       {/* Staatuse selgitus (klikitav) */}

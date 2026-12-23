@@ -30,7 +30,8 @@
   "form": {
     "text": "Mida on vaja teha?",
     "sharedHint": "Näevad kõik toimetajad.",
-    "privateHint": "Näed ainult sina."
+    "privateHint": "Näed ainult sina.",
+    "target": "Seotud"
   },
   "onlyMe": "Ainult mulle",
   "claim": "Võtan endale",
@@ -69,5 +70,15 @@
     "taken": "Ülesanne ei ole enam vaba.",
     "changed": "Keegi muutis ülesannet vahepeal. Nimekiri on värskendatud.",
     "target": "Ülesandega seotud teost või isikut ei leitud."
+  },
+  "popover": {
+    "open": "Ülesanded: {{count}}",
+    "all": "Kõik ülesanded",
+    "here": "Sellel lehel",
+    "elsewhere": "Mujal selles teoses",
+    "empty": "Siin ei ole ühtegi lahtist ülesannet.",
+    "thisPage": "see leht (lk {{page}})",
+    "wholeWork": "kogu teos",
+    "close": "Sulge"
   }
 }

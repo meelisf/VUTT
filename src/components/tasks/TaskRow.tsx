@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { BookOpen, FileText, Lock, MoreHorizontal, User } from 'lucide-react';
 import type { Task, TaskTarget } from '../../services/tasksService';
-import { targetPath } from './taskHelpers';
+import { targetInContext, targetPath, type TaskContext } from './taskHelpers';
 import { TASK_TEXT_MAX } from './TaskForm';
 
 export type TaskAction =
@@ -16,14 +16,18 @@ interface Props {
   username: string;
   /** `true` = õnnestus; muidu jääb reasisene vorm avatuks. */
   onAction: (task: Task, action: TaskAction) => Promise<boolean>;
+  /** Teose või isiku enda aknas: tema nime ei korrata ja toimingud on teksti all. */
+  context?: TaskContext;
 }
 
 const TARGET_ICON = { person: User, work: BookOpen, page: FileText };
 const REASON_MAX = 1000;
 
-const Target: React.FC<{ target: TaskTarget }> = ({ target }) => {
+const Target: React.FC<{ target: TaskTarget; context?: TaskContext }> = ({ target, context }) => {
   const { t } = useTranslation('tasks');
   const Icon = TARGET_ICON[target.kind];
+  const show = targetInContext(target, context);
+  if (show === 'none') return null;
   if (target.hidden) {
     return <span className="inline-flex items-center gap-1"><Icon size={13} />{t('target.hidden')}</span>;
   }
@@ -36,15 +40,16 @@ const Target: React.FC<{ target: TaskTarget }> = ({ target }) => {
       {path
         ? (
           <Link to={path} title={target.label} className="flex min-w-0 text-primary-700 hover:underline">
-            <span className="truncate">{target.label}</span>{page && <span className="shrink-0 whitespace-pre">, {page}</span>}
+            {show === 'full' && <span className="truncate">{target.label}</span>}
+            {page && <span className="shrink-0 whitespace-pre">{show === 'full' && ', '}{page}</span>}
           </Link>
-        ) : <span className="truncate" title={target.label}>{target.label}</span>}
+        ) : show === 'full' && <span className="truncate" title={target.label}>{target.label}</span>}
       {target.missing && <span className="shrink-0">({t(`target.missing.${target.kind}`)})</span>}
     </span>
   );
 };
 
-const TaskRow: React.FC<Props> = ({ task, username, onAction }) => {
+const TaskRow: React.FC<Props> = ({ task, username, onAction, context }) => {
   const { t, i18n } = useTranslation(['tasks', 'common']);
   const [menuOpen, setMenuOpen] = useState(false);
   const [draft, setDraft] = useState<{ mode: 'edit' | 'keep'; text: string } | null>(null);
@@ -80,11 +85,11 @@ const TaskRow: React.FC<Props> = ({ task, username, onAction }) => {
   const open = task.status === 'open';
   const mine = task.assignee?.username === username;
   const link = 'rounded px-2 py-1 text-sm text-primary-700 hover:bg-primary-50 disabled:opacity-50';
-  const item = 'block w-full px-3 py-2 text-left text-sm hover:bg-gray-100';
+  const item = context ? 'rounded px-2 py-1 text-sm hover:bg-gray-100' : 'block w-full px-3 py-2 text-left text-sm hover:bg-gray-100';
   const reason = task.reason === 'merged' ? t('reasonMerged') : task.reason;
 
   return (
-    <li className={`flex items-start gap-3 border-t border-gray-100 py-3 ${busy ? 'opacity-60' : ''}`}>
+    <li className={`flex items-start gap-x-3 border-t border-gray-100 py-3 ${context ? 'flex-wrap' : ''} ${busy ? 'opacity-60' : ''}`}>
       <input
         type="checkbox"
         checked={!open}
@@ -129,7 +134,7 @@ const TaskRow: React.FC<Props> = ({ task, username, onAction }) => {
           </p>
         )}
         <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500">
-          {task.targets.map((target, i) => <Target key={i} target={target} />)}
+          {task.targets.map((target, i) => <Target key={i} target={target} context={context} />)}
           {open || !task.closed_at
             ? <span>{t('addedBy', { name: task.created_by.name, date: date(task.created_at) })}</span>
             : <span>{task.closed_by
@@ -137,17 +142,17 @@ const TaskRow: React.FC<Props> = ({ task, username, onAction }) => {
               : t('closedAuto', { date: date(task.closed_at) })}</span>}
           {task.private && <span className="inline-flex items-center gap-1"><Lock size={12} />{t('onlyMe')}</span>}
           {open && task.assignee && !mine && <span>{t('takenBy', { name: task.assignee.name })}</span>}
-          {open && mine && <span className="sm:hidden">{t('yours')}</span>}
+          {open && mine && !context && <span className="sm:hidden">{t('yours')}</span>}
         </div>
       </div>
       {!draft && (
-        <div className="flex shrink-0 items-center gap-1">
+        <div className={context ? 'ml-5 flex w-full flex-wrap items-center gap-1 pt-1' : 'flex shrink-0 items-center gap-1'}>
           {task.can.claim && (
             <button type="button" disabled={busy} onClick={() => run({ type: 'claim' })} className={link}>{t('claim')}</button>
           )}
-          {open && mine && <span className="hidden px-1 text-sm text-gray-500 sm:inline">{t('yours')}</span>}
+          {open && mine && <span className={`text-sm text-gray-500 ${context ? 'px-2' : 'hidden px-1 sm:inline'}`}>{t('yours')}</span>}
           {(open || task.can.delete) && (
-            <div className="relative" ref={menuRef}>
+            <div className={context ? 'contents' : 'relative'} ref={menuRef}>
               <button
                 type="button"
                 disabled={busy}
@@ -159,7 +164,9 @@ const TaskRow: React.FC<Props> = ({ task, username, onAction }) => {
                 <MoreHorizontal size={16} />
               </button>
               {menuOpen && (
-                <div className="absolute right-0 top-full z-[110] mt-1 min-w-40 rounded-lg border border-gray-200 bg-white py-1 text-gray-700 shadow-lg">
+                // Aknas on menüü reas, sest akna keritav ala lõikaks hüpiku ära.
+                <div className={context ? 'flex w-full flex-wrap gap-1 text-gray-700'
+                  : 'absolute right-0 top-full z-[110] mt-1 min-w-40 rounded-lg border border-gray-200 bg-white py-1 text-gray-700 shadow-lg'}>
                   {task.can.release && <button type="button" onClick={() => run({ type: 'release' })} className={item}>{t('release')}</button>}
                   {open && task.can.edit && <button type="button" onClick={() => { setMenuOpen(false); setDraft({ mode: 'edit', text: task.text }); }} className={item}>{t('edit')}</button>}
                   {task.can.publish && <button type="button" onClick={() => run({ type: 'publish' })} className={item}>{t('publish')}</button>}

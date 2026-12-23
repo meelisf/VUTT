@@ -6,8 +6,8 @@ import { useTranslation } from 'react-i18next';
 import { formatLifeDate, formatFloruit } from '../utils/personDates';
 import MarkdownView from '../../components/MarkdownView';
 import BiographyBlocks from '../components/BiographyBlocks';
-import { ArrowLeft, ExternalLink, ChevronDown, ChevronRight, BookOpen, User, Users, Map, History, Lock } from 'lucide-react';
-import { EditIcon, NotesIcon, RestoreIcon } from '../../components/icons';
+import { ArrowLeft, ExternalLink, ChevronDown, ChevronRight, BookOpen, User, Users, History, Lock } from 'lucide-react';
+import { NotesIcon, RestoreIcon } from '../../components/icons';
 import { isQCode } from '../../utils/qcodeUtils';
 import { formatYearDisplay, parseYearDisplayRange } from '../../utils/yearDisplayUtils';
 import Header from '../../components/Header';
@@ -37,6 +37,7 @@ import { formatDateTime } from '../../utils/formatDateTime';
 import { useRestoreAction } from '../../hooks/useRestoreAction';
 import { lazyRetry } from '../../utils/staleChunk';
 import { useSameNamePersons } from '../hooks/useSameNamePersons';
+import PersonCardActions from '../components/PersonCardActions';
 import SameNameHint from '../components/SameNameHint';
 // Seoste sektsioon on oma chunk'is — isikulehe põhibundle ei kasva (#461).
 const PersonRelations = lazyRetry(() => import('../components/relations/PersonRelations'));
@@ -619,25 +620,7 @@ const PersonDetailPage: React.FC = () => {
               person.name.maiden_name ? t('maidenNameShort', { name: person.name.maiden_name }) : null,
             ].filter(Boolean).join(' · ') || undefined}
             action={(
-              <div className="flex items-center gap-2">
-                <Link
-                  to="#seosed-kaart"
-                  className="flex items-center gap-1.5 text-xs px-2.5 py-1 rounded text-gray-500 hover:text-primary-700 hover:bg-primary-50 border border-gray-200 hover:border-primary-200 transition-colors"
-                >
-                  <Map size={12} />
-                  {t('map.showRelations', 'Seoste kaart')}
-                </Link>
-                {canEdit && (
-                  <Link
-                    to={`/persons/${id}/edit`}
-                    state={{ from: backTo }}
-                    className="flex items-center gap-1.5 text-xs px-2.5 py-1 rounded text-gray-500 hover:text-primary-700 hover:bg-primary-50 border border-gray-200 hover:border-primary-200 transition-colors"
-                  >
-                    <EditIcon size={12} />
-                    {t('edit', 'Muuda')}
-                  </Link>
-                )}
-              </div>
+              <PersonCardActions personId={person.id} canEdit={canEdit} backTo={backTo} />
             )}
           />
 
