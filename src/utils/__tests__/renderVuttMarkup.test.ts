@@ -138,4 +138,12 @@ describe('renderVuttMarkup — lehe tähistus (ADR 0070)', () => {
   it('tähistus renderdub klassiga', () => {
     expect(renderVuttMarkup('<sig>A iij</sig>')).toBe('<span class="vutt-pm vutt-pm-sig">A iij</span>');
   });
+
+  it('sulg sulu sees: sisemine joonis on välimise tulba sees (ADR 0096)', () => {
+    const html = renderVuttMarkup('<brace>\nAdfer\n{\nepulas\n<brace>\n<i>carnes</i>\n{\naſſatas\nelixas\n</brace>\npiſces\n</brace>\nx');
+    const sign = '<span class="vutt-brace-sign vutt-brace-sign-open"></span>';
+    const col = (s: string) => `<span class="vutt-brace-col"><span>${s}</span></span>`;
+    const inner = `<span class="vutt-brace-view">${col('<em>carnes</em>')}${sign}${col('aſſatas\nelixas')}</span>`;
+    expect(html).toBe(`<span class="vutt-brace-view">${col('Adfer')}${sign}${col(`epulas\n${inner}piſces`)}</span>x`);
+  });
 });

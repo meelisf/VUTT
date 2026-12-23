@@ -12,8 +12,8 @@ import i18n from 'i18next';
 import { renderVuttMarkup } from '../../../utils/renderVuttMarkup';
 import { marginaliaField } from '../MarginaliaExtension';
 import {
-  addBraceSign, braceColumns, breakCell, cellLines, colCount, fillCells, findBlocks, gridText, isSign, isSpan, parseTsv, placeAt,
-  removeBraceSign,  stepCell, LB, tableOp, type BraceColumn, type TableOp, type TableRefusal, type TableResult,
+  addBraceSign, braceColumns, isBlock, partsOf, rowsWithin, withInner, breakCell, cellLines, colCount, fillCells, findBlocks, gridText, isSign, isSpan, parseTsv, placeAt,
+  removeBraceSign,  stepCell, LB, tableOp, type Block, type BraceColumn, type TableOp, type TableRefusal, type TableResult,
 } from './tableModel';
 
 const FONT = '18px Georgia, Cambria, "Times New Roman", Times, serif';
@@ -37,15 +37,26 @@ export class BraceWidget extends WidgetType {
   }
   eq(o: BraceWidget) { return o.key === this.key; }
   toDOM(view: EditorView) {
+    const box = this.draw(view, this.cols);
+    if (this.live) box.classList.add('vutt-brace-live');
+    // Vahe on ümbrise padding, MITTE margin: CodeMirror ei mõõda ploki välisveerist ja
+    // iga klõps allpool läheks rea võrra mööda.
+    const wrap = document.createElement('div');
+    wrap.className = 'vutt-brace-wrap';
+    wrap.append(box);
+    return wrap;
+  }
+  private draw(view: EditorView, cols: BraceColumn[]): HTMLElement {
     const box = document.createElement('div');
-    box.className = `vutt-brace-view${this.live ? ' vutt-brace-live' : ''}`;
-    for (const c of this.cols) {
+    box.className = 'vutt-brace-view';
+    for (const c of cols) {
       const el = document.createElement('div');
       if (c.sign) {
         el.className = `vutt-brace-sign vutt-brace-sign-${c.sign === '{' ? 'open' : 'close'}`;
       } else {
         el.className = 'vutt-brace-col';
         for (const item of c.items) {
+          if (item.cols) { el.append(this.draw(view, item.cols)); continue; }
           const row = document.createElement('div');
           if (item.text.trim()) row.innerHTML = renderVuttMarkup(item.text);
           else row.textContent = '\u00a0';
@@ -61,12 +72,7 @@ export class BraceWidget extends WidgetType {
       }
       box.append(el);
     }
-    // Vahe on ümbrise padding, MITTE margin: CodeMirror ei mõõda ploki välisveerist ja
-    // iga klõps allpool läheks rea võrra mööda.
-    const wrap = document.createElement('div');
-    wrap.className = 'vutt-brace-wrap';
-    wrap.append(box);
-    return wrap;
+    return box;
   }
   ignoreEvent() { return true; }
 }
@@ -82,6 +88,34 @@ function build(state: EditorState): Sets {
   const deco: Range<Decoration>[] = [];
   const atomic: Range<Decoration>[] = [];
   const carets = new Map<number, number | null>();
+  // Kursor ei peatu tägiridadel: sinna tippimine lõhuks ploki.
+  const skipTags = (b: Block) => atomic.push(
+    atomicMark.range(Math.max(0, b.from - 1), Math.min(b.openTo + 1, text.length)),
+    atomicMark.range(b.closeFrom - 1, Math.min(b.to + 1, text.length)),
+  );
+  /** Looksulgude read taandega; sisemine rühm algab välimise tulba taandelt. */
+  const braceLines = (b: Block, base: number) => {
+    let left = base;
+    const row = (from: number, cls: string) => deco.push(Decoration.line({
+      class: `vutt-brace-line${cls}`, attributes: { style: `padding-left:${left}px` },
+    }).range(from));
+    for (const r of partsOf(b)) {
+      if (isBlock(r)) {
+        row(r.from, ' vutt-brace-innertag');
+        row(r.closeFrom, ' vutt-brace-innertag');
+        skipTags(r);
+        braceLines(r, left + 26);
+        continue;
+      }
+      const sign = isSign(r);
+      if (sign) {
+        left += 26;
+        // Kursor ei peatu sulu real: eelmise rea lõpust järgmise algusse.
+        atomic.push(atomicMark.range(r.from - 1, Math.min(r.to + 1, text.length)));
+      }
+      row(r.from, sign ? ' vutt-brace-signline' : '');
+    }
+  };
   for (const b of findBlocks(text)) {
     let label = '';
     let warn = false;
@@ -91,19 +125,7 @@ function build(state: EditorState): Sets {
         deco.push(Decoration.replace({ widget: new BraceWidget(cols, false), block: true }).range(b.from, b.to));
         continue;
       }
-      let depth = 0;
-      for (const r of b.rows) {
-        const sign = isSign(r);
-        if (sign) {
-          depth++;
-          // Kursor ei peatu sulu real: eelmise rea lõpust järgmise algusse.
-          atomic.push(atomicMark.range(r.from - 1, Math.min(r.to + 1, text.length)));
-        }
-        deco.push(Decoration.line({
-          class: `vutt-brace-line${sign ? ' vutt-brace-signline' : ''}`,
-          attributes: { style: `padding-left:${16 + depth * 26}px` },
-        }).range(r.from));
-      }
+      braceLines(b, 16);
       deco.push(Decoration.widget({ widget: new BraceWidget(cols, true), block: true, side: 1 }).range(b.to));
       label = i18n.t('workspace:editor.tables.braceLabel');
     } else {
@@ -159,11 +181,7 @@ function build(state: EditorState): Sets {
     }).range(from));
     line(b.from, editable ? label : '', !editable);
     line(b.closeFrom, '', true);
-    // Kursor ei peatu ka tägiridadel: sinna tippimine lõhuks ploki.
-    atomic.push(
-      atomicMark.range(Math.max(0, b.from - 1), Math.min(b.openTo + 1, text.length)),
-      atomicMark.range(b.closeFrom - 1, Math.min(b.to + 1, text.length)),
-    );
+    skipTags(b);
   }
   return { deco: Decoration.set(deco, true), atomic: Decoration.set(atomic, true), carets };
 }
@@ -302,9 +320,10 @@ const breakKey = (view: EditorView) => { if (!inCell(view)) return false; breakL
 const isEditable = (view: EditorView) => view.state.facet(EditorView.editable);
 /** Kustutus vastu plokki väljastpoolt: kursor läheb plokki, tägi ei kustu. */
 function enterBlock(view: EditorView, pos: number, dir: 1 | -1): boolean {
-  const b = findBlocks(view.state.doc.toString()).find(x => (dir < 0 ? x.to === pos - 1 : x.from === pos + 1));
-  if (!b?.rows.length) return false;
-  view.dispatch({ selection: { anchor: dir < 0 ? b.rows[b.rows.length - 1].to : b.rows[0].from } });
+  const b = withInner(findBlocks(view.state.doc.toString())).find(x => (dir < 0 ? x.to === pos - 1 : x.from === pos + 1));
+  const rows = b ? rowsWithin(b) : [];
+  if (!rows.length) return false;
+  view.dispatch({ selection: { anchor: dir < 0 ? rows[rows.length - 1].to : rows[0].from } });
   return true;
 }
 // Lahtri piiril ei tohi kustutus eraldajat süüa (liidaks lahtrid ja nihutaks rea).
@@ -350,7 +369,7 @@ const tagLineGuard = EditorState.transactionFilter.of(tr => {
   tr.changes.iterChanges((from, to, _f, _t, ins) => {
     if (from !== to || !ins.length) return;
     const t = ins.toString();
-    for (const b of findBlocks(text)) {
+    for (const b of withInner(findBlocks(text))) {
       if (from === b.from && !t.endsWith('\n')) fix = { from, insert: `${t}\n`, cursor: from + t.length };
       else if ((from === b.to || from === b.openTo) && !t.startsWith('\n')) fix = { from, insert: `\n${t}`, cursor: from + 1 + t.length };
     }

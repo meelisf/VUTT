@@ -5,6 +5,7 @@
 // mitmeveerulises tabelis on üle kogu laiuse (vahetekst). <brace> … </brace>: rida, millel
 // on ainult `{` või `}`, on trükitud sulg. Marginaaliaread (`<m>…</m>`) ei ole tabeli read:
 // neid ei loeta ega muudeta, seepärast teeb iga toiming rea-, mitte plokikaupa muudatusi.
+// Sulg sulu sees: <brace> teise <brace>-i sees on välimises tulbas nagu üks rida.
 
 export interface Cell { from: number; to: number; /** eraldaja lõpp */ end: number }
 export interface TableRow { from: number; to: number; text: string; cells: Cell[] }
@@ -14,10 +15,12 @@ export interface Block {
   openTo: number;     // avava tägi lõpp
   closeFrom: number;
   to: number;         // sulgeva tägi lõpp
+  /** Ploki ENDA read; sisemiste rühmade read on `children`-is. */
   rows: TableRow[];
+  children: Block[];
 }
 export interface Change { from: number; to: number; insert: string }
-export type TableRefusal = 'mixed' | 'firstRow' | 'noNext' | 'notEmpty' | 'empty';
+export type TableRefusal = 'mixed' | 'firstRow' | 'noNext' | 'notEmpty' | 'empty' | 'tooDeep';
 export type TableResult = { ok: true; changes: Change[]; cursor: number } | { ok: false; reason: TableRefusal };
 export type TableOp =
   | 'rowBelow' | 'rowDelete' | 'colLeft' | 'colRight' | 'colDelete' | 'shiftDown' | 'shiftUp'
@@ -44,37 +47,57 @@ function cellsOf(text: string, base: number): Cell[] {
 export function findBlocks(text: string): Block[] {
   if (!text.includes('<tab>') && !text.includes('<brace>')) return [];
   const out: Block[] = [];
-  let open: Block | null = null;
+  // Avatud plokid välimisest sisemiseni. Pesastuda saab ainult <brace> <brace>-i sees.
+  let stack: Block[] = [];
+  // Sulgemata välimine plokk ei tohi enda sees olevat tervet plokki peita.
+  const abandon = () => { for (const b of stack) out.push(...b.children); stack = []; };
   let at = 0;
   for (const line of text.split('\n')) {
     const from = at;
     const to = at + line.length;
     at = to + 1;
     const tag = /^\s*<(\/?)(tab|brace)>\s*$/.exec(line);
+    const open = stack[stack.length - 1];
     if (tag && !tag[1]) {
-      open = { type: tag[2] as Block['type'], from, openTo: to, closeFrom: to, to, rows: [] };
-    } else if (tag && open && open.type === tag[2]) {
-      out.push({ ...open, closeFrom: from, to });
-      open = null;
+      const type = tag[2] as Block['type'];
+      if (open && (type === 'tab' || open.type === 'tab')) abandon();
+      stack.push({ type, from, openTo: to, closeFrom: to, to, rows: [], children: [] });
+    } else if (tag && open?.type === tag[2]) {
+      stack.pop();
+      const parent = stack[stack.length - 1];
+      (parent ? parent.children : out).push({ ...open, closeFrom: from, to });
     } else if (open && !/^\s*<m>.*<\/m>\s*$/.test(line)) {
       open.rows.push({ from, to, text: line, cells: open.type === 'tab' ? cellsOf(line, from) : [] });
     }
   }
-  return out;
+  abandon();
+  return out.sort((a, b) => a.from - b.from);
 }
+
+/** Plokid koos sisemistega, välimine enne sisemist. */
+export const withInner = (blocks: Block[]): Block[] => blocks.flatMap(b => [b, ...withInner(b.children)]);
+/** Ploki read ja sisemised rühmad lehe järjekorras. */
+export const partsOf = (b: Block): (TableRow | Block)[] => [...b.rows, ...b.children].sort((x, y) => x.from - y.from);
+export const isBlock = (p: TableRow | Block): p is Block => 'rows' in p;
+/** Kõik read koos sisemiste rühmade omadega. */
+export const rowsWithin = (b: Block): TableRow[] => partsOf(b).flatMap(p => (isBlock(p) ? rowsWithin(p) : [p]));
 
 export const colCount = (b: Block) => Math.max(1, ...b.rows.map(r => r.cells.length));
 export const isSpan = (r: TableRow, cols: number) => cols > 1 && r.cells.length === 1;
 
-export interface Place { block: Block; row: number; col: number }
+/** `depth`: 0 = välimine plokk, 1 = sulg sulu sees. */
+export interface Place { block: Block; row: number; col: number; depth: number }
 export function placeAt(text: string, pos: number): Place | null {
-  const block = findBlocks(text).find(b => pos >= b.from && pos <= b.to);
+  const hit = (list: Block[]) => list.find(b => pos >= b.from && pos <= b.to);
+  let block = hit(findBlocks(text));
   if (!block) return null;
+  let depth = 0;
+  for (let inner = hit(block.children); inner; inner = hit(inner.children)) { block = inner; depth++; }
   const row = block.rows.findIndex(r => pos >= r.from && pos <= r.to);
-  if (row < 0) return { block, row, col: -1 };
+  if (row < 0) return { block, row, col: -1, depth };
   const cells = block.rows[row].cells;
   const col = cells.findIndex(c => pos >= c.from && pos <= c.to);
-  return { block, row, col: col < 0 ? cells.length - 1 : col };
+  return { block, row, col: col < 0 ? cells.length - 1 : col, depth };
 }
 
 export function applyChanges(text: string, changes: Change[]): string {
@@ -142,9 +165,16 @@ export function tableOp(text: string, pos: number, op: TableOp): TableResult | n
           .split(LB).join('\n');
         if (t !== r.text) changes.push({ from: r.from, to: r.to, insert: t });
       }
+    } else if (p.depth > 0) {
+      // Sisemise rühma sulud muutuksid muidu välimise rühma sulgudeks.
+      for (const r of b.rows) if (isSign(r)) changes.push({ from: r.from, to: r.to + 1, insert: '' });
     }
     // Sulgev täg koos eelneva reavahetusega; ridadeta plokil on see juba ava-tägiga läinud.
-    changes.push({ from: Math.max(b.openTo + 1, b.closeFrom - 1), to: b.to, insert: '' });
+    const last = b.rows[b.rows.length - 1];
+    const signLast = b.type === 'brace' && p.depth > 0 && last && isSign(last) && last.to === b.closeFrom - 1;
+    changes.push(signLast
+      ? { from: b.closeFrom, to: Math.min(b.to + 1, text.length), insert: '' }
+      : { from: Math.max(b.openTo + 1, b.closeFrom - 1), to: b.to, insert: '' });
     return { ok: true, changes, cursor: b.from };
   }
   if (b.type !== 'tab') return null;
@@ -322,18 +352,27 @@ export function makeTable(text: string, selFrom: number, selTo: number):
   return { ok: true, changes: [{ from: s.from, to: s.to, insert: gridText(grid) }], cursor: s.from + 6, ...info };
 }
 
-/** Valitud read → looksulud. Vana kuju (`{` iga alternatiivi ees, `}` rea lõpus) teisendub. */
+const MAX_DEPTH = 1;
+/** Valitud read → looksulud. Vana kuju (`{` iga alternatiivi ees, `}` rea lõpus) teisendub.
+ *  Looksulgude sees tekib sisemine rühm; valikuta võetakse sinna kursori rida. */
 export function makeBrace(text: string, selFrom: number, selTo: number): TableResult {
-  if (findBlocks(text).some(b => b.from <= selTo && b.to >= selFrom)) return { ok: false, reason: 'mixed' };
   const s = selectedLines(text, selFrom, selTo);
   if (structural(s.text)) return { ok: false, reason: 'mixed' };
-  if (selFrom === selTo) {
+  const outer = placeAt(text, s.from);
+  if (outer) {
+    if (outer.block.type !== 'brace' || placeAt(text, s.to)?.block.from !== outer.block.from) return { ok: false, reason: 'mixed' };
+    if (outer.depth >= MAX_DEPTH) return { ok: false, reason: 'tooDeep' };
+  } else if (findBlocks(text).some(b => b.from <= s.to && b.to >= s.from)) return { ok: false, reason: 'mixed' };
+  if (selFrom === selTo && !(outer && s.text.trim())) {
     const pre = s.text ? `${s.text}\n` : '';
     return { ok: true, changes: [{ from: s.from, to: s.to, insert: `${pre}<brace>\n\n</brace>` }], cursor: s.from + pre.length + 8 };
   }
   const out: string[] = [];
   let inside = false;
-  for (const raw of s.text.split('\n').map(l => l.trim()).filter(Boolean)) {
+  const src = s.text.split('\n').map(l => l.trim()).filter(Boolean);
+  // Sulud juba omaette real = uus kuju, read jäävad nii nagu on.
+  if (src.some(l => l === '{' || l === '}')) out.push(...src);
+  else for (const raw of src) {
     const opens = raw.startsWith('{');
     const closes = raw.endsWith('}');
     const body = raw.replace(/^\{/, '').replace(/\}$/, '').trim();
@@ -348,6 +387,8 @@ export function makeBrace(text: string, selFrom: number, selTo: number): TableRe
 
 export const isSign = (r: TableRow) => /^\s*[{}]\s*$/.test(r.text);
 
+const innerBetween = (b: Block, x: TableRow, y: TableRow) => b.children.some(c => c.from > Math.min(x.from, y.from) && c.from < Math.max(x.from, y.from));
+
 /** Sulg kursori kohale OMAETTE reale, kursor järgmise rea algusse. Kui sama sulg juba järgneb,
  *  hüpatakse sellest üle, mitte ei lisata teist. */
 export function addBraceSign(text: string, pos: number, sign: '{' | '}'): TableResult | null {
@@ -356,8 +397,14 @@ export function addBraceSign(text: string, pos: number, sign: '{' | '}'): TableR
   const { rows } = p.block;
   const r = rows[p.row];
   const next = rows[p.row + 1];
-  if (pos === r.to && r.text.trim() && next?.text.trim() === sign && rows[p.row + 2]) {
-    return { ok: true, changes: [], cursor: rows[p.row + 2].from };
+  if (pos === r.to && r.text.trim() && next?.text.trim() === sign && !innerBetween(p.block, r, next)) {
+    // Sulu järel võib kohe alata sisemine rühm: siis selle esimene rida.
+    const after = rowsWithin(p.block).find(x => x.from > next.to);
+    if (after) return { ok: true, changes: [], cursor: after.from };
+  }
+  // Järgmine rida on juba olemas: sulg läheb nende vahele, tühja rida ei teki.
+  if (pos === r.to && r.text.trim() && next?.text.trim() && next.from === r.to + 1) {
+    return { ok: true, changes: [{ from: pos, to: pos, insert: `\n${sign}` }], cursor: next.from + 2 };
   }
   const insert = `${text.slice(r.from, pos).trim() ? '\n' : ''}${sign}\n`;
   return { ok: true, changes: [{ from: pos, to: pos, insert }], cursor: pos + insert.length };
@@ -371,9 +418,12 @@ export function removeBraceSign(text: string, pos: number, dir: 1 | -1): TableRe
   if (pos !== (dir < 0 ? r.from : r.to)) return null;
   const s = p.block.rows[p.row + dir];
   // Ploki serv: tägi kõrval ei kustutata midagi.
-  if (!s) return p.block.rows.length === 1 && !r.text ? tableOp(text, pos, 'unwrap') : { ok: true, changes: [], cursor: pos };
-  if (!isSign(s)) return null;
-  if (dir < 0 && !r.text.trim()) {
+  const edge = dir < 0 ? r.from - 1 === p.block.openTo : r.to + 1 === p.block.closeFrom;
+  if (!s && !edge) return null;
+  if (!s) return p.block.rows.length === 1 && !p.block.children.length && !r.text ? tableOp(text, pos, 'unwrap') : { ok: true, changes: [], cursor: pos };
+  if (!isSign(s) || innerBetween(p.block, r, s)) return null;
+  // Tühi rida kaob koos suluga, v.a kui sulu ees on sisemine rühm: selle tägireal kursorit ei ole.
+  if (dir < 0 && !r.text.trim() && !p.block.children.some(c => c.to === s.from - 1)) {
     const before = Math.max(p.block.openTo, s.from - 1);
     const onlyRow = p.block.rows.length === 2;
     return { ok: true, changes: [{ from: before, to: r.to, insert: onlyRow ? '\n' : '' }], cursor: onlyRow ? before + 1 : before };
@@ -382,16 +432,23 @@ export function removeBraceSign(text: string, pos: number, dir: 1 | -1): TableRe
   return { ok: true, changes: [{ from: s.from, to: s.to + 1, insert: '' }], cursor: dir < 0 ? pos - len : pos };
 }
 
-export interface BraceColumn { sign?: '{' | '}'; items: { text: string; to: number }[] }
+/** Rida või sisemine rühm (`cols`). */
+export interface BraceItem { text: string; to: number; cols?: BraceColumn[] }
+export interface BraceColumn { sign?: '{' | '}'; items: BraceItem[] }
 export function braceColumns(b: Block): BraceColumn[] {
   const cols: BraceColumn[] = [{ items: [] }];
-  for (const r of b.rows) {
+  for (const r of partsOf(b)) {
+    if (isBlock(r)) { cols[cols.length - 1].items.push({ text: '', to: r.to, cols: braceColumns(r) }); continue; }
     const t = r.text.trim();
     if (t === '{' || t === '}') cols.push({ sign: t, items: [] }, { items: [] });
     else cols[cols.length - 1].items.push({ text: r.text, to: r.to });
   }
   return cols.filter(c => c.sign || c.items.length);
 }
+
+/** Ridade arv lehel: kõrgeim tulp, sisemine rühm loeb oma kõrguse. */
+export const braceHeight = (cols: BraceColumn[]): number => Math.max(1,
+  ...cols.map(c => c.items.reduce((n, i) => n + (i.cols ? braceHeight(i.cols) : 1), 0)));
 
 const range = (from: number, count: number) => Array.from({ length: count }, (_, i) => from + i);
 export interface PaperLines {
@@ -418,7 +475,7 @@ export function paperLines(text: string): PaperLines | null {
     if (!b || pos < b.from) nums = range(next, 1);
     else {
       if (pos === b.from && b.type === 'brace') {
-        const n = Math.max(1, ...braceColumns(b).map(c => c.items.length));
+        const n = braceHeight(braceColumns(b));
         braces.set(b.from, range(next, n));
         next += n;
       }
