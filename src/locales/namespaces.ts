@@ -7,7 +7,7 @@
  */
 export const NAMESPACES = [
   'common', 'auth', 'dashboard', 'workspace', 'search', 'statistics',
-  'admin', 'register', 'review', 'upload', 'prosopography', 'settings',
+  'admin', 'register', 'review', 'upload', 'prosopography', 'settings', 'tasks',
 ] as const;
 
 export type Namespace = (typeof NAMESPACES)[number];
