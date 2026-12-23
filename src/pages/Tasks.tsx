@@ -7,7 +7,7 @@ import { ErrorBanner } from '../components/ErrorBanner';
 import { TasksIcon } from '../components/icons';
 import TaskForm from '../components/tasks/TaskForm';
 import TaskRow from '../components/tasks/TaskRow';
-import { filterTasks, groupTasks, type TargetFilter, type TaskTab } from '../components/tasks/taskHelpers';
+import { filterTasks, groupTasks, rememberTasksUrl, type TargetFilter, type TaskTab } from '../components/tasks/taskHelpers';
 import { useTaskActions } from '../components/tasks/useTaskActions';
 import { useUser } from '../contexts/UserContext';
 import { listTasks, type Task } from '../services/tasksService';
@@ -15,7 +15,7 @@ import { isAtLeast } from '../utils/roleUtils';
 
 const KINDS: TargetFilter[] = ['', 'person', 'work', 'page'];
 
-/** Ülesannete leht (#957, ADR 0095). Sakk on URL-is, et tagasi tulles avaneks sama vaade. */
+/** Ülesannete leht (#957, ADR 0095). Sakk, otsing ja filter on URL-is, et tagasi tulles avaneks sama vaade. */
 const Tasks: React.FC = () => {
   const { t } = useTranslation(['tasks', 'common']);
   const { user, authToken, isLoading } = useUser();
@@ -24,13 +24,23 @@ const Tasks: React.FC = () => {
   const [closed, setClosed] = useState<Task[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [adding, setAdding] = useState(false);
-  const [query, setQuery] = useState('');
-  const [kind, setKind] = useState<TargetFilter>('');
 
   const canShare = isAtLeast(user?.role, 'editor');
   const tabs: TaskTab[] = canShare ? ['mine', 'shared', 'closed'] : ['mine', 'closed'];
   const wanted = params.get('tab') as TaskTab;
   const tab = tabs.includes(wanted) ? wanted : 'mine';
+  const query = params.get('q') ?? '';
+  const kind = KINDS.find(k => k === params.get('kind')) ?? '';
+
+  const setParam = (key: 'tab' | 'q' | 'kind', value: string) => setParams(prev => {
+    const next = new URLSearchParams(prev);
+    if (value) next.set(key, value); else next.delete(key);
+    return next;
+  }, { replace: true });
+
+  // Tagasitee ülesannete akna lingilt (`TasksButton`).
+  const search = params.toString();
+  useEffect(() => rememberTasksUrl(search ? `?${search}` : ''), [search]);
 
   // Ainult viimane päring kirjutab oleku: kiire topelttoiming ei too vana seisu tagasi.
   const requestRef = useRef(0);
@@ -90,7 +100,7 @@ const Tasks: React.FC = () => {
                   type="button"
                   role="tab"
                   aria-selected={tab === x}
-                  onClick={() => setParams(x === 'mine' ? {} : { tab: x }, { replace: true })}
+                  onClick={() => setParam('tab', x === 'mine' ? '' : x)}
                   className={`-mb-px border-b-2 px-3 py-3 text-sm font-medium ${tab === x
                     ? 'border-primary-600 text-primary-700' : 'border-transparent text-gray-500 hover:text-gray-800'}`}
                 >
@@ -116,8 +126,6 @@ const Tasks: React.FC = () => {
                 if (ok) {
                   setAdding(false);
                   // Uus ülesanne peab kohe näha olema.
-                  setQuery('');
-                  setKind('');
                   setParams(data.private ? {} : { tab: 'shared' }, { replace: true });
                 }
                 return ok;
@@ -129,14 +137,14 @@ const Tasks: React.FC = () => {
             <input
               type="search"
               value={query}
-              onChange={e => setQuery(e.target.value)}
+              onChange={e => setParam('q', e.target.value)}
               aria-label={t('search')}
               placeholder={t('search')}
               className="min-w-48 flex-1 rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
             />
             <select
               value={kind}
-              onChange={e => setKind(e.target.value as TargetFilter)}
+              onChange={e => setParam('kind', e.target.value)}
               aria-label={t('filter.label')}
               className="rounded-md border border-gray-300 bg-white px-3 py-2 text-sm"
             >

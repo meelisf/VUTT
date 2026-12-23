@@ -23,6 +23,16 @@ interface Props {
 const TARGET_ICON = { person: User, work: BookOpen, page: FileText };
 const REASON_MAX = 1000;
 
+/**
+ * Värv = kelle käes (vaba ülesanne on värvita). Kollane, roheline ja punane on VUTT-is
+ * hõivatud (salvestamata/Töös, Valmis, kustutamine). Olek on alati ka sõnadega kirjas.
+ */
+const HOLDER_STYLE = {
+  private: { bar: 'bg-violet-500', badge: 'bg-violet-50 text-violet-800' },
+  mine: { bar: 'bg-primary-600', badge: 'bg-primary-50 text-primary-800' },
+  other: { bar: 'bg-gray-300', badge: 'bg-gray-100 text-gray-700' },
+};
+
 const Target: React.FC<{ target: TaskTarget; context?: TaskContext }> = ({ target, context }) => {
   const { t } = useTranslation('tasks');
   const Icon = TARGET_ICON[target.kind];
@@ -84,12 +94,14 @@ const TaskRow: React.FC<Props> = ({ task, username, onAction, context }) => {
     new Date(seconds * 1000).toLocaleDateString(i18n.language === 'en' ? 'en-GB' : 'et-EE');
   const open = task.status === 'open';
   const mine = task.assignee?.username === username;
+  const holder = !open ? null : task.private ? 'private' : mine ? 'mine' : task.assignee ? 'other' : null;
   const link = 'rounded px-2 py-1 text-sm text-primary-700 hover:bg-primary-50 disabled:opacity-50';
   const item = context ? 'rounded px-2 py-1 text-sm hover:bg-gray-100' : 'block w-full px-3 py-2 text-left text-sm hover:bg-gray-100';
   const reason = task.reason === 'merged' ? t('reasonMerged') : task.reason;
 
   return (
-    <li className={`flex items-start gap-x-3 border-t border-gray-100 py-3 ${context ? 'flex-wrap' : ''} ${busy ? 'opacity-60' : ''}`}>
+    <li className={`relative flex items-start gap-x-3 border-t border-gray-100 py-3 pl-3 ${context ? 'flex-wrap' : ''} ${busy ? 'opacity-60' : ''}`}>
+      {holder && <span aria-hidden="true" className={`absolute inset-y-2.5 left-0 w-1 rounded-full ${HOLDER_STYLE[holder].bar}`} />}
       <input
         type="checkbox"
         checked={!open}
@@ -134,23 +146,28 @@ const TaskRow: React.FC<Props> = ({ task, username, onAction, context }) => {
           </p>
         )}
         <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500">
+          {holder && (
+            <span className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 font-medium ${HOLDER_STYLE[holder].badge}`}>
+              {holder === 'private' && <Lock size={12} />}
+              {holder === 'private' ? t('onlyMe') : holder === 'mine' ? t('yours') : t('takenBy', { name: task.assignee?.name })}
+            </span>
+          )}
           {task.targets.map((target, i) => <Target key={i} target={target} context={context} />)}
           {open || !task.closed_at
             ? <span>{t('addedBy', { name: task.created_by.name, date: date(task.created_at) })}</span>
             : <span>{task.closed_by
               ? t('closedBy', { name: task.closed_by.name, date: date(task.closed_at) })
               : t('closedAuto', { date: date(task.closed_at) })}</span>}
-          {task.private && <span className="inline-flex items-center gap-1"><Lock size={12} />{t('onlyMe')}</span>}
-          {open && task.assignee && !mine && <span>{t('takenBy', { name: task.assignee.name })}</span>}
-          {open && mine && !context && <span className="sm:hidden">{t('yours')}</span>}
+          {!open && task.private && <span className="inline-flex items-center gap-1"><Lock size={12} />{t('onlyMe')}</span>}
         </div>
       </div>
       {!draft && (
-        <div className={context ? 'ml-5 flex w-full flex-wrap items-center gap-1 pt-1' : 'flex shrink-0 items-center gap-1'}>
+        <div className={!context ? 'flex shrink-0 items-center gap-1'
+          // Aknas on „Võtan endale" oma real; ainult menüünupp mahub teksti kõrvale.
+          : task.can.claim ? 'ml-5 flex w-full flex-wrap items-center gap-1 pt-1' : 'contents'}>
           {task.can.claim && (
             <button type="button" disabled={busy} onClick={() => run({ type: 'claim' })} className={link}>{t('claim')}</button>
           )}
-          {open && mine && <span className={`text-sm text-gray-500 ${context ? 'px-2' : 'hidden px-1 sm:inline'}`}>{t('yours')}</span>}
           {(open || task.can.delete) && (
             <div className={context ? 'contents' : 'relative'} ref={menuRef}>
               <button
@@ -165,7 +182,7 @@ const TaskRow: React.FC<Props> = ({ task, username, onAction, context }) => {
               </button>
               {menuOpen && (
                 // Aknas on menüü reas, sest akna keritav ala lõikaks hüpiku ära.
-                <div className={context ? 'flex w-full flex-wrap gap-1 text-gray-700'
+                <div className={context ? `flex w-full flex-wrap gap-1 text-gray-700 ${task.can.claim ? '' : 'pl-5'}`
                   : 'absolute right-0 top-full z-[110] mt-1 min-w-40 rounded-lg border border-gray-200 bg-white py-1 text-gray-700 shadow-lg'}>
                   {task.can.release && <button type="button" onClick={() => run({ type: 'release' })} className={item}>{t('release')}</button>}
                   {open && task.can.edit && <button type="button" onClick={() => { setMenuOpen(false); setDraft({ mode: 'edit', text: task.text }); }} className={item}>{t('edit')}</button>}
