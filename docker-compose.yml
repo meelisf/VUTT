@@ -148,6 +148,15 @@ services:
     environment:
       - MEILI_MASTER_KEY=${MEILI_MASTER_KEY:-vutt_master_key}
       - MEILI_NO_ANALYTICS=true
+    # Indeksifailid loetakse käivitusel taustal hosti vahemällu (ADR 0005): masina
+    # taaskäivituse järel võttis esimene sisuline indekseerimine muidu ~90 s.
+    # Alamkest `( … & )` annab lugeja tini'le, muidu jääks `exec`-i järel zombi.
+    command:
+      - /bin/sh
+      - -c
+      - |
+        ( { cat /meili_data/data.ms/indexes/*/data.mdb >/dev/null 2>&1; echo "VUTT: indeksifailide ettelugemine lõpetatud"; } & )
+        exec /bin/meilisearch
     volumes:
       - meili_data:/meili_data
     # Avame localhostile host Nginxi jaoks
