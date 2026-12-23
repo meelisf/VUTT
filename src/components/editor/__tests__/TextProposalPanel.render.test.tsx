@@ -15,7 +15,7 @@ const pack = {
 const noop = () => {};
 const props = {
   review: null, pack, pendingNotLoaded: false, loaded: false, job: null, error: null,
-  onLoad: noop, onReject: noop, onRejectPack: noop, onAcceptPack: noop, onSaveAndNext: noop,
+  onLoad: noop, onReject: noop, onRejectPack: noop, onAcceptPack: noop, onSaveAndNext: noop, hasNextUnreviewed: false,
   onPrev: null, onNext: null, onOpenStale: null,
 };
 
@@ -45,5 +45,13 @@ describe('TextProposalPanel', () => {
     render(<TextProposalPanel {...props} pack={mixed} packPagesGone={false} />);
     expect(screen.getByText('proposal.acceptPack')).toBeTruthy();
     expect(screen.queryByText('proposal.staleOnly')).toBeNull();
+  });
+  it('nupp lubab „järgmist" ainult siis, kui vaatamata lehti on', () => {
+    const review = { proposal_id: 'p', stem: 's', page_no: 1, state: 'pending' as const, page: null, proposed_now: null,
+      base_text: '', proposed_text: '', note: '', pack_note: '', work_id: 'w' };
+    const { rerender } = render(<TextProposalPanel {...props} packPagesGone={false} review={review} loaded />);
+    expect(screen.getByText('proposal.save')).toBeTruthy();
+    rerender(<TextProposalPanel {...props} packPagesGone={false} review={review} loaded hasNextUnreviewed />);
+    expect(screen.getByText('proposal.saveAndNext')).toBeTruthy();
   });
 });

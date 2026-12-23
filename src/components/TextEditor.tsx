@@ -353,6 +353,7 @@ const TextEditor: React.FC<TextEditorProps> = ({ page, work, onSave, onUnsavedCh
             onRejectPack={() => { void proposal.rejectPack(); }}
             onAcceptPack={proposal.acceptPack}
             onSaveAndNext={() => { void proposal.saveAndNext(); }}
+            hasNextUnreviewed={proposal.hasNextUnreviewed}
             onPrev={proposal.prev}
             onNext={proposal.next}
             onOpenStale={proposal.openStale}

@@ -54,6 +54,19 @@ const REVIEW_STATES = new Set(['pending', 'stale']);
 
 export const pageStem = (page: Page) => pageFileFromImageUrl(page.image_url || '').replace(/\.[^/.]+$/, '');
 
+/** Järgmine ülevaatust vajav leht: enne sama pakk (edasi, siis ringiga algusest), siis teised pakid. */
+export function findNextUnreviewed(
+  pack: TextProposalPack | null, packs: TextProposalPack[], stem: string, pageNo: number,
+): { proposalId: string; pageNo: number } | null {
+  const ordered = pack ? [pack, ...packs.filter(p => p.proposal_id !== pack.proposal_id)] : packs;
+  for (const p of ordered) {
+    const open = p.pages.filter(pg => REVIEW_STATES.has(pg.state) && pg.stem !== stem);
+    const hit = open.find(pg => pg.page_no > pageNo) ?? open[0];
+    if (hit) return { proposalId: p.proposal_id, pageNo: hit.page_no };
+  }
+  return null;
+}
+
 export function useTextProposal({
   page, viewRef, enabled, token, hasUnsavedChanges,
   setSavedState, setComments, setTextAnnotations, setPageTags, setIsDirty,
@@ -63,6 +76,8 @@ export function useTextProposal({
   const [job, setJob] = useState<ProposalJob | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pack, setPack] = useState<TextProposalPack | null>(null);
+  /** Teose kõik ootel pakid — „Salvesta ja järgmine" läheb paki lõppedes järgmisse. */
+  const [packs, setPacks] = useState<TextProposalPack[]>([]);
   const [review, setReview] = useState<ProposalPageReview | null>(null);
   const [pendingNotLoaded, setPendingNotLoaded] = useState(false);
   const [loaded, setLoaded] = useState(false);
@@ -80,7 +95,18 @@ export function useTextProposal({
   // Eelistus elab ref'is koos teosega: lehepööre kaotab `?proposal=` URL-ist, aga
   // hook ei remount'u (ADR 0010) — eelistus püsib sama teose sees, teine teos lähtestab.
   const preferredRef = useRef<{ workId: string; id: string } | null>(null);
-  if (preferredProposalId) preferredRef.current = { workId, id: preferredProposalId };
+  const seenProposalIdRef = useRef<string | null>(null);
+  if (seenProposalIdRef.current !== preferredProposalId) {
+    seenProposalIdRef.current = preferredProposalId;
+    if (preferredProposalId) preferredRef.current = { workId, id: preferredProposalId };
+  }
+  // „Salvesta ja järgmine" teise pakki: eelistus liigub kaasa alles siis, kui sihtleht on
+  // avatud — muidu jääks eelmine pakk eelistatuks ja uue paki lehte ei laaditaks.
+  const targetRef = useRef<{ workId: string; pageNo: number; id: string } | null>(null);
+  if (targetRef.current?.workId === workId && targetRef.current.pageNo === page.page_number) {
+    if (preferredRef.current?.workId === workId) preferredRef.current = { workId, id: targetRef.current.id };
+    targetRef.current = null;
+  }
   const preferredId = preferredRef.current?.workId === workId ? preferredRef.current.id : null;
   const choosePack = useCallback((packs: TextProposalPack[]) =>
     packs.find(p => p.proposal_id === preferredId) ?? packs[0] ?? null, [preferredId]);
@@ -115,6 +141,7 @@ export function useTextProposal({
     if (!enabled || !t || !workId) return;
     const packs = await listPacks(t, workId).catch(() => [] as TextProposalPack[]);
     if (pageIdRef.current !== forPage) return;
+    setPacks(packs);
     const hasStem = (p: TextProposalPack) => p.pages.some(pg => pg.stem === stem && REVIEW_STATES.has(pg.state));
     const preferred = packs.find(p => p.proposal_id === preferredId) ?? null;
     let own: TextProposalPack | null;
@@ -143,8 +170,21 @@ export function useTextProposal({
     }
   }, [enabled, page.id, workId, stem, apply, preferredId]);
 
+  /** Pakkide loend pärast otsust. Lehe vahetuse järel hiline vastus ei tohi uue lehe
+   * pakki asendada: paki nupud ja redaktori sisu peavad kuuluma SAMALE pakile. */
+  const refreshPacks = useCallback(async () => {
+    const t = tokenRef.current;
+    const forPage = page.id;
+    if (!t || !workId) return;
+    const fresh = await listPacks(t, workId).catch(() => [] as TextProposalPack[]);
+    if (pageIdRef.current !== forPage) return;
+    setPacks(fresh);
+    setPack(choosePack(fresh));
+  }, [page.id, workId, choosePack]);
+
   useEffect(() => {
     setPack(null);
+    setPacks([]);
     setReview(null);
     setError(null);
     setLoaded(false);
@@ -194,18 +234,16 @@ export function useTextProposal({
     setReview(null);
     setLoaded(false);
     setPendingNotLoaded(false);
-    const t2 = tokenRef.current;
-    if (t2 && workId) setPack(choosePack(await listPacks(t2, workId).catch(() => [])));
-  }, [review, loaded, viewRef, setIsDirty, clearDiff, workId, choosePack]);
+    await refreshPacks();
+  }, [review, loaded, viewRef, setIsDirty, clearDiff, refreshPacks]);
 
   /** Pärast edukat salvestust viitega: ettepanek on otsustatud, diff välja. */
   const afterSave = useCallback(async () => {
     clearDiff();
     setReview(null);
     setLoaded(false);
-    const t = tokenRef.current;
-    if (t && workId) setPack(choosePack(await listPacks(t, workId).catch(() => [])));
-  }, [clearDiff, workId, choosePack]);
+    await refreshPacks();
+  }, [clearDiff, refreshPacks]);
 
   // Ülevaatust vajavad lehed teose järjekorras; praegune leht välja jäetud.
   const others = (pack?.pages ?? []).filter(pg => REVIEW_STATES.has(pg.state) && pg.stem !== stem);
@@ -217,11 +255,13 @@ export function useTextProposal({
   const stalePage = others.find(pg => pg.state === 'stale');
   const openStale = stalePage ? () => navigateToPage(stalePage.page_no) : null;
 
-  const saveAndNext = useCallback(async () => {
-    const target = nextPage?.page_no;
+  const nextUnreviewed = findNextUnreviewed(pack, packs, stem, page.page_number);
+  const saveAndNext = async () => {
     const ok = await saveWithDraftsRef.current?.();
-    if (ok && target) navigateAfterSave(target);
-  }, [nextPage?.page_no, saveWithDraftsRef, navigateAfterSave]);
+    if (!ok || !nextUnreviewed) return;
+    targetRef.current = { workId, pageNo: nextUnreviewed.pageNo, id: nextUnreviewed.proposalId };
+    navigateAfterSave(nextUnreviewed.pageNo);
+  };
 
   /** Paki töö lõpus: aktiivne leht kettalt (salvestatud seis), pakk uuesti. */
   const refreshAfterJob = useCallback(async (proposalId: string) => {
@@ -308,6 +348,6 @@ export function useTextProposal({
 
   return {
     pack, review, pendingNotLoaded, packPagesGone, loaded, activeRef, job, error,
-    loadIntoEditor, reject, rejectPack, acceptPack, saveAndNext, next, prev, openStale, afterSave, reload: load,
+    loadIntoEditor, reject, rejectPack, acceptPack, saveAndNext, hasNextUnreviewed: nextUnreviewed !== null, next, prev, openStale, afterSave, reload: load,
   };
 }

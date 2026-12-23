@@ -202,6 +202,60 @@ describe('useTextProposal — pakk ja liikumine', () => {
   });
 });
 
+describe('useTextProposal — järgmine ülevaatamata leht', () => {
+  const pages = (...xs: [number, string][]) => xs.map(([n, state]) => ({ stem: `t-00${n}`, page_no: n, state }));
+
+  it('viimaselt lehelt läheb ringiga esimese vaatamata leheni', async () => {
+    svc.listPacks.mockResolvedValue([{ ...PACK, pages: pages([1, 'accepted'], [2, 'pending'], [3, 'pending']) }]);
+    svc.getReviewPage.mockResolvedValue(REVIEW({ stem: 't-003', page_no: 3 }));
+    const { result } = renderHook(() => useHarness(mkPage('c', 3)));
+    await waitFor(() => expect(result.current.tp.hasNextUnreviewed).toBe(true));
+    await act(async () => { await result.current.tp.saveAndNext(); });
+    expect(nav.navigateAfterSave).toHaveBeenCalledWith(2);
+  });
+
+  it('kõik vaadatud: salvestab, aga ei liigu', async () => {
+    svc.listPacks.mockResolvedValue([{ ...PACK, pages: pages([1, 'pending'], [3, 'accepted']) }]);
+    const { result } = renderHook(() => useHarness(mkPage('a', 1)));
+    await waitFor(() => expect(result.current.tp.loaded).toBe(true));
+    expect(result.current.tp.hasNextUnreviewed).toBe(false);
+    await act(async () => { await result.current.tp.saveAndNext(); });
+    expect(nav.navigateAfterSave).not.toHaveBeenCalled();
+  });
+
+  it('eelistatud paki lõpus läheb teise pakki ja laeb SELLE ettepaneku', async () => {
+    const own = { ...PACK, pages: pages([3, 'pending']) };
+    const other = { ...PACK, proposal_id: 'p2', pages: pages([2, 'pending']) };
+    svc.listPacks.mockResolvedValue([own, other]);
+    svc.getReviewPage.mockResolvedValue(REVIEW({ stem: 't-003', page_no: 3 }));
+    const { result, rerender } = renderHook(({ p, pref }) => useHarness(p, true, pref),
+      { initialProps: { p: mkPage('c', 3), pref: 'p1' as string | null } });
+    await waitFor(() => expect(result.current.tp.loaded).toBe(true));
+    await act(async () => { await result.current.tp.saveAndNext(); });
+    expect(nav.navigateAfterSave).toHaveBeenCalledWith(2);
+    svc.getReviewPage.mockResolvedValue(REVIEW({ proposal_id: 'p2', stem: 't-002', page_no: 2 }));
+    rerender({ p: mkPage('b', 2), pref: null });
+    await waitFor(() => expect(svc.getReviewPage).toHaveBeenCalledWith('t', 'w1', 'p2', 't-002'));
+    await waitFor(() => expect(result.current.tp.pack?.proposal_id).toBe('p2'));
+  });
+
+  it('salvestuse hiline pakiloend ei asenda uue lehe pakki', async () => {
+    const own = { ...PACK, pages: pages([1, 'pending']) };
+    const other = { ...PACK, proposal_id: 'p2', pages: pages([2, 'pending']) };
+    svc.listPacks.mockResolvedValue([own, other]);
+    const { result, rerender } = renderHook(({ p }) => useHarness(p), { initialProps: { p: mkPage('a', 1) } });
+    await waitFor(() => expect(result.current.tp.loaded).toBe(true));
+    let lase: (v: unknown) => void = () => {};
+    svc.listPacks.mockReturnValueOnce(new Promise(r => { lase = r; }));
+    act(() => { void result.current.tp.afterSave(); });
+    svc.getReviewPage.mockResolvedValue(REVIEW({ proposal_id: 'p2', stem: 't-002', page_no: 2 }));
+    rerender({ p: mkPage('b', 2) });
+    await waitFor(() => expect(result.current.tp.pack?.proposal_id).toBe('p2'));
+    await act(async () => { lase([own, other]); });
+    expect(result.current.tp.pack?.proposal_id).toBe('p2');
+  });
+});
+
 describe('useTextProposal — lõppülevaatuse parandused', () => {
   it('„Lae ettepanek" pärast salvestust kasutab värsket hetktõmmist', async () => {
     let lase: (v: unknown) => void = () => {};
