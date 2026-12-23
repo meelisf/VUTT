@@ -288,7 +288,7 @@ def _dump(items: list, persons: list) -> str:
 
 
 def _with_resolved(part: dict, refs: dict, persons: list) -> dict:
-    """Osa isikud: lahendatud viited saavad isiku ID (VUTT-i register)."""
+    """Osa isikud: lahendatud viited saavad isiku ID (VUTT-i register), ID-ga isik nime."""
     by_ref = {p["ref"]: p for p in persons}
     creators = [dict(c) for c in part.get("creators") or []]
     for ci, ref in (refs or {}).items():
@@ -297,7 +297,8 @@ def _with_resolved(part: dict, refs: dict, persons: list) -> dict:
         if person and person.get("person_id") and i < len(creators):
             creators[i]["id"] = person["person_id"]
             creators[i]["source"] = "local"
-    return {**part, "creators": creators}
+    # Nimi kaardilt juba ootel ettepanekus: toimetaja kinnitab nime, mitte ID-d.
+    return wp.fill_creator_names([{**part, "creators": creators}])[0]
 
 
 def submit(code: str, work_id: str, work_dir: str, version: str, parts: list,

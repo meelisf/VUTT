@@ -58,6 +58,27 @@ def _creators(value) -> list:
     return out
 
 
+def fill_creator_names(parts: list) -> list:
+    """ID-ga isik ilma nimeta saab nime isikukaardilt (muteerib `parts`-i).
+
+    Kuvad ja `authors_text` loevad `name`-i; agent annab sageli ainult ID ja muidu oleks
+    nime asemel näha `vutt:P…`. Olemasolevat nime ei muudeta (seda uuendab `relabel_person`);
+    puuduva kaardi korral jääb isik nimeta."""
+    from .prosopography import person_crud
+    names: dict = {}
+    for p in parts:
+        for c in p.get("creators") or []:
+            pid = c.get("id")
+            if c.get("name") or not isinstance(pid, str) or not pid.startswith("vutt:"):
+                continue
+            if pid not in names:
+                name = (person_crud.get_person(pid) or {}).get("name")
+                names[pid] = (name.get("label") or "").strip() if isinstance(name, dict) else ""
+            if names[pid]:
+                c["name"] = names[pid]
+    return parts
+
+
 def _normalize(p: dict, page_stems: set[str]) -> dict:
     if not isinstance(p, dict):
         raise PartError("Osa peab olema objekt")
@@ -188,7 +209,7 @@ def _write(work_dir: str, username: str, message: str, mutate, background_tasks=
             # muutust — muidu blokeeriks üks vigane osa kõik selle teose osade muudatused.
             current, _ = remap_parts(list(meta.get("parts") or []), stems, None)
             parts, result = mutate(current, stems)
-            parts = validate_parts(parts, set(stems))
+            parts = fill_creator_names(validate_parts(parts, set(stems)))
             for p in parts:
                 p["pages"] = _ordered(p["pages"], stems)
             box["result"] = result
