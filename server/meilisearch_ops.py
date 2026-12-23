@@ -543,7 +543,7 @@ def sync_work_to_meilisearch_async(dir_name):
     _meilisearch_executor.submit(_sync_work_task, dir_name)
 
 
-def sync_work_to_meilisearch_and_wait(dir_name, timeout=90):
+def sync_work_to_meilisearch_and_wait(dir_name, timeout=150):
     """Sünk sama koondamise kaudu (ADR 0013), aga kutsuja ootab selle lõppu.
 
     Mõeldud teadlikele admin-toimingutele (re-OCR rakendamine), mille järel
@@ -554,6 +554,7 @@ def sync_work_to_meilisearch_and_wait(dir_name, timeout=90):
 
     Tagastab True ainult siis, kui sünk lõppes enne `timeout`-i JA õnnestus.
     False korral jätkab sünk taustal — kutsuja ütleb kasutajale, et indeks uueneb.
+    Vaikimisi 150 s: külma vahemäluga sünk võtab ~90 s (ADR 0005); nginx lubab 600 s.
     """
     sync_work_to_meilisearch_async(dir_name)
     with _meili_sync_done:
