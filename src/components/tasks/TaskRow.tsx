@@ -7,7 +7,7 @@ import { targetInContext, targetPath, type TaskContext } from './taskHelpers';
 import { TASK_TEXT_MAX } from './TaskForm';
 
 export type TaskAction =
-  | { type: 'claim' | 'release' | 'reopen' | 'publish' | 'delete' | 'done' }
+  | { type: 'claim' | 'release' | 'reopen' | 'publish' | 'delete' | 'done'; quiet?: boolean }
   | { type: 'keep'; reason: string }
   | { type: 'edit'; text: string };
 
@@ -23,7 +23,7 @@ interface Props {
 const TARGET_ICON = { person: User, work: BookOpen, page: FileText };
 const REASON_MAX = 1000;
 
-const Target: React.FC<{ target: TaskTarget; context?: TaskContext }> = ({ target, context }) => {
+const Target: React.FC<{ target: TaskTarget; context?: TaskContext; taskId?: string }> = ({ target, context, taskId }) => {
   const { t } = useTranslation('tasks');
   const Icon = TARGET_ICON[target.kind];
   const show = targetInContext(target, context);
@@ -39,7 +39,7 @@ const Target: React.FC<{ target: TaskTarget; context?: TaskContext }> = ({ targe
       <Icon size={13} className="shrink-0" />
       {path
         ? (
-          <Link to={path} title={target.label} className="flex min-w-0 text-primary-700 hover:underline">
+          <Link to={taskId ? `${path}?task=${taskId}` : path} title={target.label} className="flex min-w-0 text-primary-700 hover:underline">
             {show === 'full' && <span className="truncate">{target.label}</span>}
             {page && <span className="shrink-0 whitespace-pre">{show === 'full' && ', '}{page}</span>}
           </Link>
@@ -134,7 +134,9 @@ const TaskRow: React.FC<Props> = ({ task, username, onAction, context }) => {
           </p>
         )}
         <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500">
-          {task.targets.map((target, i) => <Target key={i} target={target} context={context} />)}
+          {task.targets.map((target, i) => <Target key={i} target={target} context={context}
+            // Nimekirjast minnes näitab leht ülesannet ribana; aknas on ülesanne niigi ees.
+            taskId={open && !context ? task.id : undefined} />)}
           {open || !task.closed_at
             ? <span>{t('addedBy', { name: task.created_by.name, date: date(task.created_at) })}</span>
             : <span>{task.closed_by

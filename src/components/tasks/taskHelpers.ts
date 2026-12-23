@@ -7,6 +7,11 @@ export type TargetFilter = '' | 'person' | 'work' | 'page';
 
 export interface TaskGroup { key: 'claimed' | 'private' | 'free' | 'taken' | 'closed'; tasks: Task[] }
 
+// Nagu töölaua `vutt_return_url`: nimekirja viimane seis (sakk, otsing, filter).
+const RETURN_KEY = 'vutt_tasks_return';
+export const rememberTasksUrl = (search: string) => sessionStorage.setItem(RETURN_KEY, search);
+export const tasksReturnUrl = () => `/tasks${sessionStorage.getItem(RETURN_KEY) ?? ''}`;
+
 /** Mille aknas ülesannet näidatakse; `stem` = praegu avatud leht. */
 export type TaskContext = { person_id: string } | { work_id: string; stem?: string };
 

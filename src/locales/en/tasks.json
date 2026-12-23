@@ -80,5 +80,13 @@
     "thisPage": "this page (p. {{page}})",
     "wholeWork": "the whole work",
     "close": "Close"
+  },
+  "strip": {
+    "label": "The task you are working on",
+    "markDone": "Mark as done",
+    "done": "Done:",
+    "undo": "Undo",
+    "back": "Back to tasks",
+    "close": "Hide this bar"
   }
 }
