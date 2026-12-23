@@ -34,6 +34,7 @@ from .routers.user_settings import router as user_settings_router
 from .routers.public_registries import router as public_registries_router
 from .routers.public import router as public_router
 from .routers.editing import router as editing_router
+from .routers.tasks import router as tasks_router
 from .routers.work_sets import router as work_sets_router
 from .routers.mcp_read import router as mcp_read_router
 from .routers.work_parts import router as work_parts_router
@@ -130,6 +131,9 @@ async def lifespan(app: FastAPI):
     # Kogu nähtavuse jõustamine, mis jäi enne restarti lõpetamata või ebaõnnestus (#918).
     from .visibility_sync import resume_unfinished as resume_visibility_sync
     threading.Thread(target=resume_visibility_sync, daemon=True, name="visibility-sync-resume").start()
+    # Ülesannete viited, mille sünk enne restarti ebaõnnestus (ADR 0095).
+    from .tasks import catch_up as tasks_catch_up
+    threading.Thread(target=tasks_catch_up, daemon=True, name="tasks-catch-up").start()
     start_historical_regions_warm_loop()
     # Liikluse häire superadminile (#786); mõõtmine ise on vahevaras.
     from .traffic_monitor import start_background as start_traffic_monitor
@@ -211,6 +215,7 @@ app.include_router(public_router)
 app.include_router(editing_router)
 app.include_router(collections_router)
 app.include_router(work_sets_router)
+app.include_router(tasks_router)
 app.include_router(mcp_read_router)
 app.include_router(work_parts_router)
 app.include_router(work_relations_router)

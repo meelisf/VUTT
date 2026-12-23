@@ -22,6 +22,7 @@ from .keyed_locks import KeyedLocks
 from .meili_doc import enumerate_page_images, page_order_key, page_order_keys, page_sequence
 from .utils import atomic_write_text, find_directory_by_id, generate_nanoid
 from .meilisearch_ops import sync_work_to_meilisearch
+from .page_split import split_text_at_pb, with_split_origin
 from .prosopography.relations import refresh_work_mentions
 from .trash_reason import SPLIT_COMMIT_PREFIX, DELETE_COMMIT_PREFIX
 
@@ -267,16 +268,6 @@ def rebalance_sequences(dir_path: str, username: str = "Automaatne"):
         f"Tasakaalusta lehtede järjestus: {os.path.basename(dir_path)} [{username}]")
 
 
-def split_text_at_pb(text: str) -> tuple:
-    """Lõikab teksti esimese <pb/> tägi juures.
-    Kui <pb/> puudub, tagastab mõlemale sama teksti.
-    """
-    if '<pb/>' in text:
-        idx = text.index('<pb/>')
-        return text[:idx].strip(), text[idx + 5:].strip()
-    return text, text
-
-
 def _right_half_sequence(path: str, images: list, page_num: int, orig_seq: int) -> int:
     """Parema poole jadanumber: +50, aga ALATI enne järgmist lehte.
 
@@ -365,7 +356,7 @@ def _split_page_locked(path: str, work_id: str, page_num: int, split_x: float,
     os.chmod(left_img_path, 0o644)
     os.chmod(right_img_path, 0o644)
 
-    # Koosta .json andmed mõlemale
+    orig_meta = with_split_origin(orig_meta, orig_base)  # .json andmed mõlemale
     left_meta = {**orig_meta, 'sequence': orig_seq}
     right_meta = {**orig_meta, 'sequence': _right_half_sequence(path, images, page_num, orig_seq)}
 

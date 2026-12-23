@@ -207,6 +207,13 @@ def refresh_work_mentions(work_dir: str, work_id: Optional[str] = None,
     except Exception:
         logger.exception(f"Mainimiste indeksi uuendus ebaõnnestus ({work_id or work_dir})")
     try:
+        # Ülesannete leheviited (ADR 0095 p 7): olekupõhine, `renamed`-it ei kasuta.
+        from .. import tasks
+        if work_id:
+            tasks.sync_pages(work_dir, work_id)
+    except Exception:
+        logger.exception(f"Ülesannete leheviidete sünk ebaõnnestus ({work_id or work_dir})")
+    try:
         # Olekupõhine ja idempotentne: ebaõnnestunud käivituse töö teeb ära järgmine.
         # Võtab ainult metadata_lock-i — kutsuja võib hoida work_lock-i.
         from .. import exemplar_images

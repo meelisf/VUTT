@@ -891,6 +891,12 @@ def delete_user(username, admin_user):
     from .password_reset import revoke_user_reset_tokens
     revoke_user_reset_tokens(username, "user_deleted")
     _revoke_agent_handoffs(username)
+    try:
+        # Isiklikud ülesanded kustuvad, võetud ühised vabanevad (ADR 0095 p 11).
+        from . import tasks
+        tasks.forget_users([username])
+    except Exception as e:
+        print(f"Ülesannete koristus ebaõnnestus ({username}), kordub käivitusel: {e}")
 
     print(f"Admin '{admin_user['username']}' kustutas kasutaja '{username}' ({deleted_name}). Eemaldatud {removed} sessiooni.")
     return True, "Kasutaja kustutatud"

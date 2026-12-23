@@ -53,7 +53,7 @@ router = APIRouter()
 # Võtmed, mille SERVER kirjutab ja mida klient ei saada tagasi. Ilma nendeta
 # pühiks iga redaktori salvestus need vaikselt ära — miski ei kuku, andmed
 # lihtsalt kaovad. Uus serveripoolne lehe-väli LISATAKSE SIIA.
-SERVERIPOOLSED_LEHE_VALJAD = ("sequence", "source", "content_generation")
+SERVERIPOOLSED_LEHE_VALJAD = ("sequence", "source", "content_generation", "split_from")
 
 
 def merge_serveripoolsed_valjad(olemasolev: dict, kliendilt: dict) -> dict:

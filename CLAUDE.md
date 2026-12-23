@@ -108,7 +108,7 @@ Kaks eraldi kausta serveril, mõlemad Dockerisse mountitud. Teed tulevad `server
 | Kaust (host) | Docker | Sisu | Git |
 |---|---|---|---|
 | `~/VUTT/data/` | `/data` | Teosed + leheküljed; `data/config/` konfiguratsioon | jah (`data/` oma sisemine git) |
-| `~/VUTT/state/` | `/app/state` | Runtime: `users.json`, `sessions.json` (püsisessioonid, ADR 0081), tokenid, `reocr_log.json`, `ocr_run_reaps.json`, `client_errors.json`, `visibility_sync.json` (kogu nähtavuse jõustumine, ADR 0093), `usage_stats.json` (kasutusstatistika, kirjutab HOSTI cron, ADR 0087), `user_settings/`, `notifications/`, MCP agendikood (`agent_handoff.sqlite3`) ja ettepanekud (`prosopo_enrichment_proposals.sqlite3`, `work_part_proposals.sqlite3`, `page_text_proposals.sqlite3`, `exemplar_proposals.sqlite3`) | ei |
+| `~/VUTT/state/` | `/app/state` | Runtime: `users.json`, `sessions.json` (püsisessioonid, ADR 0081), tokenid, `reocr_log.json`, `ocr_run_reaps.json`, `client_errors.json`, `visibility_sync.json` (kogu nähtavuse jõustumine, ADR 0093), `usage_stats.json` (kasutusstatistika, kirjutab HOSTI cron, ADR 0087), `user_settings/`, `notifications/`, MCP agendikood (`agent_handoff.sqlite3`) ja ettepanekud (`prosopo_enrichment_proposals.sqlite3`, `work_part_proposals.sqlite3`, `page_text_proposals.sqlite3`, `exemplar_proposals.sqlite3`), ülesanded (`tasks.sqlite3`, ADR 0095) | ei |
 
 `data/config/` sisu: `collections.json`, `vocabularies.json`, `places.json`, `origin_groups.json`,
 `labels.json` (Q-kood → label), `person_aliases.json`, `archives.json`, **`occupations.json`**, **`institutions.json`**
@@ -206,6 +206,7 @@ Uus invariant: täistekst alamkausta `CLAUDE.md`-sse, siia üks rida.
 - **Teose osad (ADR 0057)** — `parts[]` muutub AINULT `/works/{id}/parts` kaudu; lehenumbreid või faile muutev tee kutsub `refresh_work_mentions`-it (ka ADR 0055).
 - **Teoste seos (ADR 0075)** — `relations` AINULT `PUT /works/{id}/relations` kaudu, alati vastastikku ühe commit'iga.
 - **Vesimärgi vaatlused (ADR 0091)** — `observations.json` AINULT `exemplar_observations.py` kaudu; import olemasolevat ei muuda ega loo eksemplare.
+- **Ülesanded (ADR 0095)** — nähtavus AINULT `tasks.is_visible`; kustutatud teose viidet ei eemaldata; lehte poolitav tee kirjutab `split_from`-i.
 - **Kirjaindeks (ADR 0065)** — iga tee, mis kirjutab või kustutab indeksit `teosed`, võtab `kirjad`-i kaasa; ligipääsureegel on mõlemal sama.
 - **MCP ettepanekud (ADR 0058, 0094)** — agent kirjutab AINULT ootel ettepaneku; kood kontrollitakse ENNE sisu; kinnitus käib olemasolevate kirjutusteede kaudu; `require_agent_access`.
 - **Fraktuur `<f>` (ADR 0077)** — fraktuur on ALATI `<f>`-is; `<cs>` ei tohi tagasi tulla, kõik teed läbivad `cs_to_f`-i.

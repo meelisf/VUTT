@@ -353,6 +353,12 @@ def merge_person(source_id: str, target_id: str, username: str) -> dict:
     # Kirjade saatjad/saajad jt osade loojad — ilma selleta jäid nad viitama
     # hauakivile (#615). Osa kirjutus uuendab ka oma person_to_works kirjed.
     _rebind_work_parts(source_id, target_id, username)
+    try:
+        # Ülesannete viited (ADR 0095 p 8); ebaõnnestunu teeb ära järgmine kutse või käivitus.
+        from .. import tasks
+        tasks.sync_persons()
+    except Exception:
+        state.logger.exception("Ülesannete viidete ümbertõstmine ebaõnnestus (%s)", source_id)
     return merged
 
 
