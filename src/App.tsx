@@ -21,6 +21,7 @@ const Admin = lazyRetry(() => import('./pages/Admin'));
 const Upload = lazyRetry(() => import('./pages/upload/UploadPage'));
 const Review = lazyRetry(() => import('./pages/Review'));
 const Notifications = lazyRetry(() => import('./pages/Notifications'));
+const Tasks = lazyRetry(() => import('./pages/Tasks'));
 const WorkManage = lazyRetry(() => import('./pages/WorkManage'));
 const PartRedirect = lazyRetry(() => import('./pages/PartRedirect'));
 const ExemplarPage = lazyRetry(() => import('./pages/ExemplarPage'));
@@ -175,6 +176,11 @@ const router = createBrowserRouter([
   {
     path: "/notifications",
     element: <Lazy><Notifications /></Lazy>,
+    errorElement: <RouteErrorBoundary />,
+  },
+  {
+    path: "/tasks",
+    element: <Lazy><Tasks /></Lazy>,
     errorElement: <RouteErrorBoundary />,
   },
   {

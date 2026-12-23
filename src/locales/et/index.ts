@@ -11,6 +11,7 @@ import review from './review.json';
 import search from './search.json';
 import settings from './settings.json';
 import statistics from './statistics.json';
+import tasks from './tasks.json';
 import upload from './upload.json';
 import workspace from './workspace.json';
 
@@ -25,6 +26,7 @@ export default {
   search,
   settings,
   statistics,
+  tasks,
   upload,
   workspace,
 };

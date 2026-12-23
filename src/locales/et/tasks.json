@@ -1,0 +1,73 @@
+{
+  "title": "Ülesanded",
+  "add": "Lisa",
+  "search": "Otsi ülesannetest",
+  "retry": "Proovi uuesti",
+  "tabs": {
+    "mine": "Minu",
+    "shared": "Ühised",
+    "closed": "Lõpetatud"
+  },
+  "groups": {
+    "claimed": "Võtsin endale",
+    "private": "Ainult mulle",
+    "free": "Vabad",
+    "taken": "Käsil"
+  },
+  "filter": {
+    "label": "Millega seotud",
+    "all": "Kõik",
+    "person": "Isikud",
+    "work": "Teosed",
+    "page": "Lehed"
+  },
+  "empty": {
+    "mine": "Sul ei ole praegu ühtegi ülesannet.",
+    "shared": "Ühiseid ülesandeid praegu ei ole.",
+    "closed": "Lõpetatud ülesandeid veel ei ole.",
+    "filtered": "Otsingule vastavaid ülesandeid ei ole."
+  },
+  "form": {
+    "text": "Mida on vaja teha?",
+    "sharedHint": "Näevad kõik toimetajad.",
+    "privateHint": "Näed ainult sina."
+  },
+  "onlyMe": "Ainult mulle",
+  "claim": "Võtan endale",
+  "release": "Loobun",
+  "yours": "Sinu käes",
+  "takenBy": "tegeleb {{name}}",
+  "edit": "Muuda",
+  "publish": "Tee ühiseks",
+  "keep": "Jäta nii…",
+  "keepReason": "Miks jääb nii?",
+  "keepConfirm": "Jäta nii",
+  "keptPrefix": "Jäi nii:",
+  "markDone": "Märgi tehtuks: {{text}}",
+  "reopenLabel": "Ava uuesti: {{text}}",
+  "more": "Rohkem toiminguid: {{text}}",
+  "addedBy": "lisas {{name}}, {{date}}",
+  "closedBy": "lõpetas {{name}}, {{date}}",
+  "closedAuto": "suletud automaatselt, {{date}}",
+  "reasonMerged": "Isikud liideti.",
+  "doneNotice": "Ülesanne on lõpetatud. Leiad selle sakist „Lõpetatud“.",
+  "publishConfirm": "Kas teha ülesanne ühiseks? Seda hakkavad nägema kõik toimetajad ja tagasi isiklikuks seda teha ei saa.",
+  "deleteConfirm": "Kas kustutada ülesanne? Seda ei saa tagasi võtta.",
+  "target": {
+    "page": "lk {{page}}",
+    "hidden": "teos, mida sa ei näe",
+    "missing": {
+      "person": "kaart on kustutatud",
+      "work": "teos on kustutatud",
+      "page": "leht puudub"
+    }
+  },
+  "errors": {
+    "load": "Ülesandeid ei õnnestunud laadida.",
+    "action": "Toiming ei õnnestunud. Proovi uuesti.",
+    "gone": "Seda ülesannet ei ole enam või sa ei näe seda.",
+    "taken": "Ülesanne ei ole enam vaba.",
+    "changed": "Keegi muutis ülesannet vahepeal. Nimekiri on värskendatud.",
+    "target": "Ülesandega seotud teost või isikut ei leitud."
+  }
+}

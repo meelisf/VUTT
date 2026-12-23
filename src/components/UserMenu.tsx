@@ -6,6 +6,8 @@ import { Settings, History, Shield, LogOut, ChevronDown, Bell } from 'lucide-rea
 import { useUser } from '../contexts/UserContext';
 import { UserNotification } from '../types';
 import { getNotifications } from '../services/notificationService';
+import { getTaskCounts, onTasksChanged } from '../services/tasksService';
+import { TasksIcon } from './icons';
 import { FILE_API_URL } from '../config';
 import { apiPost } from '../services/apiClient';
 import { isSentNotification } from '../utils/notificationText';
@@ -20,6 +22,7 @@ const UserMenu: React.FC<{ tone?: 'light' | 'dark' }> = ({ tone = 'light' }) => 
   const [notifications, setNotifications] = useState<UserNotification[]>([]);
   const [pendingRegistrationCount, setPendingRegistrationCount] = useState(0);
   const [refreshTick, setRefreshTick] = useState(0);
+  const [taskCount, setTaskCount] = useState(0);
 
   useEffect(() => {
     const handler = () => setRefreshTick(n => n + 1);
@@ -63,6 +66,18 @@ const UserMenu: React.FC<{ tone?: 'light' | 'dark' }> = ({ tone = 'light' }) => 
       if (tokenRef.current === token) setPendingRegistrationCount(0);
     }
   }, 60000, { enabled: isAdmin && !!authToken, restartKey: authToken });
+
+  // Ülesannete arv ainult avatud menüüs: pidevat küsitlust see ei vaja.
+  useEffect(() => {
+    if (!showMenu || !authToken) return;
+    const refresh = () => {
+      getTaskCounts(authToken)
+        .then(counts => { if (tokenRef.current === authToken) setTaskCount(counts.mine); })
+        .catch(() => { if (tokenRef.current === authToken) setTaskCount(0); });
+    };
+    refresh();
+    return onTasksChanged(refresh);
+  }, [showMenu, authToken]);
 
   if (!user) return null;
 
@@ -115,6 +130,16 @@ const UserMenu: React.FC<{ tone?: 'light' | 'dark' }> = ({ tone = 'light' }) => 
                   {unreadCount > 9 ? '9+' : unreadCount}
                 </span>
               )}
+            </Link>
+
+            <Link
+              to="/tasks"
+              onClick={() => setShowMenu(false)}
+              className="flex items-center gap-2 px-3 py-2 text-sm text-gray-700 hover:bg-gray-100"
+            >
+              <TasksIcon size={16} />
+              <span className="flex-1">{t('common:nav.tasks')}</span>
+              {taskCount > 0 && <span className="text-xs text-gray-500">{taskCount}</span>}
             </Link>
 
             <Link

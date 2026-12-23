@@ -1,0 +1,73 @@
+{
+  "title": "Tasks",
+  "add": "Add",
+  "search": "Search tasks",
+  "retry": "Try again",
+  "tabs": {
+    "mine": "Mine",
+    "shared": "Shared",
+    "closed": "Closed"
+  },
+  "groups": {
+    "claimed": "Taken by me",
+    "private": "Only me",
+    "free": "Available",
+    "taken": "In progress"
+  },
+  "filter": {
+    "label": "Related to",
+    "all": "All",
+    "person": "Persons",
+    "work": "Works",
+    "page": "Pages"
+  },
+  "empty": {
+    "mine": "You have no tasks at the moment.",
+    "shared": "There are no shared tasks at the moment.",
+    "closed": "No closed tasks yet.",
+    "filtered": "No tasks match your search."
+  },
+  "form": {
+    "text": "What needs to be done?",
+    "sharedHint": "All editors will see it.",
+    "privateHint": "Only you will see it."
+  },
+  "onlyMe": "Only me",
+  "claim": "Take it",
+  "release": "Release",
+  "yours": "Yours",
+  "takenBy": "taken by {{name}}",
+  "edit": "Edit",
+  "publish": "Share with editors",
+  "keep": "Leave as is…",
+  "keepReason": "Why leave it as is?",
+  "keepConfirm": "Leave as is",
+  "keptPrefix": "Left as is:",
+  "markDone": "Mark as done: {{text}}",
+  "reopenLabel": "Reopen: {{text}}",
+  "more": "More actions: {{text}}",
+  "addedBy": "added by {{name}}, {{date}}",
+  "closedBy": "closed by {{name}}, {{date}}",
+  "closedAuto": "closed automatically, {{date}}",
+  "reasonMerged": "The persons were merged.",
+  "doneNotice": "Task closed. You can find it under “Closed”.",
+  "publishConfirm": "Share this task? All editors will see it, and it cannot be made private again.",
+  "deleteConfirm": "Delete this task? This cannot be undone.",
+  "target": {
+    "page": "p. {{page}}",
+    "hidden": "a work you cannot see",
+    "missing": {
+      "person": "card deleted",
+      "work": "work deleted",
+      "page": "page missing"
+    }
+  },
+  "errors": {
+    "load": "Could not load tasks.",
+    "action": "The action failed. Please try again.",
+    "gone": "This task no longer exists or you cannot see it.",
+    "taken": "This task is no longer available.",
+    "changed": "Someone changed this task in the meantime. The list has been refreshed.",
+    "target": "The related work or person was not found."
+  }
+}

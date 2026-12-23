@@ -37,6 +37,7 @@ export {
   // Muu
   GalleryHorizontal as CompareIcon, // eksemplaride kõrvutus
   Stamp as WatermarkIcon, // vesimärk / paber (vaatlused, ADR 0091)
+  ClipboardCheck as TasksIcon, // ülesanded (#957, ADR 0095)
   Ruler as RulerIcon, // joonlaud pildil (#897)
   ArchiveRestore as RestoreIcon, // taasta prügikastist, ajaloost, originaal
   ListRestart as ResetIcon, // lähtesta vaikeväärtustele
