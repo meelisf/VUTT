@@ -72,6 +72,7 @@ export default function TablePalette({ open, context, onAction, onClose, contain
         <div className="flex items-center gap-1">
           {btn('signOpen', '{', { kind: 'sign', sign: '{' })}
           {btn('signClose', '}', { kind: 'sign', sign: '}' })}
+          {btn('braceInner', t('editor.tables.short.brace'), { kind: 'brace' })}
           {op('unwrap', t('editor.tables.short.unwrap'))}
           {op('textAfter', t('editor.tables.short.textAfter'))}
         </div>
