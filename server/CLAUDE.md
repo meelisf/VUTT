@@ -82,6 +82,13 @@ Teose kustutus koristab seosed `metadata_lock`-i all enne kausta eemaldamist.
 Import kirjutab ainult olemasolevatesse eksemplaridesse (`scripts/paber_import.py`, karm sobitus) —
 eksemplare import ei loo. Paberiandmed on vaatlusel, mitte eksemplaril. Leheviiteid (`pages`) veel ei ole.
 
+**Ülesanded (ADR 0095)** — `state/tasks.sqlite3`, kood `server/tasks.py`. Nähtavuse otsustab AINULT
+`tasks.is_visible` (loend, loendur, ID-päring): isiklikku näeb ainult lisaja, ühist toimetaja, kellele
+KÕIK selle teosed on `is_search_visible`; metaandmeteta teos → ainult admin. Kustutatud teose viidet ei
+eemaldata, see laiendaks lugejaskonda. Poolituse seos on lehe JSON-i `split_from`: iga lehte poolitav tee
+kirjutab selle samas commit'is, puuduv tüvi üksi ei tähenda kustutust. `sync_pages` / `sync_persons` on
+olekupõhised, sündmuse andmetele (`renamed`) nad ei toetu.
+
 **Kirjaindeks (ADR 0065)** — `kirjad`: üks dokument kirja-osa kohta, tuletatakse
 `meili_doc.build_letter_documents`-iga sama teose LEHEDOKUMENTIDEST (ligipääsuväljad ja
 tekst ühest allikast). Iga tee, mis kirjutab/kustutab `teosed`-i, võtab `kirjad`-i kaasa

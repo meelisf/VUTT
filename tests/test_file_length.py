@@ -18,7 +18,7 @@ FROZEN = {
     "src/pages/WorkManage.tsx": 1021,
     "server/git_ops.py": 1719,
     "server/reocr_ops.py": 1551,
-    "server/admin_page_ops.py": 1289,
+    "server/admin_page_ops.py": 1280,
     "src/prosopography/pages/PersonEditPage.tsx": 1228,
     "server/prosopography/router.py": 1225,
     "server/upload_ops.py": 1211,

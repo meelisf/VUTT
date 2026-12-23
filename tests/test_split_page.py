@@ -381,3 +381,19 @@ def test_loetamatu_lehe_json_peatab_poolituse(work_dir):
     with pytest.raises(ValueError, match="loetamatu"):
         split_page(work_dir["work_id"], 1, 0.5, "testadmin")
     assert sorted(p.name for p in folder.iterdir() if p.name != ".vutt-lock") == enne
+
+
+def test_split_kirjutab_algse_tuve_moelemale_poolele(work_dir):
+    """ADR 0095 p 7: `split_from` kasvab ahelana, ka poole uuel poolitamisel."""
+    import server.admin_page_ops as aps
+    folder = work_dir["folder"]
+    aps.split_page(work_dir["work_id"], 1, 0.5, "admin")
+
+    def ahelad():
+        return [json.loads((folder / (n[:-4] + ".json")).read_text())["split_from"]
+                for n in aps.get_sorted_images(str(folder))]
+    esimene = "1690-test-work-testwork1-pg001"
+    assert ahelad() == [[esimene], [esimene]]
+    vasak = aps.get_sorted_images(str(folder))[0][:-4]
+    aps.split_page(work_dir["work_id"], 1, 0.5, "admin")
+    assert ahelad() == [[esimene, vasak], [esimene, vasak], [esimene]]
