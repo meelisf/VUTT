@@ -1,29 +1,39 @@
 import React, { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Loader2 } from 'lucide-react';
+import type { NewTask, TaskTargetInput } from '../../services/tasksService';
 
 export const TASK_TEXT_MAX = 2000;
 
+export interface TargetOption { label: string; value: TaskTargetInput }
+
 interface Props {
+  /** Millega saab siduda; esimene on vaikimisi. Ilma selleta on ülesanne üldine. */
+  targets?: TargetOption[];
   /** Kaastööline saab luua ainult isikliku ülesande (ADR 0095 p 5). */
   canShare: boolean;
   /** `true` = õnnestus, vorm tühjeneb; ebaõnnestumisel jääb tekst alles. */
-  onSubmit: (data: { text: string; private: boolean }) => Promise<boolean>;
+  onSubmit: (data: NewTask) => Promise<boolean>;
   onCancel: () => void;
 }
 
-const TaskForm: React.FC<Props> = ({ canShare, onSubmit, onCancel }) => {
+const TaskForm: React.FC<Props> = ({ targets, canShare, onSubmit, onCancel }) => {
   const { t } = useTranslation(['tasks', 'common']);
   const id = useId();
   const [text, setText] = useState('');
   const [isPrivate, setIsPrivate] = useState(!canShare);
+  // Külmutatud avamise hetkel: lehe pööramine ei tohi pooleli ülesannet teise lehega siduda.
+  const [options] = useState(targets ?? []);
+  const [chosen, setChosen] = useState(0);
   const [busy, setBusy] = useState(false);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!text.trim() || busy) return;
     setBusy(true);
-    const ok = await onSubmit({ text: text.trim(), private: isPrivate });
+    const ok = await onSubmit({
+      text: text.trim(), private: isPrivate, ...(options.length > 0 && { targets: [options[chosen].value] }),
+    });
     setBusy(false);
     if (ok) setText('');
   };
@@ -40,6 +50,18 @@ const TaskForm: React.FC<Props> = ({ canShare, onSubmit, onCancel }) => {
         onChange={e => setText(e.target.value)}
         className="w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
       />
+      {options.length > 1 && (
+        <label className="mt-2 flex items-center gap-2 text-sm text-gray-700">
+          {t('form.target')}
+          <select
+            value={chosen}
+            onChange={e => setChosen(Number(e.target.value))}
+            className="rounded-md border border-gray-300 bg-white px-2 py-1 text-sm"
+          >
+            {options.map((o, i) => <option key={o.label} value={i}>{o.label}</option>)}
+          </select>
+        </label>
+      )}
       <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
         <label className="flex items-center gap-2 text-sm text-gray-700">
           <input

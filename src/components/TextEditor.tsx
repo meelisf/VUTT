@@ -6,6 +6,7 @@ import type { TextAnnotation } from '../types';
 import { useUser } from '../contexts/UserContext';
 import { hasAgentAccess, isAtLeast } from '../utils/roleUtils';
 import EditorHeader from './editor/EditorHeader';
+import { taskPage } from './tasks/taskHelpers';
 import { initialEditorTab } from './editor/initialTab';
 import EditorEditTab from './editor/EditorEditTab';
 import EditorInfoHistoryTabs from './editor/EditorInfoHistoryTabs';
@@ -326,6 +327,7 @@ const TextEditor: React.FC<TextEditorProps> = ({ page, work, onSave, onUnsavedCh
       {/* 1. GLOBAL HEADER */}
       <EditorHeader
         work={work}
+        page={taskPage(page)}
         activeTab={activeTab}
         readOnly={readOnly}
         isSaving={isSaving}

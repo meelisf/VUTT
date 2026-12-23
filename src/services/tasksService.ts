@@ -45,6 +45,7 @@ type Token = string | null;
 
 /** Teatab menüüle ja teistele vaadetele, et arvud muutusid. */
 const changed = <T>(value: T): T => {
+  inflight.clear(); // enne muudatust alanud päring tooks vana seisu
   window.dispatchEvent(new CustomEvent(CHANGED));
   return value;
 };
@@ -56,6 +57,24 @@ export function onTasksChanged(handler: () => void): () => void {
 
 export const listTasks = async (token: Token, closed = false): Promise<Task[]> =>
   (await apiGet<{ tasks: Task[] }>(`${BASE}?closed=${closed}`, { token })).tasks;
+
+export type TaskScope = { person_id: string } | { work_id: string };
+export interface ScopedTasks { tasks: Task[]; can_add: boolean }
+
+/** Pooleli päringud: töölaua laia ja mobiilivaate ikoon on korraga DOM-is, päring on üks. */
+const inflight = new Map<string, Promise<ScopedTasks>>();
+
+export function listTasksFor(token: Token, scope: TaskScope): Promise<ScopedTasks> {
+  const url = `${BASE}?${new URLSearchParams(scope as Record<string, string>)}`;
+  const key = `${token}|${url}`;
+  const running = inflight.get(key);
+  if (running) return running;
+  const request = apiGet<ScopedTasks>(url, { token });
+  inflight.set(key, request);
+  const done = () => { if (inflight.get(key) === request) inflight.delete(key); };
+  request.then(done, done);
+  return request;
+}
 
 export const getTaskCounts = (token: Token) =>
   apiGet<TaskCounts>(`${BASE}/counts`, { token, timeout: 5000 });

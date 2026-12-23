@@ -7,10 +7,13 @@ import { workDisplayTitle } from '../../utils/workTitle';
 import { getLangCode } from '../../utils/getLangCode';
 import { manuscriptRefLabel } from '../exemplars/exemplarCardUtils';
 import { ErrorBanner } from '../ErrorBanner';
+import TasksButton from '../tasks/TasksButton';
 import type { EditorTab } from './types';
 
 interface EditorHeaderProps {
   work?: Work;
+  /** Praegune leht ülesannete ikoonile (ADR 0095). */
+  page?: { stem: string; number: number };
   activeTab: EditorTab;
   readOnly: boolean;
   isSaving: boolean;
@@ -25,6 +28,7 @@ interface EditorHeaderProps {
 // Tekstiredaktori ülemine päis: teose info, vahekaardid ja salvestusnupp.
 export default function EditorHeader({
   work,
+  page,
   activeTab,
   readOnly,
   isSaving,
@@ -63,6 +67,7 @@ export default function EditorHeader({
                 {p.node}
               </React.Fragment>
             ))}
+            <span className="ml-auto -my-1 shrink-0"><TasksButton scope={{ work_id: work.work_id }} page={page} /></span>
           </div>
         );
       })()}

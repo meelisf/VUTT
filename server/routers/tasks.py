@@ -20,7 +20,8 @@ def _call(fn, *args, **kwargs):
 @router.get("/tasks")
 def tasks_list(closed: bool = False, person_id: Optional[str] = None, work_id: Optional[str] = None,
                user=Depends(get_user)):
-    return {"tasks": _call(tasks.list_tasks, user, closed, person_id, work_id)}
+    return {"tasks": _call(tasks.list_tasks, user, closed, person_id, work_id),
+            "can_add": tasks.can_add_to(user, person_id, work_id)}
 
 
 @router.get("/tasks/counts")

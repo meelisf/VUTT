@@ -157,6 +157,13 @@ def test_nahtamatut_teost_ei_saa_siduda(env, work_id, private):
     fails("target_not_found", tasks.update_task, t, EDITOR, {"targets": [work_t(work_id)]})
 
 
+def test_can_add_jargib_lisamise_reeglit(env):
+    assert tasks.can_add_to(EDITOR, work_id="avalik") and tasks.can_add_to(CONTRIB, person_id="vutt:Pa")
+    assert tasks.can_add_to(INSIDER, work_id="lingiga")
+    for work_id in ("lingiga", "salajane", "puudub"):
+        assert not tasks.can_add_to(EDITOR, work_id=work_id)
+
+
 def test_avaldamine_kontrollib_ka_muutmata_teoseid(env):
     t = make(INSIDER, work_t("salajane"), private=True)["id"]
     fails("target_not_found", tasks.update_task, t, {**INSIDER, "allowed_collections": []}, {"private": False})
@@ -325,5 +332,6 @@ def test_api(env, client, login):
     assert client.patch(f"/tasks/{t['id']}", json={"text": ""}, headers=h).status_code == 400
     assert client.post(f"/tasks/{t['id']}/close", json={"status": "done"}, headers=h).json()["status"] == "done"
     assert len(client.get("/tasks?closed=true&work_id=avalik", headers=h).json()["tasks"]) == 1
+    assert client.get("/tasks?work_id=avalik", headers=h).json() == {"tasks": [], "can_add": True}
     assert client.delete(f"/tasks/{t['id']}", headers=h).status_code == 200
     assert client.get(f"/tasks/{t['id']}", headers=h).status_code == 404
