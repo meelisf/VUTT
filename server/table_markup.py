@@ -4,7 +4,8 @@
 """
 import re
 
-_BLOCK_RE = re.compile(r"<(tab|brace)>(.*?)</\1>", re.S)
+# Ainult sisemine plokk: looksulud võivad olla looksulgude sees.
+_BLOCK_RE = re.compile(r"<(tab|brace)>((?:(?!<(?:tab|brace)>).)*?)</\1>", re.S)
 _SEP_RE = re.compile(r" ?\| ?")
 # Poolitus lahtri lõpus, sulgevad tägid võivad järgneda (`<f>Pfar⸗</f>`).
 _HYPHEN_RE = re.compile(r"(?<=\w)[-⸗¬]((?:</?[a-z]+\d*>)*)\s*$")
@@ -59,4 +60,7 @@ def linearize_tables(text: str) -> str:
         if m.group(1) == "tab":
             return _tab(m.group(2))
         return "\n".join(ln for ln in m.group(2).split("\n") if ln.strip() not in ("{", "}"))
-    return _BLOCK_RE.sub(repl, text)
+    n = 1
+    while n:
+        text, n = _BLOCK_RE.subn(repl, text)
+    return text

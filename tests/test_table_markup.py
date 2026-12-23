@@ -34,3 +34,11 @@ def test_reavahetus_lahtris():
     t = "<tab>\n<f>Pfar⸗</f><lb/><f>rer</f><lb/>zu Dorpat | 5\n</tab>"
     assert clean_text_for_search(t) == "Pfarrer zu Dorpat 5"
     assert normalize_page_text(t) == t
+
+
+def test_sulg_sulu_sees():
+    t = "<brace>\nAdfer\n{\nepulas\n<brace>\ncarnes\n{\naſſatas\nelixas\n</brace>\npiſces\n</brace>\nDa mihi"
+    out = clean_text_for_search(t)
+    assert "{" not in out and "brace" not in out
+    assert [w[0] for w in out.split()] == list("Aecaep") + ["D", "m"]
+    assert normalize_page_text(t) == t

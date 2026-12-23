@@ -478,6 +478,8 @@ hr.page-break::before {
 .vutt-brace-wrap { padding: 4px 0 10px; }
 /* Joonise kõrval; reakõrgus sama mis `.vutt-brace-view`, padding tasandab ümbrise 4/10 px. */
 .vutt-brace-numbers { white-space: pre; text-align: right; line-height: 1.55; padding-bottom: 6px; }
+.vutt-brace-col .vutt-brace-view { padding: 0; }
+.vutt-brace-innertag { height: 6px; line-height: 6px !important; font-size: 0; }
 .vutt-brace-col { display: flex; flex-direction: column; justify-content: center; white-space: pre; }
 .vutt-brace-sign { position: relative; flex: none; width: 11px; }
 .vutt-brace-sign-open { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 100' preserveAspectRatio='none'%3E%3Cpath d='M9 1C4 1 6 44 5 47Q4 50 1 50Q4 50 5 53C6 56 4 99 9 99' fill='none' stroke='%23374151' stroke-width='1.5' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") center / 100% 100% no-repeat; }

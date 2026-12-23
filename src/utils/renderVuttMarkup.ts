@@ -68,13 +68,18 @@ export function renderVuttMarkup(text: string, mode?: ScriptMode): string {
     .replace(/<tab>\n?([\s\S]*?)\n?<\/tab>\n?/g, (_, body: string) => `<span class="vutt-rt-tab">${
       body.split('\n').map(r => r.includes('|')
         ? `<span class="vutt-rt-row">${r.split(/ ?\| ?/).map(c => `<span class="vutt-rt-cell">${c}</span>`).join('')}</span>`
-        : `<span class="vutt-rt-full">${r}</span>`).join('')}</span>`)
-    .replace(/<brace>\n?([\s\S]*?)\n?<\/brace>\n?/g, (_, body: string) => {
+        : `<span class="vutt-rt-full">${r}</span>`).join('')}</span>`);
+  // Sisemine rühm enne: selle väljundis enam sulu ridu ei ole, seega välimine jaguneb õigesti.
+  const inner = /<brace>\n?((?:(?!<brace>)[\s\S])*?)\n?<\/brace>\n?/g;
+  for (let prev = ''; prev !== html;) {
+    prev = html;
+    html = html.replace(inner, (_, body: string) => {
       const parts = body.split(/^([{}])$\n?/m);
       return `<span class="vutt-brace-view">${parts.map((p, i) => i % 2
         ? `<span class="vutt-brace-sign vutt-brace-sign-${p === '{' ? 'open' : 'close'}"></span>`
-        : p.trim() ? `<span class="vutt-brace-col">${p.replace(/\n$/, '')}</span>` : '').join('')}</span>`;
+        : p.trim() ? `<span class="vutt-brace-col"><span>${p.replace(/\n$/, '')}</span></span>` : '').join('')}</span>`;
     });
+  }
 
   // Eemaldame ülejäänud tundmatud VUTT-tägid; meie sisestatud HTML-elemendid (strong, em, span,
   // mark, sup) on whitelistis ja jäävad puutumatuks.

@@ -747,6 +747,7 @@
       "table": "Turn the selected lines into a table (empty table without a selection)",
       "textAfter": "Add a plain text line after the block",
       "brace": "Braces from selected lines (empty group without a selection)",
+      "braceInner": "Put the selected lines into an inner brace group (without a selection, the current line)",
       "signOpen": "Add brace { and the next block",
       "signClose": "Add brace } and the next block",
       "mismatch": "{{names}} names, {{sums}} amounts — shift the cells to match",
@@ -770,6 +771,7 @@
         "firstRow": "This is already the first row of the table",
         "noNext": "There is no next table",
         "notEmpty": "The cells above are not empty",
+        "tooDeep": "Braces can be nested only one level deep",
         "empty": "The selection has no text"
       }
     },

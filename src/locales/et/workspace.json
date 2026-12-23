@@ -747,6 +747,7 @@
       "table": "Tee valitud ridadest tabel (valikuta tühi tabel)",
       "textAfter": "Lisa ploki järele tavaline tekstirida",
       "brace": "Looksulud valitud ridadest (valikuta tühi rühm)",
+      "braceInner": "Pane valitud read sisemisse looksulgude rühma (valikuta kursori rida)",
       "signOpen": "Lisa sulg { ja järgmine plokk",
       "signClose": "Lisa sulg } ja järgmine plokk",
       "mismatch": "{{names}} nimetust, {{sums}} summat — nihuta lahtrid klappima",
@@ -770,6 +771,7 @@
         "firstRow": "See on juba tabeli esimene rida",
         "noNext": "Järgmist tabelit ei ole",
         "notEmpty": "Üleval olevad lahtrid ei ole tühjad",
+        "tooDeep": "Sulg sulu sees saab olla ainult üks tase",
         "empty": "Valikus ei ole teksti"
       }
     },

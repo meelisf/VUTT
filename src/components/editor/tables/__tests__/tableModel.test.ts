@@ -105,6 +105,7 @@ describe('loomine valikust', () => {
     expect(sign('<brace>\n¤\n</brace>')).toBe('<brace>\n{\n¤\n</brace>');
     expect(sign('<brace>\na¤b\n</brace>', '}')).toBe('<brace>\na\n}\n¤b\n</brace>');
     expect(sign('<brace>\na¤\n{\nb\n</brace>')).toBe('<brace>\na\n{\n¤b\n</brace>');
+    expect(sign('<brace>\na¤\nb\n</brace>')).toBe('<brace>\na\n{\n¤b\n</brace>');
     expect(sign('a¤')).toBe(null);
   });
   it('sulu kustutamine ei liida plokkide teksti', () => {
@@ -118,6 +119,52 @@ describe('loomine valikust', () => {
   });
   it('veergudeks jaotamine', () => {
     expect(braceColumns(findBlocks('<brace>\na\n{\nb\nc\n</brace>')[0]).map(c => c.sign ?? c.items.length)).toEqual([1, '{', 2]);
+  });
+});
+
+describe('sulg sulu sees', () => {
+  const FLAT = '<brace>\nAdfer\n{\nepulas\ncarnes\naſſatas\nelixas\npiſces\n</brace>';
+  const NESTED = '<brace>\nAdfer\n{\nepulas\n<brace>\ncarnes\n{\naſſatas\nelixas\n</brace>\npiſces\n</brace>';
+  const run = (x: string, f: (t: string, p: number) => TableResult | null) => { const { text, pos } = at(x); return show(text, f(text, pos)); };
+  it('plokipuu: sisemine rühm on välimise tulba üks kirje', () => {
+    const [b, ...rest] = findBlocks(NESTED);
+    expect(rest).toEqual([]);
+    expect(b.rows.map(r => r.text)).toEqual(['Adfer', '{', 'epulas', 'piſces']);
+    expect(b.children[0].rows.map(r => r.text)).toEqual(['carnes', '{', 'aſſatas', 'elixas']);
+    const cols = braceColumns(b);
+    expect(cols[2].items.map(i => (i.cols ? 'rühm' : i.text))).toEqual(['epulas', 'rühm', 'piſces']);
+  });
+  it('sulgemata välimine plokk ei peida sisemist', () => {
+    expect(findBlocks('<brace>\na\n<brace>\nb\n</brace>').map(b => b.rows[0].text)).toEqual(['b']);
+    expect(findBlocks('<brace>\na\n<tab>\nb\n</tab>').map(b => b.type)).toEqual(['tab']);
+  });
+  it('valitud read → sisemine rühm; valikuta kursori rida; kolmas tase keelatud', () => {
+    const r = makeBrace(FLAT, FLAT.indexOf('carnes'), FLAT.indexOf('elixas') + 6);
+    expect(r.ok && applyChanges(FLAT, r.changes)).toBe(NESTED.replace('carnes\n{', 'carnes'));
+    expect(run('<brace>\na\n{\nb¤\nc\n</brace>', (t, p) => makeBrace(t, p, p))).toBe('<brace>\na\n{\n<brace>\nb¤\n</brace>\nc\n</brace>');
+    expect(run(NESTED.replace('carnes', 'carnes¤'), (t, p) => makeBrace(t, p, p))).toBe('tooDeep');
+    const over = makeBrace(`x\n${FLAT}`, 0, 15);
+    expect(over.ok ? '' : over.reason).toBe('mixed');
+  });
+  it('omaette real olevad sulud jäävad teisendamisel alles', () => {
+    const t = 'a\n{\nb\nc\n}\nd';
+    const r = makeBrace(t, 0, t.length);
+    expect(r.ok && applyChanges(t, r.changes)).toBe(`<brace>\n${t}\n</brace>`);
+  });
+  it('sulg ja kustutus käivad kursori rühma kohta', () => {
+    expect(run(NESTED.replace('carnes\n{', 'carnes¤'), (t, p) => addBraceSign(t, p, '{'))).toBe(NESTED.replace('aſſ', '¤aſſ'));
+    expect(run(NESTED.replace('piſces', '¤piſces'), (t, p) => removeBraceSign(t, p, -1))).toBe(null);
+    expect(run(NESTED.replace('epulas', 'epulas¤'), (t, p) => removeBraceSign(t, p, 1))).toBe(null);
+    expect(run(NESTED.replace('carnes', '¤carnes'), (t, p) => removeBraceSign(t, p, -1))).toBe(NESTED.replace('carnes', '¤carnes'));
+  });
+  it('„Tekstiks“ sees võtab ära ainult sisemise rühma koos suluga', () => {
+    expect(run(NESTED.replace('carnes', 'carnes¤'), (t, p) => tableOp(t, p, 'unwrap'))?.replace('¤', '')).toBe(FLAT);
+    expect(run('<brace>\na\n<brace>\nb¤\n}\n</brace>\nc\n</brace>', (t, p) => tableOp(t, p, 'unwrap'))?.replace('¤', '')).toBe('<brace>\na\nb\nc\n</brace>');
+  });
+  it('reanumbrid: sisemine rühm loeb oma kõrguse', () => {
+    const p = paperLines(`x\n${NESTED}\ny`)!;
+    expect([...p.braces]).toEqual([[2, [2, 3, 4, 5]]]);
+    expect(p.lines.at(-1)).toEqual([6]);
   });
 });
 

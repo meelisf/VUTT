@@ -1,7 +1,7 @@
 # 0096 — Tabelid ja looksulud: `<tab>` ja `<brace>`
 
-**Staatus:** kehtib (2026-12-23), redaktor läbi proovitud prototüübis. Treeningu filter ja OCR-i
-juhis tegemata (otsus 7). Issue: #871.
+**Staatus:** kehtib (2026-12-23), tootmises. Treeningu filter paigas, OCR-i juhis tegemata (otsus 7).
+Täiendatud 2026-12-23: sulg sulu sees (otsus 3). Issue: #871.
 **Seotud:** ADR 0003/0009 (marginaalia), ADR 0053 (lehe JSON), ADR 0070/0071 (tägiregister),
 ADR 0077 (`<f>` ja reapiir)
 
@@ -27,7 +27,13 @@ Paljas markdowni torutabel ei sobi: `|` on muus tähenduses 64 lehel ja md nõua
    - **Lehel võib olla mitu tabelit. Uus tabel algab seal, kus muutub veergude jaotus,** mitte iga
      tühja vahe või alajaotuse juures: samade joonte vahel jätkuv loend on üks tabel.
 3. **`<brace>` … `</brace>`.** Rida, millel on ainult `{` või `}`, on trükitud sulg ja alustab
-   järgmist plokki. Mitmetasandilised hargnemisskeemid jäävad esimesest versioonist välja.
+   järgmist plokki.
+   - **Sulg sulu sees = `<brace>` teise `<brace>`-i sees** (`ywsnfc` lk 17). Sisemine rühm on
+     välimises tulbas nagu üks rida ja loeb reanumbrites oma kõrguse. Kõrvuti veerg ilma
+     pesastamiseta kaotaks seose, mille juurde sisemised valikud käivad. Redaktor laseb luua ühe
+     sisemise taseme; rohkem siis, kui leidub leht, kus seda on vaja.
+   - Kui trükikoda on sulu tükid segamini ladunud, on see ikka üks sulg ja suuna annab keskmine
+     teravik (`ywsnfc` lk 19).
 4. **Kumbki täg ei ületa `<pb/>`-d ega lehe piiri:** suletakse ja avatakse uuesti.
    Stiilitägid ei ületa lahtri piiri.
 5. **Otsing:** `|`, `{` ja `}` eemaldatakse AINULT nende tägide sees. Rea lõpu poolitus liidetakse
@@ -49,7 +55,6 @@ Paljas markdowni torutabel ei sobi: `|` on muus tähenduses 64 lehel ja md nõua
 
 ## Lahti
 
-- Mitmetasandilised looksulud.
 - Annotatsiooni klõps ja otsingu esiletõst lugeja joonistatud looksulgudes.
 - Rasvane/kaldkiri üle mitme lahtri korraga; väga lai tabel kitsas paanis.
 - Vanas kujus Valmis tabelilehtede leidmine ja ümbertegemine.
