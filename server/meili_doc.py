@@ -31,6 +31,7 @@ from .utils import (
 )
 from .marginalia_normalize import normalize_marginalia_tags
 from .work_exemplars import convolute_keys, derive_archive_refs
+from .table_markup import linearize_tables
 from .vutt_tags import page_mark_entries, remove_page_marks
 
 # Pealkirja lisaväljad (ADR 0064) — tõlge(d) ja transkribeeritud originaal.
@@ -130,11 +131,10 @@ def clean_text_for_search(text, keep_ann=False):
     if not text:
         return ""
 
-    # 0. Lehe tähistus (ADR 0070): kehtivad välimised paarid KOOS sisuga välja,
-    # ENNE üldist tägieemaldust ja poolituste liitmist. Asendus = tühi string —
-    # tähistus on teksti voos läbipaistev (`dem⸗` ⏎ `<sig>B</sig>` ⏎ `Wort` → `demWort`),
-    # signatuur ei kleepu siirdeviida külge.
-    text = remove_page_marks(text)
+    # 0. Lehe tähistus (ADR 0070): kehtivad paarid KOOS sisuga välja ENNE tägieemaldust ja
+    # poolituste liitmist; asendus = tühi string (`dem⸗` ⏎ `<sig>B</sig>` ⏎ `Wort` → `demWort`).
+    # Tabel ja looksulud (ADR 0096) lamendatakse samas, tabeli poolitus liidetakse veeru kaupa.
+    text = linearize_tables(remove_page_marks(text))
 
     # 1. Uus XML märgendus — eemalda kõik VUTT tägid
     # <fn>n</fn> ja <pb/> asendame tühikuga, ülejäänud tägid eemaldame

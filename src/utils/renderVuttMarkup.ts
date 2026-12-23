@@ -42,6 +42,8 @@ export function renderVuttMarkup(text: string, mode?: ScriptMode): string {
     .replace(RENDER_ALLOWED_RE, '&lt;')
     // <pb/> — leheküljevahetus
     .replace(/<pb\/>/g, '<span class="block text-center text-gray-300 text-xs my-1 select-none">── lk ──</span>')
+    // <lb/> — reavahetus tabeli lahtris (ADR 0096)
+    .replace(/<lb\/>/g, '<span class="block"></span>')
     // <fn>n</fn> — joonealune viide superscriptina
     .replace(/<fn>(\d+)<\/fn>/g, '<sup class="text-gray-400 text-[10px] ml-0.5">$1</sup>')
     // Paaristägid
@@ -60,6 +62,19 @@ export function renderVuttMarkup(text: string, mode?: ScriptMode): string {
     // ilma interaktiivsuseta. ID-d peavad klappima (\1); orvud/valepaarid koristab
     // allolev tundmatute tägide strip (sisu säilib).
     .replace(/<ann(\d+)>([\s\S]*?)<\/ann\1>/g, '<mark class="bg-yellow-100 border-b-2 border-yellow-500 rounded-sm">$2</mark>');
+
+  // Tabel ja looksulud (ADR 0096). Rida-põhine: sisu on juba escape'itud ja renderdatud.
+  html = html
+    .replace(/<tab>\n?([\s\S]*?)\n?<\/tab>\n?/g, (_, body: string) => `<span class="vutt-rt-tab">${
+      body.split('\n').map(r => r.includes('|')
+        ? `<span class="vutt-rt-row">${r.split(/ ?\| ?/).map(c => `<span class="vutt-rt-cell">${c}</span>`).join('')}</span>`
+        : `<span class="vutt-rt-full">${r}</span>`).join('')}</span>`)
+    .replace(/<brace>\n?([\s\S]*?)\n?<\/brace>\n?/g, (_, body: string) => {
+      const parts = body.split(/^([{}])$\n?/m);
+      return `<span class="vutt-brace-view">${parts.map((p, i) => i % 2
+        ? `<span class="vutt-brace-sign vutt-brace-sign-${p === '{' ? 'open' : 'close'}"></span>`
+        : p.trim() ? `<span class="vutt-brace-col">${p.replace(/\n$/, '')}</span>` : '').join('')}</span>`;
+    });
 
   // Eemaldame ülejäänud tundmatud VUTT-tägid; meie sisestatud HTML-elemendid (strong, em, span,
   // mark, sup) on whitelistis ja jäävad puutumatuks.

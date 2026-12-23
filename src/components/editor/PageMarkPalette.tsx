@@ -1,11 +1,12 @@
 // Lehe tähistuse paneel (ADR 0070, spekk §3): alati nähtav, lohistatav, suletav.
 // Katse 2026-10-16: rippmenüüs „peab valikut jahtima", paneel on mugavam.
 // Lahti/kinni ja asukoht on brauseri mugavusseaded (localStorage, try/catch).
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { X } from 'lucide-react';
 import type { PageMarkKind } from '../../markup/vuttTags';
 import type { PageMarkRefusal } from './pageMarkEdit';
+import { useDraggablePanel } from './useDraggablePanel';
 
 const OPEN_KEY = 'vutt_pagemark_palette';
 const POS_KEY = 'vutt_pagemark_palette_pos';
@@ -29,13 +30,6 @@ export function readPaletteOpen(): boolean {
 export function writePaletteOpen(open: boolean): void {
   try { localStorage.setItem(OPEN_KEY, open ? '1' : '0'); } catch { /* mugavusseade */ }
 }
-function readPos(): { x: number; y: number } | null {
-  try {
-    const v = JSON.parse(localStorage.getItem(POS_KEY) || 'null');
-    return v && typeof v.x === 'number' && typeof v.y === 'number' ? v : null;
-  } catch { return null; }
-}
-
 function useRefusal() {
   const { t } = useTranslation(['workspace']);
   const [msg, setMsg] = useState<string | null>(null);
@@ -59,45 +53,12 @@ interface PaletteProps {
 
 export default function PageMarkPalette({ open, onClose, onApply, containerRef }: PaletteProps) {
   const { t } = useTranslation(['workspace']);
-  const palRef = useRef<HTMLDivElement>(null);
-  const [pos, setPos] = useState<{ x: number; y: number } | null>(readPos);
+  const { panelRef, style, startDrag } = useDraggablePanel(POS_KEY, containerRef, open, { right: '14px', top: '6px' });
   const { msg, show } = useRefusal();
 
-  const clamp = useCallback((x: number, y: number) => {
-    const box = containerRef.current;
-    const pal = palRef.current;
-    const maxX = Math.max(0, (box?.clientWidth ?? 0) - (pal?.offsetWidth ?? 0));
-    const maxY = Math.max(0, (box?.clientHeight ?? 0) - (pal?.offsetHeight ?? 0));
-    return { x: Math.min(Math.max(0, x), maxX), y: Math.min(Math.max(0, y), maxY) };
-  }, [containerRef]);
-
-  // Salvestatud asukoht võib olla kitsama kasti jaoks liiga suur — klammerda kohe.
-  useLayoutEffect(() => {
-    if (pos) {
-      const c = clamp(pos.x, pos.y);
-      if (c.x !== pos.x || c.y !== pos.y) setPos(c);
-    }
-  }, [pos, clamp, open]);
-
-  const startDrag = (e: React.PointerEvent) => {
-    e.preventDefault();
-    const pal = palRef.current;
-    if (!pal) return;
-    const start = { px: e.clientX, py: e.clientY, x: pal.offsetLeft, y: pal.offsetTop };
-    const move = (ev: PointerEvent) => setPos(clamp(start.x + ev.clientX - start.px, start.y + ev.clientY - start.py));
-    const up = () => {
-      document.removeEventListener('pointermove', move);
-      document.removeEventListener('pointerup', up);
-      try { localStorage.setItem(POS_KEY, JSON.stringify({ x: pal.offsetLeft, y: pal.offsetTop })); } catch { /* mugavusseade */ }
-    };
-    document.addEventListener('pointermove', move);
-    document.addEventListener('pointerup', up);
-  };
-
   if (!open) return null;
-  const style = pos ? { left: `${pos.x}px`, top: `${pos.y}px` } : { right: '14px', top: '6px' };
   return (
-    <div ref={palRef} data-testid="pagemark-palette" style={style}
+    <div ref={panelRef} data-testid="pagemark-palette" style={style}
       className="absolute z-10 flex items-center gap-1 rounded-md border border-gray-300 bg-white/95 px-1.5 py-1 text-xs shadow-sm">
       {/* Kompaktne: pealkiri ja liigi täisnimi on hõljukvihjes, nupul lühinimi. */}
       <span onPointerDown={startDrag} title={`${t('editor.pageMarks.title')} — ${t('editor.pageMarks.drag')}`}

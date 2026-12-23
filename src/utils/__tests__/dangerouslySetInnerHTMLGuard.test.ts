@@ -11,6 +11,7 @@ const ALLOWED = new Set([
 // sisu `renderVuttMarkup`-i kaudu (lubatud tägide nimekiri + escape).
 const ALLOWED_DOM = new Set([
   'src/components/editor/MarginaliaExtension.ts',
+  'src/components/editor/tables/TableExtension.ts',
   'src/utils/__tests__/dangerouslySetInnerHTMLGuard.test.ts',
 ]);
 

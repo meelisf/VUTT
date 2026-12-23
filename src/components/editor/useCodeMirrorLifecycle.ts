@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type MutableRefObject } from 'react';
-import { EditorView, keymap, lineNumbers } from '@codemirror/view';
+import { EditorView, keymap } from '@codemirror/view';
 import { cursorLineHighlight } from './cursorLine';
 import { proposalDiffExtension } from './proposalDiffExtension';
 import { Compartment, EditorState } from '@codemirror/state';
@@ -13,6 +13,8 @@ import { vuttTheme } from './VuttTheme';
 import { createVuttSearchPanel } from './VuttSearchPanel';
 import { isPageSwapUpdate } from './editorAnnotations';
 import { applyMacron } from './combiningMarkCommand';
+import { paperLineNumbers } from './tables/paperLineNumbers';
+import { tableExtension, type TableContext } from './tables/TableExtension';
 import { scriptModeExtension, scriptModeField, toggleScriptMode, type PageScript } from './scriptMode';
 
 interface UseCodeMirrorLifecycleParams {
@@ -54,6 +56,8 @@ export function useCodeMirrorLifecycle({
   const [scriptMode, setScriptMode] = useState<PageScript & { manual: boolean }>(
     { mode: 'antiqua', hasF: false, manual: false },
   );
+  // Kursor tabelis või looksulgudes (ADR 0096) — tabeli paneel ilmub ise.
+  const [tableContext, setTableContext] = useState<TableContext>(null);
   const marginaliaMode: MarginaliaMode = narrowPane ? 'badge' : marginaliaUserMode;
 
   // Globaalne Ctrl+F käsitleja — avab CM6 otsingu capture-faasis enne brauserit.
@@ -80,7 +84,7 @@ export function useCodeMirrorLifecycle({
       state: EditorState.create({
         doc: page.text_content || '',
         extensions: [
-          lineNumbers(),
+          paperLineNumbers(),
           // `.cm-activeLine` + `.cm-activeLineGutter` kursori reale (#897): aktiivse rea lülitiga
           // märgib neid index.css `.vutt-active-line` (tekst + number, ka marginaaliaveerus);
           // muidu nähtamatud. Rida = `cursorLineNumber`.
@@ -107,6 +111,7 @@ export function useCodeMirrorLifecycle({
           vuttMarkupExtension,
           scriptModeExtension(),
           proposalDiffExtension(),
+          tableExtension(setTableContext),
           marginaliaCompartmentRef.current.of(
             marginaliaExtension(localStorage.getItem('vutt_marginalia_view') === 'badge' ? 'badge' : 'column')
           ),
@@ -189,6 +194,7 @@ export function useCodeMirrorLifecycle({
   }, [viewRef]);
 
   return {
+    tableContext,
     scriptMode,
     flipScriptMode,
     marginaliaUserMode,

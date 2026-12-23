@@ -29,6 +29,7 @@ import { useEditorState } from './editor/useEditorState';
 import { useEditorSave } from './editor/useEditorSave';
 import { useEditorFormattingActions } from './editor/useEditorFormattingActions';
 import { readPaletteOpen, writePaletteOpen } from './editor/PageMarkPalette';
+import { useTableTools } from './editor/tables/useTableTools';
 import { useTextAnnotationActions } from './editor/useTextAnnotationActions';
 import { useCodeMirrorLifecycle } from './editor/useCodeMirrorLifecycle';
 import { useTranscriptionGuide } from './editor/useTranscriptionGuide';
@@ -185,6 +186,7 @@ const TextEditor: React.FC<TextEditorProps> = ({ page, work, onSave, onUnsavedCh
   });
 
   const {
+    tableContext,
     scriptMode,
     flipScriptMode,
     marginaliaUserMode,
@@ -203,6 +205,8 @@ const TextEditor: React.FC<TextEditorProps> = ({ page, work, onSave, onUnsavedCh
     copyPastePlainMarkup,
     setIsDirty,
   });
+
+  const tableTools = useTableTools(viewRef, tableContext, readOnly);
 
   const { reocrStatus, reocrText, reocrError, handleReOcr, applyReOcr, deleteOcrFile } = useReOcr({
     page,
@@ -386,6 +390,8 @@ const TextEditor: React.FC<TextEditorProps> = ({ page, work, onSave, onUnsavedCh
           toggleMarginaliaMode={toggleMarginaliaMode}
           pageMarkPaletteOpen={pageMarkPaletteOpen}
           togglePageMarkPalette={togglePageMarkPalette}
+          tableContext={tableContext}
+          tableTools={tableTools}
           wrapPageMark={wrapPageMark}
           pageMarkMenu={pageMarkMenu}
           closePageMarkMenu={closePageMarkMenu}

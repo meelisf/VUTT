@@ -9,6 +9,8 @@ import EditorStatusBar from './EditorStatusBar';
 import ReocrPanel from './ReocrPanel';
 import SpecialCharsPanel from './SpecialCharsPanel';
 import PageMarkPalette, { PageMarkMenu } from './PageMarkPalette';
+import TablePalette, { type TableAction, type TableOutcome } from './tables/TablePalette';
+import type { TableContext } from './tables/TableExtension';
 import type { PageMarkKind } from '../../markup/vuttTags';
 import type { PageMarkRefusal } from './pageMarkEdit';
 import type { PageScript } from './scriptMode';
@@ -37,6 +39,8 @@ interface EditorEditTabProps {
   toggleMarginaliaMode: () => void;
   pageMarkPaletteOpen: boolean;
   togglePageMarkPalette: () => void;
+  tableContext: TableContext;
+  tableTools: { visible: boolean; close: () => void; toggle: () => void; run: (a: TableAction) => TableOutcome };
   wrapPageMark: (kind: PageMarkKind) => PageMarkRefusal | null;
   pageMarkMenu: { left: number; top: number } | null;
   closePageMarkMenu: () => void;
@@ -86,6 +90,8 @@ export default function EditorEditTab({
   toggleMarginaliaMode,
   pageMarkPaletteOpen,
   togglePageMarkPalette,
+  tableContext,
+  tableTools,
   wrapPageMark,
   pageMarkMenu,
   closePageMarkMenu,
@@ -127,6 +133,8 @@ export default function EditorEditTab({
           toggleMarginaliaMode={toggleMarginaliaMode}
           pageMarkPaletteOpen={pageMarkPaletteOpen}
           togglePageMarkPalette={togglePageMarkPalette}
+          tablePaletteOpen={tableTools.visible}
+          toggleTablePalette={tableTools.toggle}
           scriptMode={scriptMode.mode}
         />
 
@@ -159,6 +167,10 @@ export default function EditorEditTab({
         {!readOnly && (
           <PageMarkPalette open={pageMarkPaletteOpen} onClose={togglePageMarkPalette}
             onApply={wrapPageMark} containerRef={boxRef} />
+        )}
+        {!readOnly && (
+          <TablePalette open={tableTools.visible} context={tableContext} onAction={tableTools.run}
+            onClose={tableTools.close} containerRef={boxRef} />
         )}
       </div>
 

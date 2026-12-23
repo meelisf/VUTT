@@ -31,7 +31,10 @@ export const VUTT_TAG_REGISTRY: readonly VuttTagDef[] =
   {"name": "fw", "tei": "fw type=\"pageNum\"", "paired": true, "search": "drop", "pageMark": true, "numbered": false, "marginaliaInline": true, "stripEmpty": true, "cleanMarkup": "remove", "wrapBlock": true},
   {"name": "sig", "tei": "fw type=\"sig\"", "paired": true, "search": "drop", "pageMark": true, "numbered": false, "marginaliaInline": true, "stripEmpty": true, "cleanMarkup": "remove", "wrapBlock": true},
   {"name": "catch", "tei": "fw type=\"catch\"", "paired": true, "search": "drop", "pageMark": true, "numbered": false, "marginaliaInline": true, "stripEmpty": true, "cleanMarkup": "remove", "wrapBlock": true},
-  {"name": "rh", "tei": "fw type=\"header\"", "paired": true, "search": "drop", "pageMark": true, "numbered": false, "marginaliaInline": true, "stripEmpty": true, "cleanMarkup": "remove", "wrapBlock": true}
+  {"name": "rh", "tei": "fw type=\"header\"", "paired": true, "search": "drop", "pageMark": true, "numbered": false, "marginaliaInline": true, "stripEmpty": true, "cleanMarkup": "remove", "wrapBlock": true},
+  {"name": "lb", "tei": "lb", "paired": false, "search": "drop", "pageMark": false, "numbered": false, "marginaliaInline": false, "stripEmpty": false, "cleanMarkup": "keep", "wrapBlock": false},
+  {"name": "tab", "tei": "table (read = row, | = cell)", "paired": true, "search": "keep", "pageMark": false, "numbered": false, "marginaliaInline": false, "stripEmpty": true, "cleanMarkup": "remove", "wrapBlock": false},
+  {"name": "brace", "tei": "list rend=\"braced\"", "paired": true, "search": "keep", "pageMark": false, "numbered": false, "marginaliaInline": false, "stripEmpty": true, "cleanMarkup": "remove", "wrapBlock": false}
 ]
 // REGISTRY-END
 ;
