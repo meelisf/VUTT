@@ -1,4 +1,5 @@
 /** @vitest-environment jsdom */
+import { createRoot } from 'react-dom/client';
 import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 
@@ -125,5 +126,43 @@ describe('ItemNoteButton — kustutusikoon (nagu annotatsioonil)', () => {
     fireEvent.click(screen.getByLabelText('exemplarNote.delete'));
     await waitFor(() => expect(p.onSave).toHaveBeenCalledWith('a', { note: 'x', label: 'L' }, { note: '', label: 'L' }));
     await waitFor(() => expect(screen.queryByTestId('item-note-popover')).toBeNull());
+  });
+});
+
+describe('ItemNoteButton — pildi vahetus ja lähtestus', () => {
+  it('klõps kohe nupu ilmumisel (enne mount-efekte) → hüpikaken jääb lahti', async () => {
+    // Ilma act()-ita: act jooksutaks efektid enne klõpsu ja peidaks vea (CI-s juhuslik punane).
+    const env = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
+    const prev = env.IS_REACT_ACT_ENVIRONMENT;
+    env.IS_REACT_ACT_ENVIRONMENT = false;
+    const el = document.body.appendChild(document.createElement('div'));
+    const root = createRoot(el);
+    try {
+      const appeared = new Promise<HTMLElement>(resolve => {
+        const o = new MutationObserver(() => {
+          const b = el.querySelector<HTMLElement>('[data-testid="item-note-button"]');
+          if (b) { o.disconnect(); resolve(b); }
+        });
+        o.observe(el, { childList: true, subtree: true });
+      });
+      root.render(<ItemNoteButton {...imageProps()} />);
+      (await appeared).click();
+      await new Promise(r => setTimeout(r, 50));
+      expect(el.querySelector('textarea')).toBeTruthy();
+    } finally {
+      root.unmount();
+      el.remove();
+      env.IS_REACT_ACT_ENVIRONMENT = prev;
+    }
+  });
+
+  it('pildi vahetus sulgeb hüpikakna ja viskab mustandi ära', () => {
+    const p = imageProps();
+    const { rerender } = render(<ItemNoteButton {...p} />);
+    fireEvent.click(screen.getByTestId('item-note-button'));
+    fireEvent.change(screen.getByLabelText('exemplarNote.note'), { target: { value: 'x' } });
+    rerender(<ItemNoteButton {...p} imageId="b" />);
+    expect(screen.queryByTestId('item-note-popover')).toBeNull();
+    expect(p.registerDraft).toHaveBeenLastCalledWith(expect.any(String), null);
   });
 });
