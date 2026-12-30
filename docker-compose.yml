@@ -140,14 +140,24 @@ services:
     # Täpne versioon, MITTE ujuv `v1` (#764 N10-10): Meili andmekaust on versioonitundlik
     # ja käsitsi `pull` võiks versiooni andmete alt ära nihutada. Uuendus = teadlik samm
     # (vt Meili upgrade-juhend / reindeks `server_seed_data.sh`), tagi muutus loob konteineri
-    # uuesti → otsingu külmkäivitus, tee vaiksel ajal. Digest = tootmises 2026-11-11 jooksnu.
-    image: getmeili/meilisearch:v1.33.1
+    # uuesti → otsingu külmkäivitus, tee vaiksel ajal. Samm-sammult: docs/runbook-meilisearch-uuendus.md.
+    # Alampiir turva pärast 1.56.1 (CVE-2026-132750, `tests/test_docker_tagid.py`).
+    image: getmeili/meilisearch:v1.60.2
     container_name: vutt-meili
     restart: always
     logging: *default-logging
     environment:
       - MEILI_MASTER_KEY=${MEILI_MASTER_KEY:-vutt_master_key}
       - MEILI_NO_ANALYTICS=true
+      # Vanema versiooni andmekaust viiakse käivitusel üle; ilma selleta uus versioon keeldub
+      # käivitumast. Tag on kinnitatud, seega juhtub see ainult teadliku versioonimuutusega.
+      - MEILI_UPGRADE_DB=true
+      # Vaikimisi 2/3 HOSTI mälust — peab mahtuma allolevasse `mem_limit`-i.
+      - MEILI_MAX_INDEXING_MEMORY=2GiB
+    # `/meili/` on avalik ja anonüümse tokeniga: kulukas päring tohib maha võtta ainult otsingu,
+    # mitte kogu masina. Mõõdetud täisreindeksil (49 917 lk): tipp 3,3 GB koos failivahemäluga.
+    mem_limit: 6g
+    memswap_limit: 6g
     # Indeksifailid loetakse käivitusel taustal hosti vahemällu (ADR 0005): masina
     # taaskäivituse järel võttis esimene sisuline indekseerimine muidu ~90 s.
     # Alamkest `( … & )` annab lugeja tini'le, muidu jääks `exec`-i järel zombi.
