@@ -112,7 +112,13 @@ const ImageNote: React.FC<ImageProps> = ({
   const key = useId();
 
   // Pildi vahetus (lehe valvur on selle juba kinnitanud) → mustand ja hüpikaken lähtestuvad.
-  useEffect(() => { setOpen(false); setBase(null); setFresh(null); }, [imageId]);
+  // Esmasel renderdusel EI lähtesta: efekt võib joosta pärast esimest klõpsu ja sulgeks akna kohe.
+  const shownId = useRef(imageId);
+  useEffect(() => {
+    if (shownId.current === imageId) return;
+    shownId.current = imageId;
+    setOpen(false); setBase(null); setFresh(null);
+  }, [imageId]);
 
   const startEdit = () => {
     const b = { note, label };
