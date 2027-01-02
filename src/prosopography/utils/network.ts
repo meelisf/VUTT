@@ -67,7 +67,7 @@ export function applyFilters(net: PersonNetwork, filter: KindFilter): VisibleNet
 }
 
 /** Isiku kõik nähtavad tugevad liigid KIND_ORDER-i järjekorras, nõrga isiku puhul tema liik.
- *  Sugulane, kes on ühtlasi respondens → ringvaates kaks paralleeljoont, tabelis mõlemad liigid. */
+ *  Sugulane, kes on ühtlasi respondens → tabelis mõlemad liigid. */
 export function personKinds(p: VisiblePerson): RelationKind[] {
   const strong = KIND_ORDER.filter(k => STRONG.has(k) && p.edges.some(e => e.kind === k));
   return strong.length ? strong : [p.kind];
@@ -99,6 +99,20 @@ export function familyRelation(
     type: formatRelationTypeLabel(rec.type!, rec.type_labels, lang),
   };
 }
+
+/**
+ * Sugulase liik võrgustiku sildil. Kirje tüüp kirjeldab SIHTISIKUT: kui siht on fookus
+ * („Fischer on tema isa"), ei saa tüüpi selle isiku juurde panna ega pöörata (sõltub
+ * soost) → üldine liigi nimi `fallback`. Pereservata isikul `undefined`.
+ */
+export function kinLabel(p: VisiblePerson, net: VisibleNetwork, lang: string, fallback: string): string | undefined {
+  const fam = p.edges.find(e => e.kind === 'family');
+  if (!fam) return undefined;
+  const labelOf = (id: string) => (id === net.focus.id ? net.focus.label : net.persons.find(x => x.id === id)?.label ?? id);
+  const rel = familyRelation(fam, net.focus.id, labelOf, lang);
+  return rel && rel.subjectId === p.id ? rel.type : fallback;
+}
+
 export interface TimelineMark { year: number | null; works: string[]; kind: RelationKind; }
 export interface TimelineRow { person: VisiblePerson; marks: TimelineMark[]; }
 
