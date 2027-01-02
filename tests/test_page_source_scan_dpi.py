@@ -47,6 +47,18 @@ def test_600_ppi_skann_jaab_300_peale():
     assert dpi == 300
 
 
+def test_pisikeseks_margitud_skann_renderdatakse_allika_ppi_ga():
+    """HAB: 1024 × 1245 px märgitud 762 ppi-ks → leht väidab 3,4 × 4,1 cm."""
+    dpi, pohjus = ps.scan_render_dpi([(1024, 1245, 762.0, 762.0)], (96.7559, 117.638))
+    assert (dpi, pohjus) == (762, "skann")
+
+
+def test_pisikeseks_margitud_suur_skann_saab_ainult_miinimumi():
+    """Lagi tõuseb täpselt miinimumini, mitte allika täismõõduni."""
+    dpi, _ = ps.scan_render_dpi([(4000, 6000, 1500.0, 1500.0)], (192, 288))
+    assert dpi == 600  # 288 pt = 4 tolli → 2400 px
+
+
 def test_telgede_erinev_ppi_valib_vaiksema():
     """Kumbagi telge ei suurendata — väiksema ppi-ga telg määrab."""
     dpi, _ = ps.scan_render_dpi([(1753, 4596, 72.0, 144.0)], (1753, 2298))
@@ -133,3 +145,15 @@ def test_parane_300_ppi_pdf_ei_muutu(tmp_path):
     assert info["dpi"] == 300
     with Image.open(dst) as im:
         assert im.size == (600, 900)
+
+
+@poppler
+def test_parane_762_ppi_pdf_ei_kahane(tmp_path):
+    """3ho8gv: 300 ppi lagi tegi 1024 × 1245 skannist 404 × 491 px."""
+    pdf = tmp_path / "hab.pdf"
+    Image.new("RGB", (1024, 1245), "white").save(pdf, "PDF", resolution=762)
+    dst = tmp_path / "o.jpg"
+    info = ps.PdfPageSource(str(pdf)).render_full(1, str(dst))
+    assert info["reason"] == "skann"
+    with Image.open(dst) as im:
+        assert abs(im.size[0] - 1024) <= 2 and abs(im.size[1] - 1245) <= 2
