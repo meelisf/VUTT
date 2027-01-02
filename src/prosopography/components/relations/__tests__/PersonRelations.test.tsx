@@ -66,7 +66,7 @@ describe('PersonRelations', () => {
     renderIt();
     expect(await screen.findByText('Seoseid ei leitud.')).toBeTruthy();
     fireEvent.click(screen.getByLabelText('Trükkal'));
-    expect(await screen.findByText('Trükkal', { selector: 'text' })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: /Trükkal/ })).toBeTruthy();
   });
 
   it('viga: teade, leht ei kuku', async () => {

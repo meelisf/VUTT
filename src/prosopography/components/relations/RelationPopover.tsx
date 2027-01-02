@@ -32,7 +32,7 @@ export function usePopover() {
   const hover = useCallback((personId: string, ev: React.MouseEvent) => {
     if (pinnedRef.current) return;
     // Sama isik: olekut ei vahetata — muidu renderdaks iga hiireliigutus kogu võrgustiku
-    // (241 sõlme + kaaslaste kaared) uuesti. Vihje jääb sisenemiskohta.
+    // uuesti. Vihje jääb sisenemiskohta.
     setState(prev => (prev && !prev.pinned && prev.personId === personId
       ? prev
       : { personId, x: ev.clientX, y: ev.clientY, pinned: false }));

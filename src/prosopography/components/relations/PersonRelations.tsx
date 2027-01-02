@@ -13,7 +13,7 @@ import { fetchPersonNetwork, type PersonNetwork } from '../../services/networkSe
 import { applyFilters, DEFAULT_FILTER, KIND_ORDER, type KindFilter } from '../../utils/network';
 import { KindMark } from './kindStyle';
 import RelationPopover, { usePopover } from './RelationPopover';
-import RelationsGraph from './RelationsGraph';
+import RelationsNetwork from './RelationsNetwork';
 import RelationsTimeline from './RelationsTimeline';
 import RelationsTable from './RelationsTable';
 import type { ProsopoRecord } from '../../types';
@@ -135,7 +135,7 @@ const PersonRelations: React.FC<{ personId: string; card?: ProsopoRecord | null 
         ))}
       </div>
       <div className="mt-3">
-        {tab === 'graph' && <RelationsGraph net={net} popover={popover} highlight={highlight} onHighlight={setHighlight} />}
+        {tab === 'graph' && <RelationsNetwork key={personId} net={net} popover={popover} highlight={highlight} onHighlight={setHighlight} />}
         {tab === 'timeline' && <RelationsTimeline net={net} popover={popover} highlight={highlight} onHighlight={setHighlight} />}
         {tab === 'map' && (
           <Suspense fallback={null}>
