@@ -6,10 +6,11 @@ mitmepildi-teekonna vahel.
 DPI ja JPEG-kvaliteet PEAVAD kattuma OCR-serveri valvurskripti väärtustega
 (~/Dokumendid/LLM/qwen3.5/kataloogi-jalgimine-ja-ocr.py: PDF_DPI = 300,
 img.save(..., quality=95)). Kui need seal muutuvad, tuleb muuta ka siin.
-`FULL_DPI` on lagi: kogu lehte katvat skannipilti ei venitata üle tema enda
-ppi (ADR 0073).
+Kogu lehte katvat skannipilti ei venitata üle tema enda ppi ega vähendata alla
+`SCAN_MIN_LONG_EDGE` piksli (ADR 0073).
 """
 import glob
+import math
 import os
 import re
 import subprocess
@@ -24,6 +25,7 @@ FULL_DPI = 300             # = OCR-serveri PDF_DPI
 JPEG_QUALITY = 95          # = OCR-serveri img.save(quality=95)
 PREVIEW_MAX_EDGE = 700     # pildikausta eelvaate pikim külg
 RENDER_TIMEOUT = 120       # ühe lehe renderduse ülempiir sekundites
+SCAN_MIN_LONG_EDGE = 2400  # skanni pikim külg, millest allapoole 300 ppi lagi ei vähenda (ADR 0073)
 SCAN_COVER_MIN = 0.9       # pilt katab ≥ 90 % lehest → skannileht (ADR 0073)
 NICE_LEVEL = 10            # taustatöö ei tohi veebipäringuid näljutada
 
@@ -140,6 +142,11 @@ def scan_render_dpi(images: List[tuple], page_pt: tuple) -> tuple:
     leht „on" 62 × 81 cm) ja 300 ppi venitaks skanni ~4× üles. Kõik muu jääb
     300 peale: digitaalsel lehel on lehe suurus päris ja väikese foto ppi ei
     tohi teksti renderdust alla tõmmata.
+
+    Sama vale metaandmestik teistpidi: HAB märgib 1024 × 1245 px skanni 762
+    ppi-ks (leht „on" 3,4 × 4,1 cm) ja 300 ppi annaks 404 × 491 px, millelt OCR
+    ei loe. Seepärast tõuseb lagi nii palju, et pikim külg oleks vähemalt
+    `SCAN_MIN_LONG_EDGE` — aga mitte kunagi üle allika enda ppi.
     """
     if not images:
         return FULL_DPI, "pilti ei ole"
@@ -153,7 +160,8 @@ def scan_render_dpi(images: List[tuple], page_pt: tuple) -> tuple:
         return FULL_DPI, "pilt katab osa lehest"
     if abs(xppi - yppi) > 0.1 * max(xppi, yppi):
         logger.warning("Skanni telgede ppi erineb: x=%s y=%s", xppi, yppi)
-    return max(1, min(FULL_DPI, int(min(xppi, yppi)))), "skann"
+    lagi = max(FULL_DPI, math.ceil(SCAN_MIN_LONG_EDGE * 72.0 / max(page_pt)))
+    return max(1, min(lagi, int(min(xppi, yppi)))), "skann"
 
 
 class PdfPageSource(PageSource):

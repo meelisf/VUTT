@@ -2,6 +2,7 @@
 
 **Kuupäev:** 2026-10-28
 **Staatus:** kehtib (2026-10-29; CER-mõõtmine jäeti ära, vt Tagajärjed)
+**Täiendatud:** 2027-01-02 (liiga väikeseks märgitud leht, punkt 2a)
 **Issue:** #666 · **Täpsustab:** ADR 0028 (`FULL_DPI` = 300)
 
 ## Kontekst
@@ -46,6 +47,15 @@ kehtib kitsalt ühele lehetüübile; kõik muu renderdatakse nagu seni (300 ppi)
    alati võrdne; erinevus on märk ebatavalisest allikast ja see logitakse.
    Lehe pikslimõõt võib manustatud pildi omast veidi erineda (veeris, ümardus) —
    lubadus on „skanni ei venitata", mitte „lehel ei ole kunagi rohkem piksleid".
+   **2a. Lagi ei vähenda skanni alla 2400 px pikima külje** (`SCAN_MIN_LONG_EDGE`,
+   täiendus 2027-01-02). Lehe suurus võib valetada ka teistpidi: HAB-i PDF
+   (upload `3ho8gv`) märkis 1024 × 1245 px skanni 762 ppi-ks, leht „on"
+   3,4 × 4,1 cm, ja 300 ppi andis 404 × 491 px. 48 lehest 31 läks OCR-is
+   kordusloopi; kuus neist allika mõõdus uuesti samale mudelile antuna tulid
+   kõik lõpuni. Lagi on seega `max(300, 2400 px / lehe pikim külg)`, aga allika
+   ppi-d ei ületata endiselt kunagi. 2400 px ≈ 20 cm leht 300 ppi juures
+   (kvarto), nii et tavalise suurusega lehte see ei muuda; päriselt väike leht
+   (alla 20 cm) 400–600 ppi skannist saab nüüd rohkem piksleid kui enne.
 3. **Kõik muu jääb 300 ppi peale:** digitaalne leht (rasterpilti ei ole), leht,
    kus rasterpilt on ainult osa lehest (nt digitaalne tekst + 72 ppi foto — seal
    halvendaks piiramine teksti ja OCR-i), mitme pildiga leht ja leht, mille
@@ -65,7 +75,8 @@ rasterdust, pikslid on allika omad.
 
 - **ADR 0028 invariant „`FULL_DPI` = OCR-serveri `PDF_DPI`" kitseneb.** ADR 0028-st
   alates materialiseerib PDF-i VUTT ja LOSS ainult OCR-ib, seega kattumine on
-  oluline ainult LOSSi `expand_pdf` käsitsi-voole. `FULL_DPI = 300` jääb laeks.
+  oluline ainult LOSSi `expand_pdf` käsitsi-voole. `FULL_DPI = 300` jääb laeks
+  (erand: punkt 2a).
 - **OCR-i kvaliteet: hinnatud, mitte mõõdetud (täiendus 2026-10-29).** Ettepanek
   nõudis enne „kehtib"-staatust CER-kontrolli. See jäeti ära, sest mudelisisend
   on mõlemal juhul praktiliselt sama: LOSS viib iga pildi enne mudelit
