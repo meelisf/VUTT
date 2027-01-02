@@ -12,7 +12,7 @@ import type { PersonNetwork } from '../../../services/networkService';
 const F = 'vutt:Pf';
 const p = (id: string, label: string) => ({ id, label, birth_year: null, death_year: null, origin: null });
 const e = (from: string, work_id: string) => ({ kind: 'cotext' as const, from, to: F, directed: false, year: 1617, place: null,
-  roles: { [F]: ['gratulator'] }, evidence: { work_id, pages: [] } });
+  roles: { [F]: ['gratulator'], [from]: ['gratulator'] }, evidence: { work_id, pages: [] } });
 const w = (work_id: string, restricted = false) => ({ work_id, title: `Teos ${work_id}`, year: 1617, place: null, genres: [], restricted });
 // 16 ühe ühise teosega isikut: vanas ringis jäid kõik nimeta (Dunte, 2027-01-02)
 const NET: PersonNetwork = {
@@ -46,11 +46,12 @@ describe('RelationsNetwork', () => {
     fireEvent.click(a.getByRole('button', { name: 'näita vähem' }));
     expect(a.getAllByRole('listitem')).toHaveLength(10);
   });
-  it('lähikonnas on ainult korduv isik', () => {
+  it('korduvate all on ainult korduv isik koos seose sisuga', () => {
     render(<View />);
-    const c = within(screen.getByTestId('close-circle'));
+    const c = within(screen.getByTestId('repeated-box'));
     expect(c.getAllByRole('listitem')).toHaveLength(1);
-    expect(c.getByText('2 ühist teost')).toBeTruthy();
+    expect(c.getByText('×2')).toBeTruthy();
+    expect(c.getByText('kaasautor')).toBeTruthy();
   });
   it('kaitstud teose pealkiri ei ole link', () => {
     render(<View />);
@@ -62,7 +63,7 @@ describe('RelationsNetwork', () => {
     const lit = () => container.querySelectorAll('[data-person="r"][data-lit="true"]').length;
     const btn = group(container, 'b').querySelector('[data-person="r"]')!;
     fireEvent.mouseEnter(btn);
-    expect(lit()).toBe(3);                       // teos a, teos b, lähikond
+    expect(lit()).toBe(3);                       // teos a, teos b, korduvad seosed
     fireEvent.click(btn);
     fireEvent.mouseLeave(btn);
     expect(screen.getByRole('dialog')).toBeTruthy();
@@ -83,7 +84,7 @@ describe('RelationsNetwork', () => {
     expect(g.getByText('×9')).toBeTruthy();
     expect(g.getByTestId('year-bars')).toBeTruthy();
   });
-  it('suguluse liik ainult siis, kui kirje kirjeldab SEDA isikut; teosteta sugulased on lähikonnas', () => {
+  it('suguluse liik ainult siis, kui kirje kirjeldab SEDA isikut; teosteta isikud on perekonna kastis', () => {
     const fam = (other: string, rec: { source_id: string; target_id: string; type: string }) =>
       ({ kind: 'family' as const, from: other, to: F, directed: false, year: null, place: null, evidence: null, records: [rec] });
     render(<View v={applyFilters({
@@ -91,9 +92,9 @@ describe('RelationsNetwork', () => {
       edges: [fam('tytar', { source_id: 'tytar', target_id: F, type: 'isa' }),      // fookus on tütre isa
         fam('naine', { source_id: F, target_id: 'naine', type: 'abikaasa' })],
     }, DEFAULT_FILTER)} />);
-    const c = within(screen.getByTestId('close-circle'));
+    const c = within(screen.getByTestId('family-box'));
     expect(c.getByText('abikaasa')).toBeTruthy();
-    expect(c.getByText('Perekond / muu')).toBeTruthy();
+    expect(c.getByText('Tütar')).toBeTruthy();
     expect(c.queryByText('isa')).toBeNull();
   });
 });

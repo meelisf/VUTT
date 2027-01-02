@@ -18,7 +18,8 @@ jagunevad väheste rollide vahel.
 
 ## Otsus
 
-1. Üks paigutus (`RelationsNetwork`): keskel fookus ja lähikond, kahel pool rühmad nimedega.
+1. Üks paigutus (`RelationsNetwork`): keskel fookus, tema all „Perekond / muu" ja
+   „Korduvad seosed", kahel pool rühmad nimedega.
 2. **Kuni 8 ühist teost → rühm on teos**, aasta järjekorras. Liigimärk on tugevaim liik
    SELLES teoses, ×n loeb kõiki ühiseid teoseid.
 3. **Üle 8 → rühm on roll** fookuse vaatest (respondendid, ees-/järelsõnad, kaasautorid …),
@@ -26,8 +27,10 @@ jagunevad väheste rollide vahel.
    aastatulbad kõigile rühmadele ühisel teljel; aastata teosed on eraldi loendatud.
 4. **Liigi otsustab endiselt ainult server** (`network_rules.classify_pair`).
    `roleGroupKey` valib liigi sees sõnastuse; uut liiki ta ei tuleta.
-5. Lähikond = sugulased + vähemalt 2 ühist teost + isikud, kelle seosel teost ei ole.
-   Sugulased on eespool. Nii on iga nähtav isik pildil nimega või nupu „veel n" taga.
+5. **Kordumine ei ole lähedus.** Sõna „lähikond" ei kasutata: Timotheus Poluse all oli
+   Gustav II Adolf, kellest ta kirjutas kaks teost pärast kuninga surma. „Perekond / muu" =
+   isikukaardi seosed (ja teoseta seosega isikud); „Korduvad seosed" = vähemalt 2 ühist
+   teost, nime all seose sisu (`personTies`). Kedagi seisuse järgi välja ei jäeta. Nii on iga nähtav isik pildil nimega või nupu „veel n" taga.
 6. Üle 12 nimega loend volditakse 10 peale.
 
 ## Tagajärjed
