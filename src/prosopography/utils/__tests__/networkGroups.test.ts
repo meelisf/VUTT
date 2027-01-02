@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import type { NetworkEdge, PersonNetwork, RelationKind } from '../../services/networkService';
 import { applyFilters, DEFAULT_FILTER } from '../network';
-import { BY_WORK_MAX, closePersons, foldedCount, networkGroups, roleGroupKey, roleGroups, splitColumns, workGroups, yearBars, yearRange } from '../networkGroups';
+import { BY_WORK_MAX, familyPersons, foldedCount, networkGroups, personTies, repeatedPersons, roleGroupKey, roleGroups, splitColumns, workGroups, yearBars, yearRange } from '../networkGroups';
 
 const F = 'f';
 const person = (id: string) => ({ id, label: id.toUpperCase(), birth_year: null, death_year: null, origin: null });
@@ -29,9 +29,11 @@ describe('workGroups', () => {
     expect(g[0].rows.map(r => [r.person.id, r.kind])).toEqual([['z', 'cotext'], ['a', 'dedicated']]);
     expect(g[1].rows.map(r => r.kind)).toEqual(['academic']);
   });
-  it('lähikond: korduvad ja sugulased, ka teoseta sugulane; ühe teosega isik mitte', () => {
-    const v = build({ w1: 1600, w2: 1601 }, [edge('a', 'w1'), edge('b', 'w1'), edge('b', 'w2'), edge('k', null, 'family')]);
-    expect(closePersons(v).map(p => p.id)).toEqual(['k', 'b']);
+  it('perekond eraldi korduvatest; ühe teosega isik kummaski mitte, teoseta isik ei kao', () => {
+    const v = build({ w1: 1600, w2: 1601 }, [edge('a', 'w1'), edge('b', 'w1'), edge('b', 'w2'),
+      edge('k', null, 'family'), edge('s', null, 'family'), edge('s', 'w1'), edge('s', 'w2')]);
+    expect(familyPersons(v).map(p => p.id)).toEqual(['s', 'k']);
+    expect(repeatedPersons(v).map(p => p.id)).toEqual(['b']);
   });
   it('kuni 8 teost rühmad teoste, üle selle rollide kaupa; ainult sugulased → rühmi pole', () => {
     const n = (k: number) => build(Object.fromEntries(Array.from({ length: k }, (_, i) => [`w${i}`, 1600])),
@@ -78,6 +80,14 @@ describe('rollirühmad', () => {
       re('cotext', ['gratulator'], ['gratulator'], { evidence: { work_id: 'w3', pages: [] } }),
     ]);
     expect(roleGroups(v).map(g => [g.key, g.rows[0].count, g.works.length])).toEqual([['respondents', 1, 1], ['coauthors', 2, 2]]);
+  });
+  it('seose sisu: rohkemate teostega roll ees, iga roll üks kord', () => {
+    const v = build({ w1: 1640, w2: 1641, w3: 1642 }, [
+      re('academic', ['praeses'], ['respondens']),
+      re('cotext', ['gratulator'], ['gratulator'], { evidence: { work_id: 'w2', pages: [] } }),
+      re('cotext', ['gratulator'], ['gratulator'], { evidence: { work_id: 'w3', pages: [] } }),
+    ]);
+    expect(personTies(v.persons[0], F)).toEqual(['coauthors', 'respondents']);
   });
   it('aastatulbad: ühine vahemik, aastata teosed loendatud, pikk vahemik rühmitatud', () => {
     const v = build({ w1: 1600, w2: 1719, w3: null }, ['w1', 'w2', 'w3'].map(w => edge('a', w)));

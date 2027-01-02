@@ -1,6 +1,7 @@
 // src/prosopography/components/relations/RelationsNetwork.tsx
 /**
- * Isiku võrgustik rühmade kaupa (ADR 0097): keskel fookus ja lähikond, kahel pool rühmad.
+ * Isiku võrgustik rühmade kaupa (ADR 0097): keskel fookus, all perekond ja
+ * korduvad seosed, kahel pool rühmad.
  * Kuni 8 ühist teost → rühm on teos, rohkem → rühm on roll (koos aastatulpadega).
  * Sama isik süttib kõigis rühmades korraga; klõps kinnitab ühise hüpikkaardi. Tulbad
  * algavad ülalt, et loendi avamine teisi kaste ei nihutaks. Kitsal ekraanil virnas,
@@ -9,9 +10,9 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { kinLabel, type VisibleNetwork } from '../../utils/network';
+import { kinLabel, type VisibleNetwork, type VisiblePerson } from '../../utils/network';
 import {
-  closePersons, foldedCount, networkGroups, splitColumns, yearBars, yearRange,
+  familyPersons, foldedCount, networkGroups, personTies, repeatedPersons, splitColumns, yearBars, yearRange,
   type GroupRow, type NetworkGroup, type RoleGroup, type WorkGroup,
 } from '../../utils/networkGroups';
 import { distinguishingText } from '../../utils/distinguishing';
@@ -25,8 +26,6 @@ interface Props {
   onHighlight: (id: string | null) => void;
 }
 
-/** Lähikonna loendi võti avatud loendite hulgas (teose ID ega rolliga ei kattu). */
-const CLOSE_KEY = '#close';
 /** Väiksemal rühmal aastatulbad midagi juurde ei ütle. */
 const BARS_MIN_WORKS = 6;
 
@@ -56,7 +55,8 @@ const RelationsNetwork: React.FC<Props> = ({ net, popover, highlight, onHighligh
   const { t, i18n } = useTranslation(['prosopography', 'workspace']);
   const lang = i18n.language?.slice(0, 2) ?? 'et';
   const groups = useMemo(() => networkGroups(net), [net]);
-  const close = useMemo(() => closePersons(net), [net]);
+  const family = useMemo(() => familyPersons(net), [net]);
+  const repeated = useMemo(() => repeatedPersons(net), [net]);
   const [left, right] = useMemo(() => splitColumns(groups), [groups]);
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
   const range = useMemo(() => yearRange(net, groups.filter((g): g is RoleGroup => g.type === 'role')), [net, groups]);
@@ -190,6 +190,31 @@ const RelationsNetwork: React.FC<Props> = ({ net, popover, highlight, onHighligh
     );
   };
 
+  const sideBox = (id: 'family' | 'repeated', title: string, people: VisiblePerson[]) => people.length > 0 && (
+    <div data-testid={`${id}-box`} className="mt-2.5 rounded-md border border-gray-300 bg-gray-50 p-2">
+      <h5 className="text-[10px] font-semibold uppercase tracking-wider text-gray-500">{title}</h5>
+      <ul className="mt-1 space-y-1">
+        {visibleRows(`#${id}`, people).map(p => (
+          <li key={p.id}>
+            <button {...nameProps(p.id)} className={`w-full rounded px-1 text-left text-xs font-semibold text-gray-900 ${lit(p.id)}`}>
+              {p.label}
+              {p.workCount > 1 && (
+                <span className="ml-1.5 text-[10px] font-normal text-gray-500" title={t('network.sharedWorks', { count: p.workCount })}>
+                  ×{p.workCount}
+                </span>
+              )}
+              <span className="block text-[11px] font-normal leading-snug text-gray-500">
+                {/* Täpse liigita sugulasel silti ei korrata: see on juba kasti pealkiri */}
+                {[kinLabel(p, net, lang, ''), ...personTies(p, net.focus.id).map(k => t(`network.ties.${k}`))].filter(Boolean).join(', ')}
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      {more(`#${id}`, people.length)}
+    </div>
+  );
+
   const years = distinguishingText(net.focus);
   return (
     <div className="space-y-3">
@@ -203,25 +228,8 @@ const RelationsNetwork: React.FC<Props> = ({ net, popover, highlight, onHighligh
             {net.focus.label}
             {years && <div className="text-[11px] font-normal text-gray-300">{years}</div>}
           </div>
-          {close.length > 0 && (
-            <div data-testid="close-circle" className="mt-2.5 rounded-md border border-gray-300 bg-gray-50 p-2">
-              <h5 className="text-[10px] font-semibold uppercase tracking-wider text-gray-500">{t('network.closeCircle')}</h5>
-              <ul className="mt-1 space-y-1">
-                {visibleRows(CLOSE_KEY, close).map(p => (
-                  <li key={p.id}>
-                    <button {...nameProps(p.id)} className={`w-full rounded px-1 text-left text-xs font-semibold text-gray-900 ${lit(p.id)}`}>
-                      {p.label}
-                      <span className="block text-[11px] font-normal text-gray-500">
-                        {[kinLabel(p, net, lang, t('network.kinds.family')),
-                          p.workCount > 0 ? t('network.sharedWorks', { count: p.workCount }) : null].filter(Boolean).join(' · ')}
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-              {more(CLOSE_KEY, close.length)}
-            </div>
-          )}
+          {sideBox('family', t('network.kinds.family'), family)}
+          {sideBox('repeated', t('network.repeated'), repeated)}
         </div>
         <div className={`flex flex-col gap-3 ${single ? '' : 'md:order-1'}`}>{left.map(card)}</div>
         {!single && <div className="flex flex-col gap-3 md:order-3">{right.map(card)}</div>}

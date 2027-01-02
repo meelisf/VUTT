@@ -2,14 +2,15 @@
 /**
  * Võrgustiku rühmad (ADR 0097). Puhas loogika, DOM-ita testitav.
  * Kuni `BY_WORK_MAX` ühist teost: rühm = teos kõigi oma isikutega. Rohkem: rühm = roll,
- * milles isik fookusega seotud on. Lähikond (sugulased ja korduvad kaaslased) on eraldi.
+ * milles isik fookusega seotud on. Isikukaardi seosed (perekond / muu) ja
+ * korduvad seosed on eraldi; kordumine ei tähenda lähedust.
  */
 import { KIND_ORDER, type VisibleNetwork, type VisiblePerson } from './network';
 import type { NetworkEdge, NetworkWork, RelationKind } from '../services/networkService';
 
 /** Kuni nii mitu teost mahub pildile eraldi kastidena. */
 export const BY_WORK_MAX = 8;
-export const CLOSE_MIN_WORKS = 2;
+export const REPEAT_MIN_WORKS = 2;
 /** Pikast loendist näidatakse esmalt nii palju nimesid… */
 export const GROUP_FOLD = 10;
 /** …aga kokku ei volditaks ühe-kahe nime pärast. */
@@ -46,7 +47,7 @@ export function workGroups(v: VisibleNetwork): WorkGroup[] {
       for (const r of e.roles?.[v.focus.id] ?? []) g.roles.add(r);
     }
   }
-  const repeated = (r: GroupRow) => (r.count >= CLOSE_MIN_WORKS ? 0 : 1);
+  const repeated = (r: GroupRow) => (r.count >= REPEAT_MIN_WORKS ? 0 : 1);
   return [...groups].map(([key, g]): WorkGroup => ({
     type: 'work',
     key,
@@ -64,7 +65,7 @@ const CREATOR = new Set(['praeses', 'respondens', 'auctor', 'gratulator', 'dedic
 /**
  * Serva rollirühm. LIIGI otsustab server (ADR 0056); siin valitakse liigi sees ainult
  * sõnastus fookuse vaatest. Pühenduse suund tuleb servast (from = kirjutaja).
- * Teoseta servad (pere) ei kuulu rühma — need isikud on lähikonnas.
+ * Teoseta servad (pere) ei kuulu rühma — need isikud on perekonna kastis.
  */
 export function roleGroupKey(e: NetworkEdge, focusId: string): RoleGroupKey | null {
   const other = e.from === focusId ? e.to : e.from;
@@ -123,12 +124,32 @@ export function isKin(p: VisiblePerson): boolean {
   return p.edges.some(e => e.kind === 'family');
 }
 
-/** Sugulased (ees, et voltimine neid ei peidaks), korduvad kaaslased ja isikud, kelle
- *  seosel teost ei ole (muidu kaoksid nad pildilt). */
-export function closePersons(v: VisibleNetwork): VisiblePerson[] {
-  return v.persons
-    .filter(p => isKin(p) || p.workCount !== 1)
-    .sort((a, b) => Number(isKin(b)) - Number(isKin(a)) || b.workCount - a.workCount || a.label.localeCompare(b.label));
+const byWorks = (a: VisiblePerson, b: VisiblePerson) => b.workCount - a.workCount || a.label.localeCompare(b.label);
+
+/** Isikukaardile kantud seosed (perekond / muu): ainult siin on suhe ise kirjas. Siia ka
+ *  isik, kelle seosel teost ei ole — muidu kaoks ta pildilt. */
+export function familyPersons(v: VisibleNetwork): VisiblePerson[] {
+  return v.persons.filter(p => isKin(p) || p.workCount === 0).sort(byWorks);
+}
+
+/** Vähemalt kahe ühise teosega isikud, kes ei ole juba perekonna all. See on KORDUMINE,
+ *  mitte lähedus: kuningas, kellest kirjutati kaks teost, on samuti siin. */
+export function repeatedPersons(v: VisibleNetwork): VisiblePerson[] {
+  return v.persons.filter(p => !isKin(p) && p.workCount >= REPEAT_MIN_WORKS).sort(byWorks);
+}
+
+/** Milles isiku teoseseos seisneb: tema rollirühmad, rohkemate teostega ees. */
+export function personTies(p: VisiblePerson, focusId: string): RoleGroupKey[] {
+  const ties = new Map<RoleGroupKey, { works: Set<string>; kind: RelationKind }>();
+  for (const e of p.edges) {
+    const key = e.evidence ? roleGroupKey(e, focusId) : null;
+    if (!key) continue;
+    if (!ties.has(key)) ties.set(key, { works: new Set(), kind: e.kind });
+    ties.get(key)!.works.add(e.evidence!.work_id);
+  }
+  return [...ties]
+    .sort(([ka, a], [kb, b]) => b.works.size - a.works.size || rank(a.kind) - rank(b.kind) || ka.localeCompare(kb))
+    .map(([key]) => key);
 }
 
 /** Mitu rida on volditud loendis näha. */
